@@ -74,16 +74,22 @@ public static class OrthographicGraphProvider
         
         try
         {
-            // Wait for PhoneticGraph to be ready (it has the word list)
+            // Trigger PhoneticGraph initialization if not ready
             if (!PhoneticGraphProvider.IsReady)
             {
-                // Trigger PhoneticGraph initialization
-                _ = PhoneticGraphProvider.WordCount;
+                _ = PhoneticGraphProvider.Graph; // This triggers initialization
             }
             
-            if (!PhoneticGraphProvider.IsReady)
+            // Wait a moment for it to load (in case it's async)
+            int retries = 50;
+            while (!PhoneticGraphProvider.IsReady && retries-- > 0)
             {
-                _status = "PhoneticGraph not available";
+                Thread.Sleep(100);
+            }
+            
+            if (!PhoneticGraphProvider.IsReady || PhoneticGraphProvider.WordCount == 0)
+            {
+                _status = "PhoneticGraph not available or empty";
                 _graph = new OrthographicGraph(Array.Empty<string>());
                 _initialized = true;
                 return;
@@ -120,6 +126,38 @@ public static class OrthographicGraphProvider
             _initialized = false;
             _graph = null;
             Initialize();
+        }
+    }
+    
+    /// <summary>
+    /// Warms up the cache by pre-computing paths for common word pairs.
+    /// Call this after initialization to avoid first-query latency.
+    /// </summary>
+    public static void WarmUp()
+    {
+        if (!IsReady) return;
+        
+        // Pre-compute some common paths to warm the neighbor cache
+        var warmupPairs = new[]
+        {
+            ("noche", "night"),
+            ("amor", "love"),
+            ("vida", "life"),
+            ("corazón", "heart"),
+            ("tiempo", "time"),
+            ("mundo", "world")
+        };
+        
+        foreach (var (from, to) in warmupPairs)
+        {
+            try
+            {
+                Graph.FindPath(from, to, maxSteps: 8);
+            }
+            catch
+            {
+                // Ignore errors during warmup
+            }
         }
     }
     

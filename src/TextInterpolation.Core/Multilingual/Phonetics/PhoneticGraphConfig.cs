@@ -82,6 +82,15 @@ public class PhoneticGraphConfig
     }
     
     /// <summary>
+    /// Warms up the cache by pre-computing neighbors for common words.
+    /// Call this after IsReady becomes true to avoid first-query latency.
+    /// </summary>
+    public void WarmUp()
+    {
+        PhoneticGraphProvider.WarmUp();
+    }
+    
+    /// <summary>
     /// Creates a configured instance and immediately starts loading.
     /// </summary>
     public static PhoneticGraphConfig CreateAndLoad(string dataPath)

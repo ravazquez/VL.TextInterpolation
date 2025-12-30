@@ -234,6 +234,29 @@ public static class PhoneticGraphProvider
     }
     
     /// <summary>
+    /// Warms up the cache by pre-computing neighbors for sample words.
+    /// Call this after initialization to avoid first-query latency.
+    /// </summary>
+    public static void WarmUp()
+    {
+        if (!IsReady) return;
+        
+        // Sample a few words to pre-populate the neighbor cache
+        var sampleWords = new[] { "love", "amor", "heart", "corazón", "noche", "night", "life", "vida" };
+        foreach (var word in sampleWords)
+        {
+            try
+            {
+                Graph.FindNeighbors(word, 30, 0.35f);
+            }
+            catch
+            {
+                // Ignore errors during warmup
+            }
+        }
+    }
+    
+    /// <summary>
     /// Finds a phonetic path between any two words.
     /// </summary>
     public static List<string>? FindPath(string from, string to, int maxSteps = 20)
