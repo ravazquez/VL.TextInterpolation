@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    
+    <!-- NuGet Package Metadata -->
+    <PackageId>VL.TextInterpolation</PackageId>
+    <Version>0.1.0-alpha</Version>
+    <Authors>Your Name</Authors>
+    <Description>Text interpolation library for vvvv gamma - lerp between strings using customizable text spaces</Description>
+    <PackageTags>vvvv;vl;text;interpolation;lerp;animation;generative</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/yourname/VL.TextInterpolation</RepositoryUrl>
+    
+    <!-- Generate XML docs for VL tooltips -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    
+    <!-- Root namespace following VL conventions -->
+    <RootNamespace>VL.TextInterpolation</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Include IPA dictionary data files -->
+  <ItemGroup>
+    <Content Include="Data\ipa-dict\*.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>
