@@ -31,6 +31,9 @@ public class PhoneticGraph
     // Cache for computed neighbors
     private readonly Dictionary<string, List<(string word, float distance)>> _neighborCache;
     
+    // Cache for computed paths (from:to -> path)
+    private readonly Dictionary<string, List<string>> _pathCache;
+    
     // Configuration
     private readonly int _maxNeighbors = 50;
     private readonly float _maxNeighborDistance = 0.5f;
@@ -45,6 +48,7 @@ public class PhoneticGraph
         _bigramIndex = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         _ipaToWord = new Dictionary<string, string>(StringComparer.Ordinal);
         _neighborCache = new Dictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
+        _pathCache = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         
         // Pre-compute vectors for all words
         var wordCount = wordToIpa.Count;
@@ -257,6 +261,11 @@ public class PhoneticGraph
     /// <returns>Path of words from source to target, or null if no path found</returns>
     public List<string>? FindPath(string from, string to, int maxSteps = 12, int beamWidth = 15)
     {
+        // Check path cache first
+        var cacheKey = $"{from.ToLowerInvariant()}:{to.ToLowerInvariant()}";
+        if (_pathCache.TryGetValue(cacheKey, out var cachedPath))
+            return new List<string>(cachedPath); // Return copy
+        
         // Get IPA for source and target
         var sourceIpa = GetIpa(from);
         var targetIpa = GetIpa(to);
@@ -276,17 +285,57 @@ public class PhoneticGraph
         
         // Fewer expansion steps for speed (4 from each end = 8 total coverage)
         int halfSteps = 4;
+        List<string>? bestPath = null;
+        
         for (int step = 0; step < halfSteps; step++)
         {
             // Expand forward paths
             forwardPaths = ExpandPaths(forwardPaths, targetIpa, forwardVisited, beamWidth, maxNeighborDist: 0.30f);
             
+            // Early termination: check if forward reached backward frontier
+            foreach (var fPath in forwardPaths)
+            {
+                if (backwardVisited.Contains(fPath[^1]))
+                {
+                    // Found meeting point!
+                    var meeting = fPath[^1];
+                    var bPath = backwardPaths.FirstOrDefault(p => p[^1].Equals(meeting, StringComparison.OrdinalIgnoreCase))
+                        ?? backwardPaths.FirstOrDefault(p => p.Contains(meeting, StringComparer.OrdinalIgnoreCase));
+                    
+                    if (bPath != null)
+                    {
+                        bestPath = MergeAtMeetingPoint(fPath, bPath, meeting);
+                        break;
+                    }
+                }
+            }
+            if (bestPath != null) break;
+            
             // Expand backward paths  
             backwardPaths = ExpandPaths(backwardPaths, sourceIpa, backwardVisited, beamWidth, maxNeighborDist: 0.30f);
+            
+            // Early termination: check if backward reached forward frontier
+            foreach (var bPath in backwardPaths)
+            {
+                if (forwardVisited.Contains(bPath[^1]))
+                {
+                    var meeting = bPath[^1];
+                    var fPath = forwardPaths.FirstOrDefault(p => p[^1].Equals(meeting, StringComparison.OrdinalIgnoreCase))
+                        ?? forwardPaths.FirstOrDefault(p => p.Contains(meeting, StringComparer.OrdinalIgnoreCase));
+                    
+                    if (fPath != null)
+                    {
+                        bestPath = MergeAtMeetingPoint(fPath, bPath, meeting);
+                        break;
+                    }
+                }
+            }
+            if (bestPath != null) break;
         }
         
-        // Find best connection between forward and backward paths
-        var bestPath = FindBestConnection(forwardPaths, backwardPaths, forwardVisited, backwardVisited);
+        // Find best connection between forward and backward paths if not already found
+        if (bestPath == null)
+            bestPath = FindBestConnection(forwardPaths, backwardPaths, forwardVisited, backwardVisited);
         
         if (bestPath == null || bestPath.Count < 2)
         {
@@ -303,6 +352,9 @@ public class PhoneticGraph
         // Final densification pass (only for large gaps)
         var visited = new HashSet<string>(bestPath, StringComparer.OrdinalIgnoreCase);
         bestPath = DensifyPath(bestPath, visited);
+        
+        // Cache the result
+        _pathCache[cacheKey] = bestPath;
         
         return bestPath;
     }
@@ -363,6 +415,26 @@ public class PhoneticGraph
         
         // If no expansion possible, keep original paths
         return result.Count > 0 ? result : paths;
+    }
+    
+    /// <summary>
+    /// Merges a forward and backward path at a meeting point.
+    /// </summary>
+    private static List<string> MergeAtMeetingPoint(List<string> forwardPath, List<string> backwardPath, string meetingPoint)
+    {
+        var result = new List<string>(forwardPath);
+        
+        // Find meeting point in backward path and add everything after it (in reverse)
+        int meetingIdx = backwardPath.FindIndex(w => w.Equals(meetingPoint, StringComparison.OrdinalIgnoreCase));
+        
+        // Add backward path in reverse, starting from before the meeting point
+        for (int i = meetingIdx - 1; i >= 0; i--)
+        {
+            if (!result[^1].Equals(backwardPath[i], StringComparison.OrdinalIgnoreCase))
+                result.Add(backwardPath[i]);
+        }
+        
+        return result;
     }
     
     /// <summary>
@@ -600,9 +672,13 @@ public class PhoneticGraph
     }
     
     /// <summary>
-    /// Clears the neighbor cache.
+    /// Clears all caches (neighbors and paths).
     /// </summary>
-    public void ClearCache() => _neighborCache.Clear();
+    public void ClearCache()
+    {
+        _neighborCache.Clear();
+        _pathCache.Clear();
+    }
 }
 
 /// <summary>

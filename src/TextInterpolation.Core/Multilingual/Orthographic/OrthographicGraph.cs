@@ -24,6 +24,9 @@ public class OrthographicGraph
     // Cache for computed neighbors
     private readonly Dictionary<string, List<(string word, float distance)>> _neighborCache;
     
+    // Cache for computed paths (from:to -> path)
+    private readonly Dictionary<string, List<string>> _pathCache;
+    
     // Configuration
     private const int MaxNeighborsToConsider = 200;
     private const int BeamWidth = 15;
@@ -39,6 +42,7 @@ public class OrthographicGraph
         _suffixIndex = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         _lengthIndex = new Dictionary<string, HashSet<string>>();
         _neighborCache = new Dictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
+        _pathCache = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         
         BuildIndex();
     }
@@ -103,13 +107,28 @@ public class OrthographicGraph
         if (from.Equals(to, StringComparison.OrdinalIgnoreCase))
             return new List<string> { from };
         
+        // Check path cache first
+        var cacheKey = $"{from}:{to}";
+        if (_pathCache.TryGetValue(cacheKey, out var cachedPath))
+            return new List<string>(cachedPath); // Return copy
+        
         // Direct connection check
         float directDist = NormalizedEditDistance(from, to);
         if (directDist < 0.3f)
-            return new List<string> { from, to };
+        {
+            var directPath = new List<string> { from, to };
+            _pathCache[cacheKey] = directPath;
+            return directPath;
+        }
         
         // Bidirectional beam search
-        return BidirectionalBeamSearch(from, to, maxSteps);
+        var result = BidirectionalBeamSearch(from, to, maxSteps);
+        
+        // Cache the result if found
+        if (result != null)
+            _pathCache[cacheKey] = result;
+        
+        return result;
     }
     
     private List<string>? BidirectionalBeamSearch(string from, string to, int maxSteps)
@@ -266,6 +285,7 @@ public class OrthographicGraph
     
     /// <summary>
     /// Finds orthographically similar words to the given word.
+    /// Uses fast candidate filtering to avoid scanning millions of words.
     /// </summary>
     public List<(string word, float distance)> FindNeighbors(string word, int maxCount = 50)
     {
@@ -275,35 +295,62 @@ public class OrthographicGraph
             return cached.Take(maxCount).ToList();
         
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int wordLen = word.Length;
         
-        // Get candidates by prefix
+        // FAST candidate collection - limit per source to avoid explosion
+        const int maxPerSource = 500;
+        
+        // Get candidates by prefix (most selective)
         if (word.Length >= 2)
         {
             var prefix = word[..2];
             if (_prefixIndex.TryGetValue(prefix, out var prefixWords))
-                candidates.UnionWith(prefixWords);
-            
-            // Also try first char + wildcard
-            foreach (var key in _prefixIndex.Keys)
             {
-                if (key[0] == word[0])
-                    candidates.UnionWith(_prefixIndex[key]);
+                // Only add words within length range
+                foreach (var w in prefixWords)
+                {
+                    if (Math.Abs(w.Length - wordLen) <= 3)
+                    {
+                        candidates.Add(w);
+                        if (candidates.Count >= maxPerSource) break;
+                    }
+                }
             }
         }
         
-        // Get candidates by suffix
-        if (word.Length >= 2)
+        // Get candidates by suffix (if we need more)
+        if (candidates.Count < maxPerSource && word.Length >= 2)
         {
             var suffix = word[^2..];
             if (_suffixIndex.TryGetValue(suffix, out var suffixWords))
-                candidates.UnionWith(suffixWords);
+            {
+                foreach (var w in suffixWords)
+                {
+                    if (Math.Abs(w.Length - wordLen) <= 3)
+                    {
+                        candidates.Add(w);
+                        if (candidates.Count >= maxPerSource * 2) break;
+                    }
+                }
+            }
         }
         
-        // Get candidates by similar length (±2)
-        for (int len = Math.Max(2, word.Length - 2); len <= word.Length + 2; len++)
+        // Only add by length if we have very few candidates
+        if (candidates.Count < 100)
         {
-            if (_lengthIndex.TryGetValue(len.ToString(), out var lengthWords))
-                candidates.UnionWith(lengthWords);
+            // Just same length ±1
+            for (int len = Math.Max(2, wordLen - 1); len <= wordLen + 1; len++)
+            {
+                if (_lengthIndex.TryGetValue(len.ToString(), out var lengthWords))
+                {
+                    int added = 0;
+                    foreach (var w in lengthWords)
+                    {
+                        candidates.Add(w);
+                        if (++added >= 200) break;
+                    }
+                }
+            }
         }
         
         // Compute distances and filter
