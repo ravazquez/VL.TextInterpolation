@@ -131,11 +131,20 @@ Each space/affinity reads only the annotation it needs (Phonetic→ipa, Semantic
 - **VL.TextInterpolation.Phonetic** = the IPA engine + ~60 MB data, optional add-on (data isn't committed — see docs/DATA.md).
 - **VL.TextInterpolation.Semantic** = later, once there's real data (MUSE + cross-lingual embeddings).
 
-## 13. Naming **[locked]**
+## 13. Performance **[decided principle]**
+
+Real-time morphing between two multi-paragraph poems at 60fps+ is achievable because **planning is one-time and performing is per-frame.**
+
+- **The plan is an immutable artifact keyed by `(from, to, navigator-config)`** — tokenize, align, and find every track's route once, when the text or sense-mix changes. This is the only expensive work (graph search / neighbour queries); it is cacheable and can run async (show source text until ready).
+- **Per-frame work only samples the plan** — distribute global progress into per-element local progress (behaviors), index each precomputed path, stitch the string + cells. O(characters) arithmetic, sub-millisecond for hundreds of chars. So **scrubbing progress 0→1 is free.**
+- **Animating progress is free; animating the sense-mix (the faders) re-plans** (different weights → different paths) — throttle or recompute-on-release for live fader moves.
+- **GPU**: the morph logic stays on CPU (graph search is a poor GPU fit, and it's one-time anyway). The GPU's job is glyph rendering — and the per-character result (`LocalProgress`, origin, language, agreement) is exactly the per-glyph instance data a shader consumes (fade / scale / slide / color / glow-on-cognate). CPU emits the table; the shader makes it move.
+
+## 14. Naming **[locked]**
 
 **Element · Space · Navigator · Affinity · Behavior.** "Space" = the layout (its original color-space meaning); no "sense", no "WordSpace", no "NavigationSpace". `ISpace` carries distance + neighbours over characters or words. The whole-timeline progress shapers (bounce/pingpong/ease…) are *not* library types — they drive the progress pin from vvvv.
 
-## 14. Open / next
+## 15. Open / next
 
 - **[open]** the unified public surface for invoking a navigation (navigator over a space-mix) vs a character space — and how `Lerp` returns a `TextResult`.
 - **[open]** alignment merge/split, reflow default, punctuation rule (§7); scoring default tuning (§3); semantic deep-mix data (§6).
