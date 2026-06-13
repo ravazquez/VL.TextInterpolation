@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+
+    <!-- NuGet Package Metadata -->
+    <PackageId>VL.TextInterpolation.Phonetic</PackageId>
+    <Version>0.1.0-alpha</Version>
+    <Authors>ravazquez</Authors>
+    <Description>Phonetic (IPA) space and engine for VL.TextInterpolation — sound-based word navigation. Needs IPA data; see docs/DATA.md.</Description>
+    <PackageTags>vvvv;vl;text;interpolation;phonetic;ipa;sound</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <RootNamespace>VL.TextInterpolation</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TextInterpolation.Core\TextInterpolation.Core.csproj" />
+  </ItemGroup>
+
+</Project>
