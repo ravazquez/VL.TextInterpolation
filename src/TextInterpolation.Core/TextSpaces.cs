@@ -68,6 +68,16 @@ public static class TextSpaces
     public static AlphabeticSpace Alphabetic => new();
     
     /// <summary>
+    /// Authentic split-flap (Solari) display - rotates forward only.
+    /// </summary>
+    public static SplitFlapSpace SplitFlap => new();
+    
+    /// <summary>
+    /// Split-flap with letters only (no digits).
+    /// </summary>
+    public static SplitFlapSpace SplitFlapLetters => new(CharacterDrum: SplitFlapSpace.LettersDrum);
+    
+    /// <summary>
     /// Snaps directly from source to target at 50%.
     /// </summary>
     public static DirectSpace Direct => new();
@@ -142,26 +152,32 @@ public static class TextSpaces
     public static WordLadderSpace WordLadder => new();
     
     // ─────────────────────────────────────────────────────────────────
-    // Multilingual Spaces
+    // Phonetic & Semantic Spaces
     // ─────────────────────────────────────────────────────────────────
     
     /// <summary>
-    /// Transitions through Romance language cognates.
-    /// Creates a linguistic journey: amor (ES) → amore (IT) → amour (FR) → love (EN)
+    /// Transitions through phonetically similar words using IPA.
+    /// Creates sound-based morphing: love → lav → làv → amore
     /// </summary>
-    public static MultilingualSpace Multilingual => new();
+    public static PhoneticSpace Phonetic => new();
     
     /// <summary>
-    /// Spanish to English multilingual transition.
+    /// Phonetic space with custom language filter.
     /// </summary>
-    public static MultilingualSpace MultilingualSpanishEnglish => 
-        MultilingualSpace.SpanishEnglish();
+    public static PhoneticSpace PhoneticWithLanguages(params string[] languages) => 
+        PhoneticSpace.WithLanguages(languages);
     
     /// <summary>
-    /// Multilingual with orthographic similarity (visual spelling transitions).
+    /// Transitions through semantically related words (translations).
+    /// Creates meaning-preserving morphing across languages.
     /// </summary>
-    public static MultilingualSpace MultilingualOrthographic => 
-        new(Mode: SimilarityMode.Orthographic);
+    public static SemanticSpace Semantic => new();
+    
+    /// <summary>
+    /// Semantic space for specific language pair.
+    /// </summary>
+    public static SemanticSpace SemanticForLanguages(string sourceLanguage, string targetLanguage) => 
+        SemanticSpace.ForLanguages(sourceLanguage, targetLanguage);
     
     // ─────────────────────────────────────────────────────────────────
     // Combinators (create via factory methods)
@@ -217,6 +233,7 @@ public static class TextSpaces
             yield return Ascii;
             yield return Shuffle;
             yield return Alphabetic;
+            yield return SplitFlap;
             yield return Direct;
             yield return Typewriter;
             yield return Fade;
@@ -224,8 +241,9 @@ public static class TextSpaces
             // Word-level
             yield return Word;
             yield return WordLadder;
-            // Multilingual
-            yield return Multilingual;
+            // Phonetic & Semantic
+            yield return Phonetic;
+            yield return Semantic;
         }
     }
     
