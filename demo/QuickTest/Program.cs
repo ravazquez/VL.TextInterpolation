@@ -1,101 +1,38 @@
 using VL.TextInterpolation;
-using VL.TextInterpolation.Orthographic;
-using VL.TextInterpolation.Phonetics;
-using System.Diagnostics;
 
-Console.WriteLine("Testing performance...");
+Console.WriteLine("=== NonLetterBehavior Comparison ===\n");
+Console.WriteLine("Transitioning 'A1' -> 'Z9'\n");
 
-// Set explicit data path
-var dataPath = @"C:\Users\ravaz\Documents\Trabajo\vvvv\string-interpolation\src\Data\ipa-dict";
-Console.WriteLine($"Data path: {dataPath}");
+var snap = new AlphabeticSpace(NonLetterBehavior: NonLetterBehavior.Snap);
+var fade = new AlphabeticSpace(NonLetterBehavior: NonLetterBehavior.Fade);
+var hold = new AlphabeticSpace(NonLetterBehavior: NonLetterBehavior.Hold);
 
-var sw = Stopwatch.StartNew();
-PhoneticGraphProvider.SetDataPathAndReinitialize(dataPath);
-sw.Stop();
-Console.WriteLine($"Phonetic loaded in {sw.ElapsedMilliseconds}ms, {PhoneticGraphProvider.WordCount} words");
+Console.WriteLine("Progress | Snap      | Fade      | Hold");
+Console.WriteLine("---------|-----------|-----------|----------");
 
-// Now orthographic
-sw.Restart();
-OrthographicGraphProvider.Reinitialize();
-sw.Stop();
-Console.WriteLine($"Orthographic loaded in {sw.ElapsedMilliseconds}ms, {OrthographicGraphProvider.WordCount} words");
-
-// Test orthographic paths
-Console.WriteLine("\nOrthographic paths:");
-var pairs = new[] {
-    ("noche", "night"),
-    ("amor", "love"),
-    ("descubrí", "decía"),
-};
-
-foreach (var (from, to) in pairs)
+for (float p = 0f; p <= 1.01f; p += 0.1f)
 {
-    sw.Restart();
-    var path = OrthographicGraphProvider.FindPath(from, to);
-    sw.Stop();
-    Console.WriteLine($"  {from} -> {to}: {sw.ElapsedMilliseconds}ms, {path?.Count ?? 0} steps");
+    var pClamped = Math.Min(p, 1f);
+    var snapResult = TextLerp.Lerp("A1", "Z9", pClamped, snap);
+    var fadeResult = TextLerp.Lerp("A1", "Z9", pClamped, fade);
+    var holdResult = TextLerp.Lerp("A1", "Z9", pClamped, hold);
+    
+    Console.WriteLine($"  {pClamped:F1}     | {snapResult.Text,-9} | {fadeResult.Text,-9} | {holdResult.Text}");
 }
 
-// Test full interpolation
-Console.WriteLine("\n=== FULL INTERPOLATION TEST ===");
+Console.WriteLine("\n--- Comparing States at p=0.3 and p=0.7 ---\n");
 
-string fromText = @"descubrí entonces
-que aquel crucifijo
-guindando entre siliconas
-era una excelente síntesis
-de la moral moderna";
-
-string toText = @"decía mi amigo
-que el amor era un trampa
-impuesta sobre el hombre
-por la biología
-para garantizar
-la perpetuación de la especie.";
-
-Console.WriteLine($"FROM ({fromText.Length} chars):\n{fromText}\n");
-Console.WriteLine($"TO ({toText.Length} chars):\n{toText}\n");
-
-// Test ORTHOGRAPHIC mode
-Console.WriteLine("--- ORTHOGRAPHIC MODE ---");
-var ortho = new MultilingualSpace(Mode: SimilarityMode.Orthographic);
-for (float p = 0f; p <= 1.01f; p += 0.25f)
+foreach (var p in new[] { 0.3f, 0.7f })
 {
-    sw.Restart();
-    var result = TextLerp.Lerp(fromText, toText, Math.Min(p, 1f), ortho);
-    sw.Stop();
-    Console.WriteLine($"[{Math.Min(p, 1f):F2}] {sw.ElapsedMilliseconds}ms: {result.Text.Replace("\n", " / ")}");
+    Console.WriteLine($"At p={p}:");
+    
+    var fadeResult = TextLerp.Lerp("A1", "Z9", p, fade);
+    var snapResult = TextLerp.Lerp("A1", "Z9", p, snap);
+    
+    var fadeNonLetter = fadeResult.Characters.Skip(1).First();
+    var snapNonLetter = snapResult.Characters.Skip(1).First();
+    
+    Console.WriteLine($"  Fade: '{fadeNonLetter.Character}' State={fadeNonLetter.State}");
+    Console.WriteLine($"  Snap: '{snapNonLetter.Character}' State={snapNonLetter.State}");
+    Console.WriteLine();
 }
-
-// Test PHONETIC mode
-Console.WriteLine("\n--- PHONETIC MODE ---");
-var phonetic = new MultilingualSpace(Mode: SimilarityMode.Phonetic);
-for (float p = 0f; p <= 1.01f; p += 0.25f)
-{
-    sw.Restart();
-    var result = TextLerp.Lerp(fromText, toText, Math.Min(p, 1f), phonetic);
-    sw.Stop();
-    Console.WriteLine($"[{Math.Min(p, 1f):F2}] {sw.ElapsedMilliseconds}ms: {result.Text.Replace("\n", " / ")}");
-}
-
-// RUN AGAIN TO TEST CACHING
-Console.WriteLine("\n=== SECOND RUN (CACHED) ===");
-
-Console.WriteLine("\n--- ORTHOGRAPHIC MODE (2nd) ---");
-for (float p = 0f; p <= 1.01f; p += 0.25f)
-{
-    sw.Restart();
-    var result = TextLerp.Lerp(fromText, toText, Math.Min(p, 1f), ortho);
-    sw.Stop();
-    Console.WriteLine($"[{Math.Min(p, 1f):F2}] {sw.ElapsedMilliseconds}ms");
-}
-
-Console.WriteLine("\n--- PHONETIC MODE (2nd) ---");
-for (float p = 0f; p <= 1.01f; p += 0.25f)
-{
-    sw.Restart();
-    var result = TextLerp.Lerp(fromText, toText, Math.Min(p, 1f), phonetic);
-    sw.Stop();
-    Console.WriteLine($"[{Math.Min(p, 1f):F2}] {sw.ElapsedMilliseconds}ms");
-}
-
-Console.WriteLine("\nDone!");
