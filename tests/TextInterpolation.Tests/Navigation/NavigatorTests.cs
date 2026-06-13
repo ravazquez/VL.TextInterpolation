@@ -18,7 +18,7 @@ public class NavigatorTests
     };
 
     private static Navigator LadderNavigator(NavigatorOptions? options = null)
-        => new(new EditDistanceSpace(Ladder), options);
+        => new(new OrthographicSpace(Ladder), options);
 
     [Fact]
     public void Travels_from_source_to_target_through_real_words()
@@ -35,7 +35,7 @@ public class NavigatorTests
             Assert.Contains(w, Ladder);
 
         // ...and every step is small (a single-letter edit on these short words).
-        var space = new EditDistanceSpace(Ladder);
+        var space = new OrthographicSpace(Ladder);
         for (int i = 0; i < path.Count - 1; i++)
             Assert.True(space.Distance(path[i], path[i + 1]) <= 0.4f,
                 $"unexpected big jump: {path[i]} -> {path[i + 1]}");

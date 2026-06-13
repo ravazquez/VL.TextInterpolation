@@ -1,22 +1,23 @@
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
-/// A space whose notion of closeness is spelling: normalised Levenshtein edit distance.
-/// Proposes the nearest words from a fixed vocabulary. Lightweight and data-free (a word
-/// ladder), and the simplest concrete space for the navigation model.
+/// The spelling sense: closeness is orthographic similarity, measured as normalised
+/// Levenshtein edit distance. Proposes the nearest words from a fixed vocabulary.
+/// Lightweight and data-free (a word ladder), and the simplest concrete space in the
+/// navigation model — sibling to the Phonetic (sound) and Semantic (meaning) spaces.
 /// </summary>
-public sealed class EditDistanceSpace : IWordSpace
+public sealed class OrthographicSpace : IWordSpace
 {
     private readonly string[] _vocabulary;
 
     /// <summary>Creates a space over the given vocabulary (the words it may step through).</summary>
-    public EditDistanceSpace(IEnumerable<string> vocabulary)
+    public OrthographicSpace(IEnumerable<string> vocabulary)
     {
         _vocabulary = vocabulary.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     /// <inheritdoc />
-    public string Name => "Edit Distance";
+    public string Name => "Orthographic";
 
     /// <inheritdoc />
     public float Distance(string a, string b)
@@ -24,18 +25,18 @@ public sealed class EditDistanceSpace : IWordSpace
         if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
             return 0f;
         int max = Math.Max(a.Length, b.Length);
-        return max == 0 ? 0f : (float)Levenshtein(a, b) / max;
+        return max == 0 ? 0f : (float)EditDistance(a, b) / max;
     }
 
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
         => _vocabulary
             .Where(w => !w.Equals(word, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(w => Levenshtein(word, w))
+            .OrderBy(w => EditDistance(word, w))
             .Take(count);
 
     // TODO(navigation): O(n) scan per call — fine for small vocabularies; index for large ones.
-    private static int Levenshtein(string a, string b)
+    private static int EditDistance(string a, string b)
     {
         if (a.Length == 0) return b.Length;
         if (b.Length == 0) return a.Length;
