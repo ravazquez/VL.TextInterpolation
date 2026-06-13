@@ -12,7 +12,7 @@ namespace VL.TextInterpolation.Navigation;
 /// candidate neighbours to step to. It does <b>not</b> decide the step-vs-progress
 /// balance — that is the <see cref="Navigator"/>'s job.
 /// </summary>
-public interface IWordSpace
+public interface ISpace
 {
     /// <summary>Display name for UI / debugging.</summary>
     string Name { get; }

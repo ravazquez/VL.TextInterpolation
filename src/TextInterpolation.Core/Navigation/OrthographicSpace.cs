@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Navigation;
 /// Lightweight and data-free (a word ladder), and the simplest concrete space in the
 /// navigation model — sibling to the Phonetic (sound) and Semantic (meaning) spaces.
 /// </summary>
-public sealed class OrthographicSpace : IWordSpace
+public sealed class OrthographicSpace : ISpace
 {
     private readonly string[] _vocabulary;
 

@@ -8,14 +8,14 @@ namespace VL.TextInterpolation.Navigation;
 /// </summary>
 public sealed class Navigator
 {
-    private readonly IReadOnlyList<(IWordSpace Space, float Weight)> _spaces;
+    private readonly IReadOnlyList<(ISpace Space, float Weight)> _spaces;
     private readonly IReadOnlyList<(IAffinity Affinity, float Weight)> _affinities;
     private readonly NavigatorOptions _options;
     private readonly float _totalSpaceWeight;
 
     /// <summary>Creates a navigator over one or more weighted spaces and optional weighted affinities.</summary>
     public Navigator(
-        IReadOnlyList<(IWordSpace Space, float Weight)> spaces,
+        IReadOnlyList<(ISpace Space, float Weight)> spaces,
         IReadOnlyList<(IAffinity Affinity, float Weight)>? affinities = null,
         NavigatorOptions? options = null)
     {
@@ -32,7 +32,7 @@ public sealed class Navigator
     }
 
     /// <summary>Convenience constructor for a single space at full weight.</summary>
-    public Navigator(IWordSpace space, NavigatorOptions? options = null)
+    public Navigator(ISpace space, NavigatorOptions? options = null)
         : this(new[] { (space, 1f) }, null, options) { }
 
     /// <summary>The mixed distance: the weighted average of each space's distance (docs/DESIGN.md §5).</summary>

@@ -38,12 +38,12 @@ public class DeepMixTests
         float o = ortho.Distance("cat", "dog");
         float f = phonetic.Distance("cat", "dog");
 
-        var even = new Navigator(new (IWordSpace, float)[] { (ortho, 1f), (phonetic, 1f) });
+        var even = new Navigator(new (ISpace, float)[] { (ortho, 1f), (phonetic, 1f) });
         Assert.True(Math.Abs(even.Distance("cat", "dog") - (o + f) / 2f) < 1e-4f);
 
         // At the extremes, a single sense wins — that's the fader.
-        var orthoOnly = new Navigator(new (IWordSpace, float)[] { (ortho, 1f), (phonetic, 0f) });
-        var phoneticOnly = new Navigator(new (IWordSpace, float)[] { (ortho, 0f), (phonetic, 1f) });
+        var orthoOnly = new Navigator(new (ISpace, float)[] { (ortho, 1f), (phonetic, 0f) });
+        var phoneticOnly = new Navigator(new (ISpace, float)[] { (ortho, 0f), (phonetic, 1f) });
         Assert.True(Math.Abs(orthoOnly.Distance("cat", "dog") - o) < 1e-4f);
         Assert.True(Math.Abs(phoneticOnly.Distance("cat", "dog") - f) < 1e-4f);
     }
@@ -53,7 +53,7 @@ public class DeepMixTests
     {
         var ortho = new OrthographicSpace(Ladder);
         var phonetic = new PhoneticWordSpace();
-        var nav = new Navigator(new (IWordSpace, float)[] { (ortho, 0.7f), (phonetic, 0.3f) });
+        var nav = new Navigator(new (ISpace, float)[] { (ortho, 0.7f), (phonetic, 0.3f) });
 
         var path = nav.Travel(Route.Between("cat", "dog"));
 
