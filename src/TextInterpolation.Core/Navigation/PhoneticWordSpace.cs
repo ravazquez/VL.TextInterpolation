@@ -17,6 +17,9 @@ public sealed class PhoneticWordSpace : ISpace
     public string Name => "Phonetic";
 
     /// <inheritdoc />
+    public Granularity Granularity => Granularity.Word;
+
+    /// <inheritdoc />
     public float Distance(string a, string b)
     {
         if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))

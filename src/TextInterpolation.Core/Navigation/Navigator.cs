@@ -29,11 +29,19 @@ public sealed class Navigator
 
         if (_totalSpaceWeight <= 0f)
             throw new ArgumentException("Space weights must sum to more than zero.", nameof(spaces));
+
+        Granularity = spaces[0].Space.Granularity;
+        foreach (var (space, _) in spaces)
+            if (space.Granularity != Granularity)
+                throw new ArgumentException("All spaces in a navigator must share one granularity.", nameof(spaces));
     }
 
     /// <summary>Convenience constructor for a single space at full weight.</summary>
     public Navigator(ISpace space, NavigatorOptions? options = null)
         : this(new[] { (space, 1f) }, null, options) { }
+
+    /// <summary>The granularity of the space(s) this navigator moves through.</summary>
+    public Granularity Granularity { get; }
 
     /// <summary>The mixed distance: the weighted average of each space's distance (docs/DESIGN.md §5).</summary>
     public float Distance(string a, string b)

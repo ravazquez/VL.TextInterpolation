@@ -9,10 +9,12 @@ namespace VL.TextInterpolation;
 /// expensive work — tokenize, align, and find every track's route — happens once in the
 /// constructor; <see cref="Sample"/> only reads that plan, so animating progress is cheap
 /// and real-time. Rebuild a Morph when the text or the navigator changes, not per frame.
+/// The navigator's granularity decides whether the elements are characters or words.
 /// </summary>
 public sealed class Morph
 {
     private readonly IReadOnlyList<TrackPlan> _tracks;
+    private readonly Granularity _granularity;
 
     /// <summary>Source text (rendered at progress 0).</summary>
     public string Source { get; }
@@ -27,23 +29,24 @@ public sealed class Morph
     /// <param name="source">Source text.</param>
     /// <param name="target">Target text.</param>
     /// <param name="navigator">The configured navigator (its space-mix, affinities, dials).</param>
-    /// <param name="aligner">How to pair words; defaults to ordered alignment using the navigator's distance.</param>
+    /// <param name="aligner">How to pair elements; defaults to ordered alignment using the navigator's distance.</param>
     public Morph(string source, string target, Navigator navigator, IAligner? aligner = null)
     {
         Source = source ?? string.Empty;
         Target = target ?? string.Empty;
+        _granularity = navigator.Granularity;
 
-        var sourceWords = Tokenize(Source);
-        var targetWords = Tokenize(Target);
+        var sourceUnits = Tokenize(Source, _granularity);
+        var targetUnits = Tokenize(Target, _granularity);
 
         aligner ??= new OrderedAligner(substituteCost: navigator.Distance);
-        var tracks = aligner.Align(sourceWords, targetWords);
+        var tracks = aligner.Align(sourceUnits, targetUnits);
 
         var plans = new List<TrackPlan>(tracks.Count);
         foreach (var track in tracks)
         {
             // Plan each track's route once. Morphs run the navigator; appear/disappear
-            // are single-word tracks revealed/hidden over progress.
+            // are single-element tracks revealed/hidden over progress.
             IReadOnlyList<string> path = track.IsMorph
                 ? navigator.Travel(Route.Between(track.Source!, track.Target!))
                 : new[] { track.Source ?? track.Target! };
@@ -59,6 +62,10 @@ public sealed class Morph
     {
         progress = Math.Clamp(progress, 0f, 1f);
 
+        // Words are joined by spaces; characters concatenate directly (their own spaces
+        // are already tokens at character granularity).
+        bool spaced = _granularity != Granularity.Character;
+
         var text = new System.Text.StringBuilder();
         var cells = new List<CharacterCell>();
         bool first = true;
@@ -68,7 +75,7 @@ public sealed class Morph
             string piece = plan.Render(progress, out CellOrigin origin);
             if (piece.Length == 0) continue;
 
-            if (!first)
+            if (spaced && !first)
             {
                 text.Append(' ');
                 cells.Add(new CharacterCell(' ', CellOrigin.Invented, progress));
@@ -83,8 +90,10 @@ public sealed class Morph
         return new TextResult(text.ToString(), progress, new IResultComponent[] { new CoreResult(cells) });
     }
 
-    private static IReadOnlyList<string> Tokenize(string text)
-        => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+    private static IReadOnlyList<string> Tokenize(string text, Granularity granularity)
+        => granularity == Granularity.Character
+            ? text.Select(c => c.ToString()).ToList()
+            : text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>A track plus its precomputed route — the per-track part of the plan.</summary>
     private sealed class TrackPlan
@@ -119,10 +128,10 @@ public sealed class Morph
             return current;
         }
 
-        private static string Reveal(string word, float fraction)
+        private static string Reveal(string unit, float fraction)
         {
-            int n = Math.Min((int)Math.Ceiling(word.Length * fraction), word.Length);
-            return n <= 0 ? string.Empty : word.Substring(0, n);
+            int n = Math.Min((int)Math.Ceiling(unit.Length * fraction), unit.Length);
+            return n <= 0 ? string.Empty : unit.Substring(0, n);
         }
 
         private static string WalkPath(IReadOnlyList<string> path, float progress)

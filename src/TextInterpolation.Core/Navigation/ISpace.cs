@@ -7,15 +7,18 @@ namespace VL.TextInterpolation.Navigation;
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// A space in the navigation model: the <i>landscape</i> the navigator moves across
-/// (docs/DESIGN.md §3). A space measures how far apart two words are, and proposes
-/// candidate neighbours to step to. It does <b>not</b> decide the step-vs-progress
-/// balance — that is the <see cref="Navigator"/>'s job.
+/// A space: how elements (characters or words) are laid out in relation to each other
+/// (docs/DESIGN.md §2) — the layout the navigator moves across. A space measures how far
+/// apart two elements are and proposes neighbours to step to. It does <b>not</b> decide
+/// the step-vs-progress balance — that is the <see cref="Navigator"/>'s job.
 /// </summary>
 public interface ISpace
 {
     /// <summary>Display name for UI / debugging.</summary>
     string Name { get; }
+
+    /// <summary>The granularity of this space's elements (characters or words).</summary>
+    Granularity Granularity { get; }
 
     /// <summary>
     /// Normalised distance between any two words: 0 = identical, 1 = maximally

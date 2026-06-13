@@ -20,6 +20,9 @@ public sealed class OrthographicSpace : ISpace
     public string Name => "Orthographic";
 
     /// <inheritdoc />
+    public Granularity Granularity => Granularity.Word;
+
+    /// <inheritdoc />
     public float Distance(string a, string b)
     {
         if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
