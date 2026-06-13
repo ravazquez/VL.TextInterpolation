@@ -1,38 +1,11 @@
 using VL.TextInterpolation;
+using VL.TextInterpolation.Navigation;
 
-Console.WriteLine("=== NonLetterBehavior Comparison ===\n");
-Console.WriteLine("Transitioning 'A1' -> 'Z9'\n");
+// Quick smoke test of the navigation model: morph "hello" -> "world" through the alphabet.
+var morph = new Morph("hello", "world", new Navigator(new AlphabetSpace()));
 
-var snap = new AlphabeticSpace(NonLetterBehavior: NonLetterBehavior.Snap);
-var fade = new AlphabeticSpace(NonLetterBehavior: NonLetterBehavior.Fade);
-var hold = new AlphabeticSpace(NonLetterBehavior: NonLetterBehavior.Hold);
-
-Console.WriteLine("Progress | Snap      | Fade      | Hold");
-Console.WriteLine("---------|-----------|-----------|----------");
-
-for (float p = 0f; p <= 1.01f; p += 0.1f)
+for (int i = 0; i <= 8; i++)
 {
-    var pClamped = Math.Min(p, 1f);
-    var snapResult = TextLerp.Lerp("A1", "Z9", pClamped, snap);
-    var fadeResult = TextLerp.Lerp("A1", "Z9", pClamped, fade);
-    var holdResult = TextLerp.Lerp("A1", "Z9", pClamped, hold);
-    
-    Console.WriteLine($"  {pClamped:F1}     | {snapResult.Text,-9} | {fadeResult.Text,-9} | {holdResult.Text}");
-}
-
-Console.WriteLine("\n--- Comparing States at p=0.3 and p=0.7 ---\n");
-
-foreach (var p in new[] { 0.3f, 0.7f })
-{
-    Console.WriteLine($"At p={p}:");
-    
-    var fadeResult = TextLerp.Lerp("A1", "Z9", p, fade);
-    var snapResult = TextLerp.Lerp("A1", "Z9", p, snap);
-    
-    var fadeNonLetter = fadeResult.Characters.Skip(1).First();
-    var snapNonLetter = snapResult.Characters.Skip(1).First();
-    
-    Console.WriteLine($"  Fade: '{fadeNonLetter.Character}' State={fadeNonLetter.State}");
-    Console.WriteLine($"  Snap: '{snapNonLetter.Character}' State={snapNonLetter.State}");
-    Console.WriteLine();
+    float progress = i / 8f;
+    Console.WriteLine($"{progress:F2}: {morph.Sample(progress).Text}");
 }
