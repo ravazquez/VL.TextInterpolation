@@ -162,18 +162,22 @@ public static class PhoneticGraphProvider
                     for (int i = 0; i < 10 && dir != null; i++)
                     {
                         possiblePaths.Add(Path.Combine(dir, "Data", "ipa-dict"));
+                        possiblePaths.Add(Path.Combine(dir, "src", "Data", "ipa-dict"));
                         dir = Path.GetDirectoryName(dir);
                     }
                 }
                 
                 // Also check relative to current directory
                 possiblePaths.Add(Path.Combine(Directory.GetCurrentDirectory(), "Data", "ipa-dict"));
+                possiblePaths.Add(Path.Combine(Directory.GetCurrentDirectory(), "src", "Data", "ipa-dict"));
                 possiblePaths.Add(Path.Combine(Directory.GetCurrentDirectory(), "src", "TextInterpolation.Core", "Data", "ipa-dict"));
                 
                 foreach (var path in possiblePaths)
                 {
                     var fullPath = Path.GetFullPath(path);
-                    if (Directory.Exists(fullPath))
+                    // Require actual data files, so an empty Data/ipa-dict (e.g. in a build
+                    // output) doesn't shadow the real one further up the tree.
+                    if (Directory.Exists(fullPath) && Directory.EnumerateFiles(fullPath, "*.txt").Any())
                     {
                         CurrentDataPath = fullPath;
                         _status = $"Loading from {fullPath}...";
@@ -278,7 +282,7 @@ public static class PhoneticGraphProvider
     /// </summary>
     public static List<string>? FindPath(string from, string to, int maxSteps = 20)
     {
-        var graph = _graph;
+        var graph = Graph; // property getter triggers lazy initialization
         return graph?.FindPath(from, to, maxSteps);
     }
     
@@ -288,7 +292,7 @@ public static class PhoneticGraphProvider
     /// </summary>
     public static List<(string word, float distance)> FindNeighbors(string word, int maxCount = 20)
     {
-        var graph = _graph;
+        var graph = Graph; // property getter triggers lazy initialization
         return graph?.FindNeighbors(word, maxCount) ?? new List<(string, float)>();
     }
 }
