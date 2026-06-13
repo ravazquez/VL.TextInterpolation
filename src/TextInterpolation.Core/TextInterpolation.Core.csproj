@@ -9,11 +9,10 @@
     <!-- NuGet Package Metadata -->
     <PackageId>VL.TextInterpolation</PackageId>
     <Version>0.1.0-alpha</Version>
-    <Authors>Your Name</Authors>
+    <Authors>ravazquez</Authors>
     <Description>Text interpolation library for vvvv gamma - lerp between strings using customizable text spaces</Description>
     <PackageTags>vvvv;vl;text;interpolation;lerp;animation;generative</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/yourname/VL.TextInterpolation</RepositoryUrl>
     
     <!-- Generate XML docs for VL tooltips -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
