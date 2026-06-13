@@ -1,0 +1,68 @@
+using VL.TextInterpolation.Navigation;
+using Xunit;
+
+namespace VL.TextInterpolation.Tests;
+
+/// <summary>
+/// Spine tests for the navigation engine (docs/DESIGN.md §6): a navigator walking a
+/// graph of real words from a start toward a target, using a simple edit-distance space.
+/// </summary>
+public class NavigatorTests
+{
+    // A small word-ladder vocabulary connecting "cat" to "dog" via single-letter edits.
+    private static readonly string[] Ladder =
+    {
+        "cat", "cot", "cog", "dog", "cob", "bog", "dot", "cor",
+        "cap", "car", "can", "cab", "bat", "bad", "bag", "big", "dig", "dim",
+        "log", "lot", "lit", "fit", "fig", "fog", "hog", "hot", "hat",
+    };
+
+    private static Navigator LadderNavigator(NavigatorOptions? options = null)
+        => new(new EditDistanceSpace(Ladder), options);
+
+    [Fact]
+    public void Travels_from_source_to_target_through_real_words()
+    {
+        var nav = LadderNavigator();
+        var path = nav.Travel(Route.Between("cat", "dog"));
+
+        Assert.Equal("cat", path[0]);
+        Assert.Equal("dog", path[^1]);
+        Assert.True(path.Count >= 3, $"expected intermediate steps, got: {string.Join(" -> ", path)}");
+
+        // Every word is real (in the vocabulary)...
+        foreach (var w in path)
+            Assert.Contains(w, Ladder);
+
+        // ...and every step is small (a single-letter edit on these short words).
+        var space = new EditDistanceSpace(Ladder);
+        for (int i = 0; i < path.Count - 1; i++)
+            Assert.True(space.Distance(path[i], path[i + 1]) <= 0.4f,
+                $"unexpected big jump: {path[i]} -> {path[i + 1]}");
+    }
+
+    [Fact]
+    public void Wanderer_walks_without_a_target()
+    {
+        var nav = LadderNavigator(new NavigatorOptions(StepBudget: 6));
+        var path = nav.Leg("cat", new WandererGoal());
+
+        Assert.Equal("cat", path[0]);
+        Assert.True(path.Count > 1);
+        // No revisits.
+        Assert.Equal(path.Count, path.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        foreach (var w in path)
+            Assert.Contains(w, Ladder);
+    }
+
+    [Fact]
+    public void Waypoint_forces_the_path_through_an_anchor()
+    {
+        var nav = LadderNavigator();
+        var path = nav.Travel(Route.Via("cat", new[] { "big" }, "dog"));
+
+        Assert.Equal("cat", path[0]);
+        Assert.Equal("dog", path[^1]);
+        Assert.Contains("big", path);
+    }
+}
