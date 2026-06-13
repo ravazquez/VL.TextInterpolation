@@ -34,10 +34,6 @@ public class PhoneticGraph
     // Cache for computed paths (from:to -> path)
     private readonly Dictionary<string, List<string>> _pathCache;
     
-    // Configuration
-    private readonly int _maxNeighbors = 50;
-    private readonly float _maxNeighborDistance = 0.5f;
-    
     /// <summary>
     /// Creates a new phonetic graph from the IPA database.
     /// Pre-computes phonetic vectors for fast distance calculation.

@@ -284,7 +284,7 @@ public record DictionaryPerformanceConfig
 
     /// <summary>
     /// Create a scaled version of this config.
-    /// Scale > 1 = higher quality/slower, Scale < 1 = lower quality/faster.
+    /// Scale above 1 = higher quality/slower; below 1 = lower quality/faster.
     /// </summary>
     /// <param name="scale">Performance scale factor (0.1 to 10.0)</param>
     public DictionaryPerformanceConfig WithScale(float scale)

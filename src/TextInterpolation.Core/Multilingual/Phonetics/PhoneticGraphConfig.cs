@@ -84,7 +84,7 @@ public class PhoneticGraphConfig
     
     /// <summary>
     /// Convenience: Scale current performance settings.
-    /// Scale > 1 = higher quality, slower. Scale < 1 = lower quality, faster.
+    /// Scale above 1 = higher quality, slower; below 1 = lower quality, faster.
     /// </summary>
     public void ScalePerformance(float scale) => _performance = _performance.WithScale(scale);
     
