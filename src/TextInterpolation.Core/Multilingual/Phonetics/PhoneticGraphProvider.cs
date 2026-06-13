@@ -69,25 +69,39 @@ public static class PhoneticGraphProvider
     /// <summary>
     /// Gets the global phonetic graph instance.
     /// Lazily loads IPA data on first access.
+    /// Returns null if initialization is in progress or failed.
     /// </summary>
-    public static PhoneticGraph Graph
+    public static PhoneticGraph? Graph
     {
         get
         {
             EnsureInitialized();
-            return _graph!;
+            return _graph;
         }
     }
     
+    /// <summary>
+    /// Gets the global phonetic graph instance, throwing if not available.
+    /// Use this when you need a non-null graph and want an explicit exception.
+    /// </summary>
+    public static PhoneticGraph GraphRequired => Graph ?? throw new InvalidOperationException(
+        $"Phonetic graph not available. Status: {Status}");
+
     /// <summary>
     /// Whether the graph has been initialized.
     /// </summary>
     public static bool IsInitialized => _initialized;
     
     /// <summary>
-    /// Number of words in the graph (triggers initialization if needed).
+    /// Whether a valid graph is available for use.
+    /// Checks that initialization is complete AND the graph was successfully created.
     /// </summary>
-    public static int WordCount => Graph.WordCount;
+    public static bool HasGraph => _graph != null && _initialized && !_isLoading;
+    
+    /// <summary>
+    /// Number of words in the graph (returns 0 if not ready).
+    /// </summary>
+    public static int WordCount => _graph?.WordCount ?? 0;
     
     private static void EnsureInitialized()
     {
@@ -236,10 +250,12 @@ public static class PhoneticGraphProvider
     /// <summary>
     /// Warms up the cache by pre-computing neighbors for sample words.
     /// Call this after initialization to avoid first-query latency.
+    /// Safe to call at any time - returns early if graph is not ready.
     /// </summary>
     public static void WarmUp()
     {
-        if (!IsReady) return;
+        var graph = _graph;
+        if (graph == null || !IsReady) return;
         
         // Sample a few words to pre-populate the neighbor cache
         var sampleWords = new[] { "love", "amor", "heart", "corazón", "noche", "night", "life", "vida" };
@@ -247,7 +263,7 @@ public static class PhoneticGraphProvider
         {
             try
             {
-                Graph.FindNeighbors(word, 30, 0.35f);
+                graph.FindNeighbors(word, 30, 0.35f);
             }
             catch
             {
@@ -258,17 +274,21 @@ public static class PhoneticGraphProvider
     
     /// <summary>
     /// Finds a phonetic path between any two words.
+    /// Returns null if graph is not available.
     /// </summary>
     public static List<string>? FindPath(string from, string to, int maxSteps = 20)
     {
-        return Graph.FindPath(from, to, maxSteps);
+        var graph = _graph;
+        return graph?.FindPath(from, to, maxSteps);
     }
     
     /// <summary>
     /// Finds neighbors of a word in phonetic space.
+    /// Returns empty list if graph is not available.
     /// </summary>
     public static List<(string word, float distance)> FindNeighbors(string word, int maxCount = 20)
     {
-        return Graph.FindNeighbors(word, maxCount);
+        var graph = _graph;
+        return graph?.FindNeighbors(word, maxCount) ?? new List<(string, float)>();
     }
 }

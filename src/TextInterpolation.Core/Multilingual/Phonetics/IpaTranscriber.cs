@@ -55,13 +55,6 @@ public class IpaTranscriber
             return transcriber(word);
         }
         
-        // Try to detect language from CognateClusters
-        var detectedLang = CognateClusters.GetLanguage(word);
-        if (detectedLang != null && _languageRules.TryGetValue(detectedLang, out transcriber))
-        {
-            return transcriber(word);
-        }
-        
         // Last resort: assume Spanish-like pronunciation (most phonetic)
         return TranscribeSpanish(word);
     }
