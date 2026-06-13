@@ -19,7 +19,7 @@ public class DeepMixTests
     [Fact]
     public void Phonetic_distance_is_well_formed_and_meaningful()
     {
-        var phonetic = new PhoneticWordSpace();
+        var phonetic = new PhoneticSpace();
 
         Assert.Equal(0f, phonetic.Distance("night", "night"));
         Assert.InRange(phonetic.Distance("night", "love"), 0f, 1f);
@@ -33,7 +33,7 @@ public class DeepMixTests
     public void Mixed_distance_is_the_weighted_blend_of_the_spaces()
     {
         var ortho = new OrthographicSpace(Ladder);
-        var phonetic = new PhoneticWordSpace();
+        var phonetic = new PhoneticSpace();
 
         float o = ortho.Distance("cat", "dog");
         float f = phonetic.Distance("cat", "dog");
@@ -52,7 +52,7 @@ public class DeepMixTests
     public void Deep_mixed_journey_runs_end_to_end()
     {
         var ortho = new OrthographicSpace(Ladder);
-        var phonetic = new PhoneticWordSpace();
+        var phonetic = new PhoneticSpace();
         var nav = new Navigator(new (ISpace, float)[] { (ortho, 0.7f), (phonetic, 0.3f) });
 
         var path = nav.Travel(Route.Between("cat", "dog"));

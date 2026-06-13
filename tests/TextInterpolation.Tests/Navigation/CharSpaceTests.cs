@@ -14,7 +14,7 @@ public class CharSpaceTests
     public void Char_spaces_declare_character_granularity()
     {
         Assert.Equal(Granularity.Character, new AlphabetSpace().Granularity);
-        Assert.Equal(Granularity.Character, new VL.TextInterpolation.Navigation.AsciiSpace().Granularity);
+        Assert.Equal(Granularity.Character, new AsciiSpace().Granularity);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public class CharSpaceTests
     [Fact]
     public void Morph_cycles_a_character_through_ascii()
     {
-        var morph = new Morph("A", "E", new Navigator(new VL.TextInterpolation.Navigation.AsciiSpace()));
+        var morph = new Morph("A", "E", new Navigator(new AsciiSpace()));
 
         Assert.Equal("A", morph.Sample(0f).Text);
         Assert.Equal("E", morph.Sample(1f).Text);

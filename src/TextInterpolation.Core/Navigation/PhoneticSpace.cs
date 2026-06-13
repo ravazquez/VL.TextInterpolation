@@ -9,7 +9,7 @@ namespace VL.TextInterpolation.Navigation;
 /// graph (which needs the bundled data — see docs/DATA.md — and proposes nothing without it).
 /// Sibling to <see cref="OrthographicSpace"/> (spelling) and the future Semantic (meaning).
 /// </summary>
-public sealed class PhoneticWordSpace : ISpace
+public sealed class PhoneticSpace : ISpace
 {
     private readonly IpaTranscriber _transcriber = new();
 
