@@ -102,13 +102,13 @@ public sealed record MySpace : TextSpaceBase
 }
 ```
 
-## 🔮 Roadmap
+## 🔮 Direction
 
-- [ ] Word-level interpolation
-- [ ] WordLadderSpace (dictionary-based transitions)
-- [ ] MultilingualSpace (Romance language cognates)
-- [ ] Easing combinators
-- [ ] Spread-optimized batch operations
+The library is being re-architected around a **navigation model** — interpolation as walking a graph of real words from a start toward a target. The full design lives in [docs/DESIGN.md](docs/DESIGN.md).
+
+- Character/word spaces and combinators are stable (the current product).
+- The "linguistic" spaces (Phonetic, Semantic) are moving to optional add-on packages so their data/engine never burden the core — see [docs/DESIGN.md §12](docs/DESIGN.md).
+- Phonetic interpolation needs IPA data that isn't committed to the repo — see [docs/DATA.md](docs/DATA.md).
 
 ## 📜 License
 
