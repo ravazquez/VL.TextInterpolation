@@ -6,7 +6,7 @@ The TextInterpolation library uses a flexible, extensible dictionary system that
 
 ```csharp
 // Load a dictionary from file (format auto-detected)
-var dict = Dictionaries.Load(@"C:\dictionaries\en_US.dic");
+var dict = WordDictionaries.Load(@"C:\dictionaries\en_US.dic");
 
 // Check if a word exists
 if (dict.Contains("hello")) { ... }
@@ -46,31 +46,31 @@ The library reads the word list from `.dic` files.
 
 ```csharp
 // Load multiple dictionaries
-var english = Dictionaries.Load(@"en_US.dic");
-var custom = Dictionaries.FromWords(new[] { "vvvv", "gamma", "fuse" });
+var english = WordDictionaries.Load(@"en_US.dic");
+var custom = WordDictionaries.FromWords(new[] { "vvvv", "gamma", "fuse" });
 
 // Combine them
-var combined = Dictionaries.Combine(english, custom);
+var combined = WordDictionaries.Combine(english, custom);
 
 // Load all dictionaries from a folder
-var allDicts = Dictionaries.LoadFolder(@"C:\dictionaries", recursive: true);
-var megaDict = Dictionaries.LoadFolderCombined(@"C:\dictionaries");
+var allDicts = WordDictionaries.LoadFolder(@"C:\dictionaries", recursive: true);
+var megaDict = WordDictionaries.LoadFolderCombined(@"C:\dictionaries");
 ```
 
 ## Filtering Dictionaries
 
 ```csharp
 // Filter by word length (useful for word ladder optimization)
-var fiveLetterWords = Dictionaries.FilterByLength(dict, 5);
+var fiveLetterWords = WordDictionaries.FilterByLength(dict, 5);
 
 // Filter by custom predicate
-var noSlang = Dictionaries.Filter(dict, word => !slangWords.Contains(word));
+var noSlang = WordDictionaries.Filter(dict, word => !slangWords.Contains(word));
 
 // Remove specific words
-var clean = Dictionaries.Subtract(dict, profanityList);
+var clean = WordDictionaries.Subtract(dict, profanityList);
 
 // Find words common to multiple dictionaries
-var shared = Dictionaries.Intersect(new[] { englishDict, germanDict });
+var shared = WordDictionaries.Intersect(new[] { englishDict, germanDict });
 ```
 
 ## Adding Custom Formats
@@ -106,7 +106,7 @@ public class CsvDictionaryProvider : IWordDictionaryProvider
 }
 
 // Register your provider
-Dictionaries.RegisterProvider(new CsvDictionaryProvider());
+WordDictionaries.RegisterProvider(new CsvDictionaryProvider());
 ```
 
 ## Language Detection
@@ -120,7 +120,7 @@ Dictionaries automatically detect language and region from filenames:
 Override with `DictionaryLoadOptions`:
 
 ```csharp
-var dict = Dictionaries.Load("words.txt", new DictionaryLoadOptions
+var dict = WordDictionaries.Load("words.txt", new DictionaryLoadOptions
 {
     Language = "fr",
     Region = "CA",
@@ -149,7 +149,7 @@ Console.WriteLine(lazy.IsLoaded); // true
 For IPA-based phonetic spaces:
 
 ```csharp
-var phoneticDict = Dictionaries.Load(@"en_US.txt") as IPhoneticDictionary;
+var phoneticDict = WordDictionaries.Load(@"en_US.txt") as IPhoneticDictionary;
 
 if (phoneticDict != null)
 {

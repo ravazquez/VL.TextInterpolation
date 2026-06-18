@@ -2,7 +2,7 @@ using VL.TextInterpolation.Dictionaries;
 using Xunit;
 
 // Alias to avoid namespace collision
-using DictHelpers = VL.TextInterpolation.Dictionaries.Dictionaries;
+using DictHelpers = VL.TextInterpolation.Dictionaries.WordDictionaries;
 
 namespace TextInterpolation.Tests.Dictionaries;
 

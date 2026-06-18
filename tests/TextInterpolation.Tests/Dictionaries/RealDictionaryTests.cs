@@ -460,10 +460,10 @@ public class RealDictionaryTests
         Skip.IfNot(File.Exists(path), "Dictionary file not found");
 
         // Use the static Dictionaries helper class
-        var dict = VL.TextInterpolation.Dictionaries.Dictionaries.Load(path);
+        var dict = VL.TextInterpolation.Dictionaries.WordDictionaries.Load(path);
         Assert.Equal(10000, dict.Count);
 
-        var filtered = VL.TextInterpolation.Dictionaries.Dictionaries.FilterByLength(dict, 5);
+        var filtered = VL.TextInterpolation.Dictionaries.WordDictionaries.FilterByLength(dict, 5);
         _output.WriteLine($"5-letter words: {filtered.Count:N0}");
         Assert.True(filtered.Count > 0);
         Assert.All(filtered.Words, w => Assert.Equal(5, w.Length));
@@ -475,7 +475,7 @@ public class RealDictionaryTests
         var path = Path.Combine(DictPath, "common-english-10k.txt");
         Skip.IfNot(File.Exists(path), "Dictionary file not found");
 
-        var performant = VL.TextInterpolation.Dictionaries.Dictionaries.LoadPerformant(path);
+        var performant = VL.TextInterpolation.Dictionaries.WordDictionaries.LoadPerformant(path);
         
         Assert.IsType<PerformantDictionary>(performant);
         Assert.True(performant.IsIndexed);

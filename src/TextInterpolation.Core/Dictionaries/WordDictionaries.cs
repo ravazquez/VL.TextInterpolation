@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Dictionaries;
 /// Convenient static helpers for creating and loading dictionaries.
 /// Designed for easy use in vvvv patches.
 /// </summary>
-public static class Dictionaries
+public static class WordDictionaries
 {
     /// <summary>
     /// Create an empty dictionary.
