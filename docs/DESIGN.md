@@ -32,7 +32,7 @@ The crisp tests that keep the categories clean:
 
 - A space is `ISpace`: **distance** between two elements (0 = same, 1 = far) + **propose** neighbours. Elements are strings (a character is a length-1 string), so one interface covers character and word spaces alike.
 - **Character spaces** (1-D-ish layouts): Alphabet (letter order), Ascii (codepoint order), and room for Keyboard, glyph-shape, …
-- **Word spaces** (many-D layouts): Phonetic (sound), Orthographic (spelling), Semantic (meaning).
+- **Word spaces**: Phonetic (sound), Orthographic (spelling), **Glyph (appearance — how words *look*)**, Semantic (meaning; deferred). Orthographic & Glyph share `WeightedEditDistanceSpace` — a dictionary-backed weighted edit distance with a pluggable per-character substitution cost (binary for spelling, glyph-shape distance for appearance via `GlyphSimilarity`, a curated Unicode-confusables table v1 / font-render later).
 - The **element kind is the space's granularity** — a space declares whether it lays out characters or words.
 - *Same elements → many spaces.* Picking the space is picking the layout you travel.
 - **Old "spaces" that were really layout + movement fused:** `SplitFlap` = a *drum space* (cyclic character layout) + a *forward-only* planning constraint. `Alphabetic`-cycling = the alphabet space + adjacency stepping. The new model pulls layout and movement apart, so each is reusable.
