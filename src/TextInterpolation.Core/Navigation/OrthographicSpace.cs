@@ -1,20 +1,30 @@
+using VL.TextInterpolation.Dictionaries;
+
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
 /// The spelling sense: closeness is orthographic similarity, measured as normalised
-/// Levenshtein edit distance. Proposes the nearest words from a fixed vocabulary.
-/// Lightweight and data-free (a word ladder), and the simplest concrete space in the
-/// navigation model — sibling to the Phonetic (sound) and Semantic (meaning) spaces.
+/// Levenshtein edit distance. Proposes neighbours from a word <b>dictionary</b>, using the
+/// dictionary's index (its preprocessing) for fast lookups over large vocabularies.
+/// Sibling to the Phonetic (sound) and Semantic (meaning) spaces.
 /// </summary>
 public sealed class OrthographicSpace : ISpace
 {
-    private readonly string[] _vocabulary;
+    private readonly IWordDictionary _dictionary;
+    private readonly int _maxEditDistance;
 
-    /// <summary>Creates a space over the given vocabulary (the words it may step through).</summary>
-    public OrthographicSpace(IEnumerable<string> vocabulary)
+    /// <summary>Creates a space backed by a word dictionary.</summary>
+    /// <param name="dictionary">The vocabulary the space steps through (index it for speed on large sets).</param>
+    /// <param name="maxEditDistance">How many edits a proposed neighbour may differ by (default 1 = a word ladder).</param>
+    public OrthographicSpace(IWordDictionary dictionary, int maxEditDistance = 1)
     {
-        _vocabulary = vocabulary.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        _dictionary = dictionary ?? throw new ArgumentNullException(nameof(dictionary));
+        _maxEditDistance = Math.Max(1, maxEditDistance);
     }
+
+    /// <summary>Creates a space from a word list, building a neighbour index over it (the preprocessing step).</summary>
+    public OrthographicSpace(IEnumerable<string> vocabulary, int maxEditDistance = 1)
+        : this(BuildIndexed(vocabulary), maxEditDistance) { }
 
     /// <inheritdoc />
     public string Name => "Orthographic";
@@ -33,12 +43,18 @@ public sealed class OrthographicSpace : ISpace
 
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
-        => _vocabulary
-            .Where(w => !w.Equals(word, StringComparison.OrdinalIgnoreCase))
+        => _dictionary.GetNeighbors(word, _maxEditDistance)
             .OrderBy(w => EditDistance(word, w))
             .Take(count);
 
-    // TODO(navigation): O(n) scan per call — fine for small vocabularies; index for large ones.
+    private static IWordDictionary BuildIndexed(IEnumerable<string> vocabulary)
+    {
+        var dictionary = new PerformantDictionary(new HashSetDictionary(vocabulary, "Orthographic vocabulary"));
+        if (!dictionary.IsIndexed)
+            dictionary.BuildIndex();
+        return dictionary;
+    }
+
     private static int EditDistance(string a, string b)
     {
         if (a.Length == 0) return b.Length;
