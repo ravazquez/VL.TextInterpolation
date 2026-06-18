@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// Provider for Hunspell dictionaries (.dic files with optional .aff affix files).

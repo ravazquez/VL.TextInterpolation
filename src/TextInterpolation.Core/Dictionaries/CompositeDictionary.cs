@@ -1,4 +1,4 @@
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// A dictionary that combines multiple dictionaries into one.

@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// Simple in-memory dictionary backed by a frozen set for optimal lookup performance.

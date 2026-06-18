@@ -1,4 +1,4 @@
-using TextInterpolation.Core.Dictionaries;
+using VL.TextInterpolation.Dictionaries;
 
 namespace VL.TextInterpolation.Phonetics;
 

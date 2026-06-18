@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// A high-performance dictionary wrapper that adds indexing, caching, and pathfinding.

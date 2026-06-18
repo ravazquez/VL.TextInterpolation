@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// Central registry for dictionary providers and loaded dictionaries.

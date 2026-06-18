@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// Provider for simple plain text word lists (one word per line).

@@ -1,8 +1,8 @@
-using TextInterpolation.Core.Dictionaries;
+using VL.TextInterpolation.Dictionaries;
 using Xunit;
 
 // Alias to avoid namespace collision
-using DictHelpers = TextInterpolation.Core.Dictionaries.Dictionaries;
+using DictHelpers = VL.TextInterpolation.Dictionaries.Dictionaries;
 
 namespace TextInterpolation.Tests.Dictionaries;
 

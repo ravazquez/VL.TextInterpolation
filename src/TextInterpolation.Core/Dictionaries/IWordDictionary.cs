@@ -1,4 +1,4 @@
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// Core abstraction for any word dictionary, regardless of format or source.

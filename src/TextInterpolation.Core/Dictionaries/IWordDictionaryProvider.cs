@@ -1,4 +1,4 @@
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// Factory interface for loading dictionaries from files or other sources.

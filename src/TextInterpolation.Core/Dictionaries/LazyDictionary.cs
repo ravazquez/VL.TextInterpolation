@@ -1,4 +1,4 @@
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// A lazily-loaded dictionary that only loads words when first accessed.

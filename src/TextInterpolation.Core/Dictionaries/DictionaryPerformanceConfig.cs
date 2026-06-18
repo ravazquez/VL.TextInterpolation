@@ -1,4 +1,4 @@
-namespace TextInterpolation.Core.Dictionaries;
+namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
 /// Performance and quality configuration for dictionary-based operations.

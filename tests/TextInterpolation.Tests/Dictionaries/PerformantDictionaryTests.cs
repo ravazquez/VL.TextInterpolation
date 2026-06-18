@@ -1,4 +1,4 @@
-using TextInterpolation.Core.Dictionaries;
+using VL.TextInterpolation.Dictionaries;
 using Xunit;
 
 namespace TextInterpolation.Tests.Dictionaries;
