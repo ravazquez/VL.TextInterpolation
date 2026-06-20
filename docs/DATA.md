@@ -1,4 +1,8 @@
-# IPA pronunciation data
+# External data
+
+The optional add-on packages depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). There are two: **IPA** (Phonetic add-on) and **embeddings** (Semantic add-on).
+
+## IPA pronunciation data (Phonetic add-on)
 
 The phonetic interpolation engine needs IPA (International Phonetic Alphabet) dictionaries. These files are **large (~60 MB total) and intentionally not committed** — `src/Data/` is gitignored.
 
@@ -26,6 +30,20 @@ Format is the ipa-dict TSV: `word` then a tab then `/ipa/, /ipa2/`.
 Without these files the phonetic engine falls back to rule-based transcription (works, lower quality). To load data from another location at runtime, before first use:
 
     PhoneticGraphProvider.SetDataPath(@"C:\path\to\ipa-dict");
+
+## Semantic embeddings (Semantic add-on)
+
+`SemanticSpace` needs cross-lingual word embeddings — **ConceptNet Numberbatch**. Not committed; download and subset locally.
+
+- Source: [commonsense/conceptnet-numberbatch](https://github.com/commonsense/conceptnet-numberbatch) — the multilingual `numberbatch-<version>.txt` puts ~78 languages in one shared vector space.
+- **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it), keep CC BY-SA and credit Luminoso Technologies. It ships as a separately-licensed asset of the Semantic add-on; the core stays MIT.
+- It's large (GBs). Subset on load to the languages and word count you need:
+
+      var vectors = NumberbatchLoader.Load(@"C:\path\numberbatch.txt",
+          languages: new HashSet<string> { "en", "es", "fr" }, maxWords: 50_000);
+      var space = new SemanticSpace(vectors);
+
+- Unlike the phonetic engine, `SemanticSpace` has **no fallback**: without data it's inert (no proposals, max distance).
 
 ## Future
 
