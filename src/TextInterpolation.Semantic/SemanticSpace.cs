@@ -12,11 +12,21 @@ namespace VL.TextInterpolation.Navigation;
 /// </summary>
 public sealed class SemanticSpace : ISpace
 {
-    private readonly WordVectors _vectors;
+    private const int IndexThreshold = 10_000;
 
-    /// <summary>Creates the space over a word-embedding store.</summary>
-    public SemanticSpace(WordVectors vectors)
-        => _vectors = vectors ?? throw new ArgumentNullException(nameof(vectors));
+    private readonly WordVectors _vectors;
+    private readonly IvfIndex? _index;
+
+    /// <summary>
+    /// Creates the space over a word-embedding store. For large vocabularies it builds an
+    /// approximate nearest-neighbour index ("preprocess the dictionary") so per-query Propose stays
+    /// fast (interactive); small stores use exact search.
+    /// </summary>
+    public SemanticSpace(WordVectors vectors, bool buildIndex = true)
+    {
+        _vectors = vectors ?? throw new ArgumentNullException(nameof(vectors));
+        _index = buildIndex && vectors.Count >= IndexThreshold ? new IvfIndex(vectors) : null;
+    }
 
     /// <inheritdoc />
     public string Name => "Semantic";
@@ -29,5 +39,5 @@ public sealed class SemanticSpace : ISpace
 
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
-        => _vectors.Nearest(word, count).Select(n => n.Word);
+        => (_index is not null ? _index.Nearest(word, count) : _vectors.Nearest(word, count)).Select(n => n.Word);
 }
