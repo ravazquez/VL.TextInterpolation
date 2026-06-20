@@ -1,5 +1,6 @@
 using VL.TextInterpolation;
 using VL.TextInterpolation.Navigation;
+using VL.TextInterpolation.Semantic;
 
 Console.WriteLine("VL.TextInterpolation — navigation model demo");
 Console.WriteLine();
@@ -25,6 +26,22 @@ var mix = new Navigator(new (ISpace, float)[]
 });
 Show("Deep mix (spelling + sound)  the cat → the dog",
     new Morph("the cat", "the dog", mix));
+
+// Semantic (meaning) — only when ConceptNet Numberbatch data is present (see docs/DATA.md).
+var numberbatchDemo = Path.Combine("src", "Data", "numberbatch", "numberbatch-demo.txt");
+if (File.Exists(numberbatchDemo))
+{
+    var vectors = NumberbatchLoader.Load(numberbatchDemo);
+    var semantic = new SemanticSpace(vectors);
+    Console.WriteLine($"Semantic (word space) — nearest by meaning, across languages   [{vectors.Count} vectors]");
+    foreach (var word in new[] { "love", "cat", "water", "night" })
+        Console.WriteLine($"  {word,-6} → {string.Join(", ", semantic.Propose(word, 6))}");
+}
+else
+{
+    Console.WriteLine("Semantic (word space) — drop ConceptNet Numberbatch data in src/Data/numberbatch/ (see docs/DATA.md)");
+}
+Console.WriteLine();
 
 static void Show(string title, Morph morph)
 {
