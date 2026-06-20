@@ -14,14 +14,15 @@ public static class NumberbatchLoader
     /// <param name="languages">If given, only keep words tagged with these ISO codes (e.g. "en", "es"). Null = all.</param>
     /// <param name="maxWords">If given, stop after loading this many words (a simple top-of-file subset).</param>
     /// <param name="words">If given, keep only these exact words — an allowlist (e.g. your dictionary's vocabulary). Null = all. This is the principled way to subset: load vectors only for words you actually use.</param>
-    public static WordVectors Load(string path, ISet<string>? languages = null, int? maxWords = null, ISet<string>? words = null)
+    /// <param name="singleWordsOnly">Drop ConceptNet's multi-word concept nodes and named entities (e.g. <c>pet_animal</c>, <c>riley_b_king</c>) — keep only single all-letter words. Default true: this is a text-morph library, so concept nodes are unusable as steps. (Intersect with a real dictionary via <paramref name="words"/> to also drop single-token proper nouns.)</param>
+    public static WordVectors Load(string path, ISet<string>? languages = null, int? maxWords = null, ISet<string>? words = null, bool singleWordsOnly = true)
     {
         using var reader = new StreamReader(path);
-        return LoadFrom(reader, languages, maxWords, words);
+        return LoadFrom(reader, languages, maxWords, words, singleWordsOnly);
     }
 
     /// <summary>Loads embeddings from a reader (Numberbatch text format).</summary>
-    public static WordVectors LoadFrom(TextReader reader, ISet<string>? languages = null, int? maxWords = null, ISet<string>? words = null)
+    public static WordVectors LoadFrom(TextReader reader, ISet<string>? languages = null, int? maxWords = null, ISet<string>? words = null, bool singleWordsOnly = true)
     {
         var vectors = new WordVectors();
         string? line;
@@ -46,6 +47,9 @@ public static class NumberbatchLoader
             if (!TryParseKey(parts[0], languages, out var word))
                 continue;
 
+            if (singleWordsOnly && !IsSingleWord(word))
+                continue;
+
             if (words is not null && !words.Contains(word))
                 continue;
 
@@ -68,6 +72,16 @@ public static class NumberbatchLoader
         }
 
         return vectors;
+    }
+
+    // A usable morph step: a single all-letter word — no underscores (compounds), digits, or
+    // punctuation. char.IsLetter keeps accented/non-Latin letters, so it stays multilingual.
+    private static bool IsSingleWord(string word)
+    {
+        if (word.Length == 0) return false;
+        foreach (char c in word)
+            if (!char.IsLetter(c)) return false;
+        return true;
     }
 
     private static bool TryParseKey(string key, ISet<string>? languages, out string word)
