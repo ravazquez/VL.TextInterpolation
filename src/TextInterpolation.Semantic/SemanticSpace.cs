@@ -1,0 +1,33 @@
+using VL.TextInterpolation.Semantic;
+
+namespace VL.TextInterpolation.Navigation;
+
+/// <summary>
+/// The meaning sense: closeness is semantic similarity via cross-lingual word embeddings
+/// (docs/DESIGN.md §11). <see cref="Distance"/> is cosine distance between word vectors and
+/// <see cref="Propose"/> returns the nearest words by meaning — so a journey crosses languages
+/// by meaning (e.g. amor → amour → amore → love) when the embeddings share one space. Backed by
+/// a <see cref="WordVectors"/> store (e.g. a ConceptNet Numberbatch subset). Sibling to Phonetic
+/// (sound), Orthographic (spelling), and Glyph (appearance); deep-mixable with all of them.
+/// </summary>
+public sealed class SemanticSpace : ISpace
+{
+    private readonly WordVectors _vectors;
+
+    /// <summary>Creates the space over a word-embedding store.</summary>
+    public SemanticSpace(WordVectors vectors)
+        => _vectors = vectors ?? throw new ArgumentNullException(nameof(vectors));
+
+    /// <inheritdoc />
+    public string Name => "Semantic";
+
+    /// <inheritdoc />
+    public Granularity Granularity => Granularity.Word;
+
+    /// <inheritdoc />
+    public float Distance(string a, string b) => _vectors.Distance(a, b);
+
+    /// <inheritdoc />
+    public IEnumerable<string> Propose(string word, int count)
+        => _vectors.Nearest(word, count).Select(n => n.Word);
+}

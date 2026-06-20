@@ -15,6 +15,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "TextInterpolation.Phonetic"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VL.TextInterpolation.Phonetic", "src\TextInterpolation.Phonetic\VL.TextInterpolation.Phonetic.csproj", "{44965F72-E8F5-4E79-9D17-F364991773D1}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "TextInterpolation.Semantic", "TextInterpolation.Semantic", "{7F0AAF78-D344-D7DC-8C88-8F87FB9BCC72}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VL.TextInterpolation.Semantic", "src\TextInterpolation.Semantic\VL.TextInterpolation.Semantic.csproj", "{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -73,6 +77,18 @@ Global
 		{44965F72-E8F5-4E79-9D17-F364991773D1}.Release|x64.Build.0 = Release|Any CPU
 		{44965F72-E8F5-4E79-9D17-F364991773D1}.Release|x86.ActiveCfg = Release|Any CPU
 		{44965F72-E8F5-4E79-9D17-F364991773D1}.Release|x86.Build.0 = Release|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Debug|x64.Build.0 = Debug|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Debug|x86.Build.0 = Debug|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Release|x64.ActiveCfg = Release|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Release|x64.Build.0 = Release|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Release|x86.ActiveCfg = Release|Any CPU
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -80,5 +96,7 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{9581C85D-83B6-D6BA-2537-65FDCA273FBC} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{44965F72-E8F5-4E79-9D17-F364991773D1} = {9581C85D-83B6-D6BA-2537-65FDCA273FBC}
+		{7F0AAF78-D344-D7DC-8C88-8F87FB9BCC72} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{1016583E-EAE1-4F13-9811-F14A1BBDE8A7} = {7F0AAF78-D344-D7DC-8C88-8F87FB9BCC72}
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+
+    <!-- NuGet Package Metadata -->
+    <PackageId>VL.TextInterpolation.Semantic</PackageId>
+    <Version>0.1.0-alpha</Version>
+    <Authors>ravazquez</Authors>
+    <Description>Semantic (meaning) space for VL.TextInterpolation — cross-lingual word-embedding navigation. Needs embedding data (e.g. ConceptNet Numberbatch, CC BY-SA 4.0); see docs/DATA.md.</Description>
+    <PackageTags>vvvv;vl;text;interpolation;semantic;embeddings;multilingual</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <RootNamespace>VL.TextInterpolation</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TextInterpolation.Core\TextInterpolation.Core.csproj" />
+  </ItemGroup>
+
+</Project>
