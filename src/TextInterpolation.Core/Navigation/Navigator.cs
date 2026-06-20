@@ -72,82 +72,111 @@ public sealed class Navigator
     }
 
     /// <summary>
-    /// Walks a single leg from <paramref name="from"/> toward <paramref name="goal"/>.
-    /// With a <see cref="WandererGoal"/> this becomes an open-ended walk (docs/DESIGN.md §8).
+    /// Walks a single leg from <paramref name="from"/> toward <paramref name="goal"/> using a
+    /// beam search: it keeps the <see cref="NavigatorOptions.BeamWidth"/> most promising partial
+    /// paths alive at once (ranked by step cost so far + remaining distance to the goal), so it can
+    /// route around local dead-ends instead of greedily walking into one and having to jump. With a
+    /// <see cref="WandererGoal"/> this becomes an open-ended walk (docs/DESIGN.md §6, §8).
     /// </summary>
     public IReadOnlyList<string> Leg(string from, IGoal goal)
     {
-        var path = new List<string> { from };
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from };
-        string current = from;
+        var start = new Node(
+            new List<string> { from },
+            from,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from },
+            0f,
+            goal.Remaining(from, Distance));
 
-        for (int step = 0; step < _options.StepBudget; step++)
+        if (goal.IsReached(from, Distance))
+            return start.Path;
+
+        var beam = new List<Node> { start };
+        Node? bestArrival = null;   // cheapest path that actually reached the goal
+        Node bestEffort = start;     // closest we ever got (for graceful arrival when we can't reach it)
+
+        for (int step = 0; step < _options.StepBudget && beam.Count > 0; step++)
         {
-            if (goal.IsReached(current, Distance))
-                break;
+            var successors = new List<Node>();
 
-            float currentRemaining = goal.Remaining(current, Distance);
-            string? best = ChooseNext(current, currentRemaining, goal, visited);
-
-            if (best is null)
+            foreach (var node in beam)
             {
-                // Dead-end (drift too low to escape, or nothing proposed): jump to the
-                // anchor if we have one, otherwise stop here.
-                if (goal.Anchor is { } anchorWord && !current.Equals(anchorWord, StringComparison.OrdinalIgnoreCase))
-                    path.Add(anchorWord);
-                break;
+                foreach (var candidate in Candidates(node.Head))
+                {
+                    if (node.Visited.Contains(candidate))
+                        continue;
+
+                    float remaining = goal.Remaining(candidate, Distance);
+
+                    // Drift gate: reject steps that move too far away from the goal (docs/DESIGN.md §6).
+                    if (remaining > node.Remaining + _options.Drift)
+                        continue;
+
+                    // Step cost is superlinear in distance, so many small steps beat one big jump
+                    // — that's what keeps the journey a smooth crawl rather than a leap.
+                    float d = Distance(node.Head, candidate);
+                    float g = node.G + _options.Stride * d * d + AffinityPenalty(candidate);
+
+                    var visited = new HashSet<string>(node.Visited, StringComparer.OrdinalIgnoreCase) { candidate };
+                    var path = new List<string>(node.Path) { candidate };
+                    var next = new Node(path, candidate, visited, g, remaining);
+
+                    if (goal.IsReached(candidate, Distance))
+                    {
+                        // Natural arrival (the goal turned up as a real neighbour). Keep the cheapest.
+                        if (bestArrival is null || g < bestArrival.G)
+                            bestArrival = next;
+                        continue;
+                    }
+
+                    // Can't beat the best arrival we already have — prune (cost only grows).
+                    if (bestArrival is not null && g >= bestArrival.G)
+                        continue;
+
+                    successors.Add(next);
+                    if (remaining < bestEffort.Remaining)
+                        bestEffort = next;
+                }
             }
 
-            path.Add(best);
-            visited.Add(best);
-            current = best;
+            if (successors.Count == 0)
+                break; // the whole beam is stuck
+
+            // Keep the most promising paths: lowest (cost so far + remaining distance to goal).
+            successors.Sort((a, b) => (a.G + a.Remaining).CompareTo(b.G + b.Remaining));
+            beam = successors.Count > _options.BeamWidth
+                ? successors.GetRange(0, _options.BeamWidth)
+                : successors;
         }
 
-        // Graceful arrival: always end on the anchor if there is one.
-        if (goal.Anchor is { } target && !path[^1].Equals(target, StringComparison.OrdinalIgnoreCase))
-            path.Add(target);
+        // Reached the goal → take the cheapest arrival. Otherwise, for a targeted goal, take the
+        // closest attempt and jump to the anchor (graceful arrival); for a wanderer, the best walk.
+        Node chosen = bestArrival
+                   ?? (goal.Anchor is not null ? bestEffort : beam.Count > 0 ? beam[0] : start);
 
-        return path;
+        var result = new List<string>(chosen.Path);
+        if (goal.Anchor is { } target && !result[^1].Equals(target, StringComparison.OrdinalIgnoreCase))
+            result.Add(target);
+
+        return result;
     }
 
-    private string? ChooseNext(string current, float currentRemaining, IGoal goal, HashSet<string> visited)
+    private IEnumerable<string> Candidates(string head)
     {
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (space, _) in _spaces)
-            foreach (var candidate in space.Propose(current, _options.ProposalsPerStep))
+            foreach (var candidate in space.Propose(head, _options.ProposalsPerStep))
                 candidates.Add(candidate);
-
-        // Always offer the anchor as a candidate so the journey can finish on it.
-        if (goal.Anchor is { } anchor)
-            candidates.Add(anchor);
-
-        string? best = null;
-        float bestScore = float.MaxValue;
-
-        foreach (var candidate in candidates)
-        {
-            if (visited.Contains(candidate))
-                continue;
-
-            float remaining = goal.Remaining(candidate, Distance);
-
-            // Drift gate: reject steps that move too far away from the goal (docs/DESIGN.md §6).
-            if (remaining > currentRemaining + _options.Drift)
-                continue;
-
-            float score = _options.Stride * Distance(current, candidate)
-                        + remaining
-                        + AffinityPenalty(candidate);
-
-            if (score < bestScore)
-            {
-                bestScore = score;
-                best = candidate;
-            }
-        }
-
-        return best;
+        return candidates;
     }
+
+    // A partial path kept alive in the beam: where it is, how it got there (G = step cost so far),
+    // and how far it still is from the goal (Remaining = the search heuristic).
+    private sealed record Node(
+        IReadOnlyList<string> Path,
+        string Head,
+        HashSet<string> Visited,
+        float G,
+        float Remaining);
 
     private float AffinityPenalty(string candidate)
     {

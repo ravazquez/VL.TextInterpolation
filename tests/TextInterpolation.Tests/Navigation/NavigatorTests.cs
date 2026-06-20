@@ -42,6 +42,23 @@ public class NavigatorTests
     }
 
     [Fact]
+    public void Wider_beam_still_travels_through_real_small_steps()
+    {
+        // A wider beam keeps more paths alive (better bridges) but must preserve the invariants.
+        var nav = LadderNavigator(new NavigatorOptions(BeamWidth: 8));
+        var path = nav.Travel(Route.Between("cat", "dog"));
+
+        Assert.Equal("cat", path[0]);
+        Assert.Equal("dog", path[^1]);
+        Assert.True(path.Count >= 3, $"expected intermediate steps, got: {string.Join(" -> ", path)}");
+
+        var space = new OrthographicSpace(Ladder);
+        for (int i = 0; i < path.Count - 1; i++)
+            Assert.True(space.Distance(path[i], path[i + 1]) <= 0.4f,
+                $"unexpected big jump: {path[i]} -> {path[i + 1]}");
+    }
+
+    [Fact]
     public void Wanderer_walks_without_a_target()
     {
         var nav = LadderNavigator(new NavigatorOptions(StepBudget: 6));
