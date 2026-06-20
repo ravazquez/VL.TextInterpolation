@@ -13,14 +13,15 @@ public static class NumberbatchLoader
     /// <param name="path">Path to the Numberbatch .txt (or per-language .txt) file.</param>
     /// <param name="languages">If given, only keep words tagged with these ISO codes (e.g. "en", "es"). Null = all.</param>
     /// <param name="maxWords">If given, stop after loading this many words (a simple top-of-file subset).</param>
-    public static WordVectors Load(string path, ISet<string>? languages = null, int? maxWords = null)
+    /// <param name="words">If given, keep only these exact words — an allowlist (e.g. your dictionary's vocabulary). Null = all. This is the principled way to subset: load vectors only for words you actually use.</param>
+    public static WordVectors Load(string path, ISet<string>? languages = null, int? maxWords = null, ISet<string>? words = null)
     {
         using var reader = new StreamReader(path);
-        return LoadFrom(reader, languages, maxWords);
+        return LoadFrom(reader, languages, maxWords, words);
     }
 
     /// <summary>Loads embeddings from a reader (Numberbatch text format).</summary>
-    public static WordVectors LoadFrom(TextReader reader, ISet<string>? languages = null, int? maxWords = null)
+    public static WordVectors LoadFrom(TextReader reader, ISet<string>? languages = null, int? maxWords = null, ISet<string>? words = null)
     {
         var vectors = new WordVectors();
         string? line;
@@ -43,6 +44,9 @@ public static class NumberbatchLoader
             if (parts.Length < 2) continue;
 
             if (!TryParseKey(parts[0], languages, out var word))
+                continue;
+
+            if (words is not null && !words.Contains(word))
                 continue;
 
             var vector = new float[parts.Length - 1];

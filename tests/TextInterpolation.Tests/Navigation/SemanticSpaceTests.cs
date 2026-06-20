@@ -77,4 +77,21 @@ public class SemanticSpaceTests
         Assert.True(en.Contains("cat"));
         Assert.False(en.Contains("gato"));   // filtered out (es)
     }
+
+    [Fact]
+    public void Loader_respects_a_word_allowlist()
+    {
+        const string data =
+            "/c/en/cat 1 0\n" +
+            "/c/en/dog 0.9 0.1\n" +
+            "/c/en/car 0 1\n";
+
+        using var reader = new StringReader(data);
+        var subset = NumberbatchLoader.LoadFrom(reader, words: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cat", "car" });
+
+        Assert.Equal(2, subset.Count);
+        Assert.True(subset.Contains("cat"));
+        Assert.True(subset.Contains("car"));
+        Assert.False(subset.Contains("dog"));   // not in the allowlist
+    }
 }
