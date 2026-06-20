@@ -28,6 +28,13 @@ public sealed class SemanticSpace : ISpace
         _index = buildIndex && vectors.Count >= IndexThreshold ? new IvfIndex(vectors) : null;
     }
 
+    /// <summary>Creates the space from a preprocessed pack (vectors + prebuilt index, e.g. from <see cref="SemanticPack.Load"/>).</summary>
+    public SemanticSpace(WordVectors vectors, IvfIndex index)
+    {
+        _vectors = vectors ?? throw new ArgumentNullException(nameof(vectors));
+        _index = index ?? throw new ArgumentNullException(nameof(index));
+    }
+
     /// <inheritdoc />
     public string Name => "Semantic";
 

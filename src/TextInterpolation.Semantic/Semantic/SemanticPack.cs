@@ -1,0 +1,44 @@
+namespace VL.TextInterpolation.Semantic;
+
+/// <summary>
+/// Reads/writes a preprocessed semantic dataset — the word vectors plus a built <see cref="IvfIndex"/>
+/// — as a single binary file. The workflow (docs/DESIGN.md §13): preprocess ONCE (parse the
+/// Numberbatch text, build the index, <see cref="Save"/>), then at runtime <see cref="Load"/> the
+/// pack, which is a fast binary read instead of re-parsing megabytes of text and re-clustering.
+/// </summary>
+public static class SemanticPack
+{
+    private const uint Magic = 0x564C5350; // "VLSP"
+    private const int Version = 1;
+
+    /// <summary>Writes the vectors and their index to <paramref name="path"/>.</summary>
+    public static void Save(string path, WordVectors vectors, IvfIndex index)
+    {
+        ArgumentNullException.ThrowIfNull(vectors);
+        ArgumentNullException.ThrowIfNull(index);
+
+        using var stream = File.Create(path);
+        using var writer = new BinaryWriter(stream);
+        writer.Write(Magic);
+        writer.Write(Version);
+        vectors.WriteTo(writer);
+        index.WriteTo(writer);
+    }
+
+    /// <summary>Reads a pack written by <see cref="Save"/>. The index is bound to the loaded vectors.</summary>
+    public static (WordVectors Vectors, IvfIndex Index) Load(string path)
+    {
+        using var stream = File.OpenRead(path);
+        using var reader = new BinaryReader(stream);
+
+        if (reader.ReadUInt32() != Magic)
+            throw new InvalidDataException("Not a semantic pack file.");
+        int version = reader.ReadInt32();
+        if (version != Version)
+            throw new InvalidDataException($"Unsupported semantic pack version {version} (expected {Version}).");
+
+        var vectors = WordVectors.ReadFrom(reader);
+        var index = IvfIndex.ReadFrom(reader, vectors);
+        return (vectors, index);
+    }
+}

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace VL.TextInterpolation.Semantic;
 
@@ -138,4 +139,38 @@ public sealed class WordVectors
     }
 
     internal static float CosineToDistance(float cosine) => Math.Clamp((1f - cosine) * 0.5f, 0f, 1f);
+
+    // ── Binary serialisation (so a preprocessed store loads fast, not re-parsed) ──
+
+    internal void WriteTo(BinaryWriter writer)
+    {
+        writer.Write(_dim);
+        writer.Write(_words.Count);
+        for (int i = 0; i < _words.Count; i++)
+        {
+            writer.Write(_words[i]);
+            writer.Write(MemoryMarshal.AsBytes<float>(_vectors[i].AsSpan()));
+        }
+    }
+
+    internal static WordVectors ReadFrom(BinaryReader reader)
+    {
+        var store = new WordVectors();
+        int dim = reader.ReadInt32();
+        int count = reader.ReadInt32();
+        store._dim = dim;
+        int byteCount = dim * sizeof(float);
+
+        for (int i = 0; i < count; i++)
+        {
+            string word = reader.ReadString();
+            var bytes = reader.ReadBytes(byteCount);
+            var vector = new float[dim];
+            Buffer.BlockCopy(bytes, 0, vector, 0, byteCount);
+            store._index[word] = store._words.Count;
+            store._words.Add(word);
+            store._vectors.Add(vector);
+        }
+        return store;
+    }
 }

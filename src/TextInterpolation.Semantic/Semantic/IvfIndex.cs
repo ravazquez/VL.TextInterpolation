@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace VL.TextInterpolation.Semantic;
 
 /// <summary>
@@ -86,6 +88,58 @@ public sealed class IvfIndex
         }
         top.Reverse(); // heap drains lowest-similarity first → reverse to best-first
         return top;
+    }
+
+    // Deserialisation constructor (built state restored from disk).
+    private IvfIndex(WordVectors store, float[][] centroids, int[][] members, int probes)
+    {
+        _store = store;
+        _centroids = centroids;
+        _members = members;
+        _probes = probes;
+    }
+
+    internal void WriteTo(BinaryWriter writer)
+    {
+        int dim = _centroids.Length > 0 ? _centroids[0].Length : 0;
+        writer.Write(_probes);
+        writer.Write(_centroids.Length);
+        writer.Write(dim);
+        foreach (var c in _centroids)
+            writer.Write(MemoryMarshal.AsBytes<float>(c.AsSpan()));
+        foreach (var m in _members)
+        {
+            writer.Write(m.Length);
+            foreach (int row in m) writer.Write(row);
+        }
+    }
+
+    internal static IvfIndex ReadFrom(BinaryReader reader, WordVectors store)
+    {
+        int probes = reader.ReadInt32();
+        int k = reader.ReadInt32();
+        int dim = reader.ReadInt32();
+        int byteCount = dim * sizeof(float);
+
+        var centroids = new float[k][];
+        for (int c = 0; c < k; c++)
+        {
+            var bytes = reader.ReadBytes(byteCount);
+            var v = new float[dim];
+            Buffer.BlockCopy(bytes, 0, v, 0, byteCount);
+            centroids[c] = v;
+        }
+
+        var members = new int[k][];
+        for (int c = 0; c < k; c++)
+        {
+            int len = reader.ReadInt32();
+            var arr = new int[len];
+            for (int j = 0; j < len; j++) arr[j] = reader.ReadInt32();
+            members[c] = arr;
+        }
+
+        return new IvfIndex(store, centroids, members, probes);
     }
 
     private int NearestCentroid(float[] vector)
