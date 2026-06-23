@@ -19,11 +19,9 @@ Show("Orthographic (word space)  the cat → the dog",
     new TextLerp("the cat", "the dog", new Navigator(new OrthographicSpace(vocab))));
 
 // Deep mix: spelling and sound voting together on each step.
-var mix = new Navigator(new (ISpace, float)[]
-{
-    (new OrthographicSpace(vocab), 0.6f),
-    (new PhoneticSpace(), 0.4f),
-});
+var mix = new Navigator(
+    new ISpace[] { new OrthographicSpace(vocab), new PhoneticSpace() },
+    new[] { 0.6f, 0.4f });
 Show("Deep mix (spelling + sound)  the cat → the dog",
     new TextLerp("the cat", "the dog", mix));
 

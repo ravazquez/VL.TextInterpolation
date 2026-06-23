@@ -8,22 +8,22 @@ namespace VL.TextInterpolation.Navigation;
 /// </summary>
 public sealed class Navigator
 {
-    private readonly IReadOnlyList<(ISpace Space, float Weight)> _spaces;
-    private readonly IReadOnlyList<(IAffinity Affinity, float Weight)> _affinities;
+    private readonly IReadOnlyList<WeightedSpace> _spaces;
+    private readonly IReadOnlyList<WeightedAffinity> _affinities;
     private readonly NavigatorOptions _options;
     private readonly float _totalSpaceWeight;
 
     /// <summary>Creates a navigator over one or more weighted spaces and optional weighted affinities.</summary>
     public Navigator(
-        IReadOnlyList<(ISpace Space, float Weight)> spaces,
-        IReadOnlyList<(IAffinity Affinity, float Weight)>? affinities = null,
+        IReadOnlyList<WeightedSpace> spaces,
+        IReadOnlyList<WeightedAffinity>? affinities = null,
         NavigatorOptions? options = null)
     {
         if (spaces is null || spaces.Count == 0)
             throw new ArgumentException("At least one space is required.", nameof(spaces));
 
         _spaces = spaces;
-        _affinities = affinities ?? Array.Empty<(IAffinity, float)>();
+        _affinities = affinities ?? Array.Empty<WeightedAffinity>();
         _options = options ?? new NavigatorOptions();
         _totalSpaceWeight = spaces.Sum(s => s.Weight);
 
@@ -36,9 +36,26 @@ public sealed class Navigator
                 throw new ArgumentException("All spaces in a navigator must share one granularity.", nameof(spaces));
     }
 
+    /// <summary>
+    /// Creates a navigator from parallel lists of spaces and weights — no tuples, the vvvv-friendly
+    /// form. Wire spaces into one spread and their weights into another; missing weights default to 1.
+    /// </summary>
+    public Navigator(IReadOnlyList<ISpace> spaces, IReadOnlyList<float> weights, NavigatorOptions? options = null)
+        : this(Combine(spaces, weights), null, options) { }
+
     /// <summary>Convenience constructor for a single space at full weight.</summary>
     public Navigator(ISpace space, NavigatorOptions? options = null)
-        : this(new[] { (space, 1f) }, null, options) { }
+        : this(new[] { new WeightedSpace(space, 1f) }, null, options) { }
+
+    private static IReadOnlyList<WeightedSpace> Combine(IReadOnlyList<ISpace> spaces, IReadOnlyList<float> weights)
+    {
+        if (spaces is null || spaces.Count == 0)
+            throw new ArgumentException("At least one space is required.", nameof(spaces));
+        var list = new List<WeightedSpace>(spaces.Count);
+        for (int i = 0; i < spaces.Count; i++)
+            list.Add(new WeightedSpace(spaces[i], weights is not null && i < weights.Count ? weights[i] : 1f));
+        return list;
+    }
 
     /// <summary>The granularity of the space(s) this navigator moves through.</summary>
     public Granularity Granularity { get; }
@@ -186,3 +203,9 @@ public sealed class Navigator
         return sum;
     }
 }
+
+/// <summary>A space paired with its blend weight in a navigator (docs/DESIGN.md §5).</summary>
+public sealed record WeightedSpace(ISpace Space, float Weight);
+
+/// <summary>An affinity paired with its weight in a navigator (docs/DESIGN.md §5).</summary>
+public sealed record WeightedAffinity(IAffinity Affinity, float Weight);

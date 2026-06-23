@@ -79,7 +79,7 @@ public class JourneyTests
         vectors.Add("dog", new[] { 0.0f, 1.0f });
         var semantic = new SemanticSpace(vectors);
 
-        var blend = new Navigator(new (ISpace, float)[] { (semantic, 0.5f), (ortho, 0.5f) });
+        var blend = new Navigator(new ISpace[] { semantic, ortho }, new[] { 0.5f, 0.5f });
 
         var path = blend.Travel(Route.Between("cat", "dog"));
 
