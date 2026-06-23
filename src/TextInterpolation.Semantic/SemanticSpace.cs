@@ -35,6 +35,19 @@ public sealed class SemanticSpace : ISpace
         _index = index ?? throw new ArgumentNullException(nameof(index));
     }
 
+    /// <summary>
+    /// Loads a preprocessed pack and builds the space in one step — the common case for a patch
+    /// (no need to touch <see cref="WordVectors"/> or <see cref="IvfIndex"/> directly).
+    /// </summary>
+    public static SemanticSpace Load(string path)
+    {
+        var data = SemanticPack.Load(path);
+        return new SemanticSpace(data.Vectors, data.Index);
+    }
+
+    /// <summary>The underlying embedding store. Its <see cref="WordVectors.Words"/> feed the orthographic/glyph spaces when blending senses.</summary>
+    public WordVectors Vectors => _vectors;
+
     /// <inheritdoc />
     public string Name => "Semantic";
 
