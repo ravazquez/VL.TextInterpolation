@@ -29,14 +29,14 @@ public class OrthographicSpaceTests
     }
 
     [Fact]
-    public void Morphs_through_a_dictionary_backed_space()
+    public void Lerps_through_a_dictionary_backed_space()
     {
         var space = new OrthographicSpace(new HashSetDictionary(Ladder, "ladder"));
-        var morph = new TextLerp("cat", "dog", new Navigator(space));
+        var lerp = new TextLerp("cat", "dog", new Navigator(space));
 
-        Assert.Equal("cat", morph.Sample(0f).Text);
-        Assert.Equal("dog", morph.Sample(1f).Text);
-        Assert.Equal(3, morph.Sample(0.5f).Text.Length);
+        Assert.Equal("cat", lerp.Sample(0f).Text);
+        Assert.Equal("dog", lerp.Sample(1f).Text);
+        Assert.Equal(3, lerp.Sample(0.5f).Text.Length);
     }
 
     [Fact]

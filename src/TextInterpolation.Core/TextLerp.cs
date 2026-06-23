@@ -45,9 +45,9 @@ public sealed class TextLerp
         var plans = new List<TrackPlan>(tracks.Count);
         foreach (var track in tracks)
         {
-            // Plan each track's route once. Morphs run the navigator; appear/disappear
+            // Plan each track's route once. Paired tracks run the navigator; appear/disappear
             // are single-element tracks revealed/hidden over progress.
-            IReadOnlyList<string> path = track.IsMorph
+            IReadOnlyList<string> path = track.IsPaired
                 ? navigator.Travel(Route.Between(track.Source!, track.Target!))
                 : new[] { track.Source ?? track.Target! };
 
@@ -57,7 +57,7 @@ public sealed class TextLerp
         _tracks = plans;
     }
 
-    /// <summary>Renders the morph at <paramref name="progress"/>. Cheap — only reads the plan.</summary>
+    /// <summary>Renders the lerp at <paramref name="progress"/>. Cheap — only reads the plan.</summary>
     public TextResult Sample(float progress)
     {
         progress = Math.Clamp(progress, 0f, 1f);

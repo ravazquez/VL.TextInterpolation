@@ -88,7 +88,7 @@ public interface ISpellCheckDictionary : IWordDictionary
 
     /// <summary>
     /// Check if a word is valid according to affix rules.
-    /// More sophisticated than simple Contains() for morphologically rich languages.
+    /// More sophisticated than simple Contains() for inflection-rich languages.
     /// </summary>
     bool IsValidWord(string word);
 }

@@ -50,15 +50,15 @@ public class SemanticSpaceTests
     }
 
     [Fact]
-    public void Morphs_through_meaning_to_the_target()
+    public void Lerps_through_meaning_to_the_target()
     {
         var v = Sample();
         v.Add("pet", new[] { 0.7f, 0.3f });       // bridge words between the clusters
         v.Add("vehicle", new[] { 0.3f, 0.7f });
 
-        var morph = new TextLerp("cat", "car", new Navigator(new SemanticSpace(v)));
-        Assert.Equal("cat", morph.Sample(0f).Text);
-        Assert.Equal("car", morph.Sample(1f).Text);
+        var lerp = new TextLerp("cat", "car", new Navigator(new SemanticSpace(v)));
+        Assert.Equal("cat", lerp.Sample(0f).Text);
+        Assert.Equal("car", lerp.Sample(1f).Text);
     }
 
     [Fact]

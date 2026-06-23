@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// End-to-end navigation: a semantic journey bridges intermediate words by meaning, and mixing
-/// spaces (the "aggregation" idea, docs/DESIGN.md §5) routes the same morph differently. Uses small
+/// spaces (the "aggregation" idea, docs/DESIGN.md §5) routes the same lerp differently. Uses small
 /// deterministic vocabularies; the real-data trials (house→cat, cat→dog across mixes) run against
 /// the gitignored Numberbatch pack.
 /// </summary>
@@ -41,7 +41,7 @@ public class JourneyTests
     }
 
     [Fact]
-    public void Different_spaces_route_the_same_morph_differently()
+    public void Different_spaces_route_the_same_lerp_differently()
     {
         // Orthographic: a one-edit spelling ladder cat → cot → cog → dog.
         var ortho = new OrthographicSpace(new[] { "cat", "cot", "cog", "dog", "bat", "bad" });
@@ -57,7 +57,7 @@ public class JourneyTests
         var spellingPath = new Navigator(ortho).Travel(Route.Between("cat", "dog"));
         var meaningPath = new Navigator(semantic).Travel(Route.Between("cat", "dog"));
 
-        // Both complete the morph...
+        // Both complete the lerp...
         Assert.Equal("cat", spellingPath[0]);
         Assert.Equal("dog", spellingPath[^1]);
         Assert.Equal("cat", meaningPath[0]);
@@ -70,7 +70,7 @@ public class JourneyTests
     }
 
     [Fact]
-    public void Blended_spaces_still_complete_the_morph()
+    public void Blended_spaces_still_complete_the_lerp()
     {
         var ortho = new OrthographicSpace(new[] { "cat", "cot", "cog", "dog" });
         var vectors = new WordVectors();

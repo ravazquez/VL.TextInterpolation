@@ -40,11 +40,11 @@ public class GlyphSpaceTests
     }
 
     [Fact]
-    public void Glyph_space_morphs_through_a_dictionary()
+    public void Glyph_space_lerps_through_a_dictionary()
     {
-        var morph = new TextLerp("cat", "dog", new Navigator(new GlyphSpace(Ladder)));
-        Assert.Equal("cat", morph.Sample(0f).Text);
-        Assert.Equal("dog", morph.Sample(1f).Text);
-        Assert.Equal(3, morph.Sample(0.5f).Text.Length);
+        var lerp = new TextLerp("cat", "dog", new Navigator(new GlyphSpace(Ladder)));
+        Assert.Equal("cat", lerp.Sample(0f).Text);
+        Assert.Equal("dog", lerp.Sample(1f).Text);
+        Assert.Equal(3, lerp.Sample(0.5f).Text.Length);
     }
 }

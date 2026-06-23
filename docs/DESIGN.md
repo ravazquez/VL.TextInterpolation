@@ -86,7 +86,7 @@ This is why `Wave`/`Shuffle`/`Typewriter`/`Fade` are **not a separate "effects" 
 ## 7. Granularity & alignment **[decided; minor parts open]**
 
 - Text is a unit hierarchy: `document → paragraphs → lines → words → characters`. **Granularity = which level the space's elements live at**; recursion cascades down.
-- One shared, recursive **alignment** component pairs source units with target units → **tracks**. A track = `(source-or-∅, target-or-∅, positions)`. A track is a journey with possibly-empty endpoints, so **morph / appear / disappear are one shape** (appear = empty source, disappear = empty target; empty-endpoint tracks use a simple entrance/exit behavior).
+- One shared, recursive **alignment** component pairs source units with target units → **tracks**. A track = `(source-or-∅, target-or-∅, positions)`. A track is a journey with possibly-empty endpoints, so **paired / appear / disappear are one shape** (appear = empty source, disappear = empty target; empty-endpoint tracks use a simple entrance/exit behavior).
 - Count mismatch at any level → appear/disappear tracks. Positions interpolate per level (reorder/collapse; mainly rendering metadata, settle to target order for plain strings).
 - **Matching:** `ordered` (Needleman–Wunsch, preserves order; default) vs `free` (reorder; opt-in). Substitution cost is pluggable — equality, or a space's distance (pair by similarity).
 - **Newlines:** structural by default; content-flow (reflow) opt-in.
@@ -102,7 +102,7 @@ This is why `Wave`/`Shuffle`/`Typewriter`/`Fade` are **not a separate "effects" 
 
 ## 9. Resolution / step count **[decided model; tuning open]**
 
-Three distinct knobs: **path length** (emerges from stride; also requestable via densify/subsample — `≈ smoothness`), **frame sampling** (free; can't exceed path length), **sub-step morphing** (run an inner character space between consecutive path words for smoothness beyond the word count).
+Three distinct knobs: **path length** (emerges from stride; also requestable via densify/subsample — `≈ smoothness`), **frame sampling** (free; can't exceed path length), **sub-step lerping** (run an inner character space between consecutive path words for smoothness beyond the word count).
 
 ## 10. Result model **[decided]**
 
@@ -125,7 +125,7 @@ formats (ipa-dict, CMU, Hunspell, MUSE, embeddings, word lists)
 
 Each space/affinity reads only the annotation it needs (Phonetic→ipa, Semantic→embedding, brevity→length, frequency-affinity→frequency). A space is unavailable for a word lacking its annotation.
 
-**Semantic data — chosen source (`SemanticSpace` now built; needs data dropped in):** for the meaning sense, use **ConceptNet Numberbatch** cross-lingual word embeddings — all languages share *one* vector space, so cross-lingual cosine works directly. **License: CC BY-SA 4.0** (attribute Luminoso Technologies; share-alike on derivatives; commercial use allowed). Handling: the embeddings / subset / neighbour index ship as a *separately-licensed CC BY-SA asset inside the `VL.TextInterpolation.Semantic` add-on* (with a NOTICE) — share-alike binds only the **data derivative**, not the code, so core stays MIT. A *subset or index counts as a derivative*, so it ships CC BY-SA too. Alternatives surveyed: **fastText aligned vectors** (44 langs, CC BY-SA 3.0) as a clean-license fallback; **Wiktionary/kaikki** or **PanLex (CC0)** translation pairs for the literal cross-language morph; **OMW (Apache-2.0)** if a permissive synonym/concept graph is preferred over vectors. (Embeddings are inherently share-alike; only the non-embedding sources are permissive.)
+**Semantic data — chosen source (`SemanticSpace` now built; needs data dropped in):** for the meaning sense, use **ConceptNet Numberbatch** cross-lingual word embeddings — all languages share *one* vector space, so cross-lingual cosine works directly. **License: CC BY-SA 4.0** (attribute Luminoso Technologies; share-alike on derivatives; commercial use allowed). Handling: the embeddings / subset / neighbour index ship as a *separately-licensed CC BY-SA asset inside the `VL.TextInterpolation.Semantic` add-on* (with a NOTICE) — share-alike binds only the **data derivative**, not the code, so core stays MIT. A *subset or index counts as a derivative*, so it ships CC BY-SA too. Alternatives surveyed: **fastText aligned vectors** (44 langs, CC BY-SA 3.0) as a clean-license fallback; **Wiktionary/kaikki** or **PanLex (CC0)** translation pairs for the literal cross-language lerp; **OMW (Apache-2.0)** if a permissive synonym/concept graph is preferred over vectors. (Embeddings are inherently share-alike; only the non-embedding sources are permissive.)
 
 **SemanticSpace integration sketch:** loader (parse Numberbatch text) → **subset to top-N frequent words per language** (like ipa-dict; keeps it light, no need for millions of vectors) → store vectors → `SemanticSpace : ISpace` where `Distance(a,b)` = cosine distance and `Propose(word)` = nearest vectors. Brute-force cosine over the subset is fine for v1; an ANN index is the later upgrade. The subset + neighbour index *is* the per-space preprocessing (§13). Deep-mixable with Phonetic / Orthographic / Glyph — and the cognate ridge (sound+spelling+meaning agreeing) finally becomes computable.
 
@@ -137,12 +137,12 @@ Each space/affinity reads only the annotation it needs (Phonetic→ipa, Semantic
 
 ## 13. Performance **[decided principle]**
 
-Real-time morphing between two multi-paragraph poems at 60fps+ is achievable because **planning is one-time and performing is per-frame.**
+Real-time lerping between two multi-paragraph poems at 60fps+ is achievable because **planning is one-time and performing is per-frame.**
 
 - **The plan is an immutable artifact keyed by `(from, to, navigator-config)`** — tokenize, align, and find every track's route once, when the text or sense-mix changes. This is the only expensive work (graph search / neighbour queries); it is cacheable and can run async (show source text until ready).
 - **Per-frame work only samples the plan** — distribute global progress into per-element local progress (behaviors), index each precomputed path, stitch the string + cells. O(characters) arithmetic, sub-millisecond for hundreds of chars. So **scrubbing progress 0→1 is free.**
 - **Animating progress is free; animating the sense-mix (the faders) re-plans** (different weights → different paths) — throttle or recompute-on-release for live fader moves.
-- **GPU**: the morph logic stays on CPU (graph search is a poor GPU fit, and it's one-time anyway). The GPU's job is glyph rendering — and the per-character result (`LocalProgress`, origin, language, agreement) is exactly the per-glyph instance data a shader consumes (fade / scale / slide / color / glow-on-cognate). CPU emits the table; the shader makes it move.
+- **GPU**: the lerp logic stays on CPU (graph search is a poor GPU fit, and it's one-time anyway). The GPU's job is glyph rendering — and the per-character result (`LocalProgress`, origin, language, agreement) is exactly the per-glyph instance data a shader consumes (fade / scale / slide / color / glow-on-cognate). CPU emits the table; the shader makes it move.
 
 ## 14. Naming **[locked]**
 

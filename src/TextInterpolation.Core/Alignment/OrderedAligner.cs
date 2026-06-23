@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Alignment;
 /// Order-preserving alignment (Needleman–Wunsch): keeps sequence order, turning count
 /// mismatches into appear/disappear tracks (docs/DESIGN.md §2). The default strategy
 /// for characters and same-language text. Equal units match for free; differing units
-/// in corresponding positions prefer to pair (morph) over disappear+appear, unless the
+/// in corresponding positions prefer to pair over disappear+appear, unless the
 /// substitution cost says otherwise — pass a space's distance to pair by similarity.
 /// </summary>
 public sealed class OrderedAligner : IAligner
@@ -14,7 +14,7 @@ public sealed class OrderedAligner : IAligner
 
     /// <summary>Creates an ordered aligner.</summary>
     /// <param name="substituteCost">
-    /// Cost of pairing two differing units (a morph). Default: 0 if equal, else 0.8.
+    /// Cost of pairing two differing units (a substitution). Default: 0 if equal, else 0.8.
     /// Pass a space's <c>Distance</c> to pair by similarity (by sound / meaning / spelling).
     /// </param>
     /// <param name="gapCost">Cost of an appear or a disappear. Default 1.0.</param>
@@ -44,7 +44,7 @@ public sealed class OrderedAligner : IAligner
                 cost[i, j] = Math.Min(diag, Math.Min(del, ins));
             }
 
-        // Traceback, preferring the diagonal (pair) so equal/similar units morph
+        // Traceback, preferring the diagonal (pair) so equal/similar units pair up
         // rather than disappear+appear.
         var tracks = new List<Track>();
         int x = m, y = n;

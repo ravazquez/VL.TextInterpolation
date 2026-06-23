@@ -5,7 +5,7 @@ namespace VL.TextInterpolation.Navigation;
 /// <summary>
 /// The appearance sense: closeness is how similar words <i>look</i> (docs/DESIGN.md §2). It is
 /// Orthographic with a glyph-shape substitution cost — replacing visually-similar glyphs
-/// (o↔0, l↔1, b↔d) is cheap, so morphs step through look-alike words. Sibling to Phonetic
+/// (o↔0, l↔1, b↔d) is cheap, so lerps step through look-alike words. Sibling to Phonetic
 /// (sound), Orthographic (spelling), and the future Semantic (meaning).
 /// </summary>
 public sealed class GlyphSpace : WeightedEditDistanceSpace

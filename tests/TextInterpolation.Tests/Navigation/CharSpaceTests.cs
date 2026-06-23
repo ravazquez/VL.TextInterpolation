@@ -26,14 +26,14 @@ public class CharSpaceTests
     }
 
     [Fact]
-    public void Morph_walks_a_letter_through_the_alphabet()
+    public void Lerp_walks_a_letter_through_the_alphabet()
     {
-        var morph = new TextLerp("cat", "cit", new Navigator(new AlphabetSpace()));
+        var lerp = new TextLerp("cat", "cit", new Navigator(new AlphabetSpace()));
 
-        Assert.Equal("cat", morph.Sample(0f).Text);
-        Assert.Equal("cit", morph.Sample(1f).Text);
+        Assert.Equal("cat", lerp.Sample(0f).Text);
+        Assert.Equal("cit", lerp.Sample(1f).Text);
 
-        var mid = morph.Sample(0.5f).Text;
+        var mid = lerp.Sample(0.5f).Text;
         Assert.Equal(3, mid.Length);
         Assert.StartsWith("c", mid);
         Assert.EndsWith("t", mid);
@@ -41,14 +41,14 @@ public class CharSpaceTests
     }
 
     [Fact]
-    public void Morph_cycles_a_character_through_ascii()
+    public void Lerp_cycles_a_character_through_ascii()
     {
-        var morph = new TextLerp("A", "E", new Navigator(new AsciiSpace()));
+        var lerp = new TextLerp("A", "E", new Navigator(new AsciiSpace()));
 
-        Assert.Equal("A", morph.Sample(0f).Text);
-        Assert.Equal("E", morph.Sample(1f).Text);
+        Assert.Equal("A", lerp.Sample(0f).Text);
+        Assert.Equal("E", lerp.Sample(1f).Text);
 
-        var mid = morph.Sample(0.5f).Text;
+        var mid = lerp.Sample(0.5f).Text;
         Assert.Equal(1, mid.Length);
         Assert.InRange(mid[0], 'A', 'E');
     }

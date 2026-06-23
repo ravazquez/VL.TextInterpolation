@@ -182,7 +182,7 @@ public static class IpaDataLoader
             return false;
         
         // Filter out prefix entries (ending with hyphen like "di-", "pre-", "anti-")
-        // These are morphemes, not standalone words
+        // These are word fragments, not standalone words
         if (word.EndsWith('-'))
             return false;
         

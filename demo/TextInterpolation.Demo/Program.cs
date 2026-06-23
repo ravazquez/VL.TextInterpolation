@@ -9,7 +9,7 @@ Console.WriteLine();
 Show("Alphabet (character space)  cat → dog",
     new TextLerp("cat", "dog", new Navigator(new AlphabetSpace())));
 
-// Word space: morph through real words by spelling (an orthographic ladder).
+// Word space: lerp through real words by spelling (an orthographic ladder).
 string[] vocab =
 {
     "cat", "cot", "cog", "dog", "the", "big", "dig", "bog",
@@ -43,13 +43,13 @@ else
 }
 Console.WriteLine();
 
-static void Show(string title, TextLerp morph)
+static void Show(string title, TextLerp lerp)
 {
     Console.WriteLine(title);
     for (int i = 0; i <= 5; i++)
     {
         float progress = i / 5f;
-        Console.WriteLine($"  [{progress:F1}] {morph.Sample(progress).Text}");
+        Console.WriteLine($"  [{progress:F1}] {lerp.Sample(progress).Text}");
     }
     Console.WriteLine();
 }

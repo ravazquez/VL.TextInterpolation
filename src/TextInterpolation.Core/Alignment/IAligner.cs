@@ -6,6 +6,6 @@ namespace VL.TextInterpolation.Alignment;
 /// </summary>
 public interface IAligner
 {
-    /// <summary>Aligns two unit sequences into a set of tracks (morph / appear / disappear).</summary>
+    /// <summary>Aligns two unit sequences into a set of tracks (paired / appear / disappear).</summary>
     IReadOnlyList<Track> Align(IReadOnlyList<string> source, IReadOnlyList<string> target);
 }

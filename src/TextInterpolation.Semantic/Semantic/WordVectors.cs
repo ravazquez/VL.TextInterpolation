@@ -8,7 +8,7 @@ namespace VL.TextInterpolation.Semantic;
 /// <see cref="VL.TextInterpolation.Navigation.SemanticSpace"/> (docs/DESIGN.md §11, §13). Vectors
 /// are normalised on insert (so cosine = dot product). Nearest search is exact but **SIMD-vectorised
 /// and parallelised**, which keeps it fast over the full (millions-of-words) vocabulary without
-/// trimming — morph planning is one-time, so a few-ms-to-second scan is fine. (A graph ANN index is
+/// trimming — lerp planning is one-time, so a few-ms-to-second scan is fine. (A graph ANN index is
 /// a future option only if per-frame or tens-of-millions-scale queries are needed.)
 /// </summary>
 public sealed class WordVectors

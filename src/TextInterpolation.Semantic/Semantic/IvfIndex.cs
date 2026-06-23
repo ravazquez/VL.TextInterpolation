@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Semantic;
 /// An inverted-file (IVF) approximate nearest-neighbour index over a <see cref="WordVectors"/>
 /// store (docs/DESIGN.md §13). Built once — the "preprocess the dictionary" step — by clustering
 /// the vectors; a query then scans only the few nearest clusters, so a nearest lookup is
-/// milliseconds even over millions of words, keeping interactive (per-text-change) morph planning
+/// milliseconds even over millions of words, keeping interactive (per-text-change) lerp planning
 /// near real-time while preserving the full vocabulary. Approximate (recall tuned by cluster count
 /// and probe count); a graph index (HNSW) is a possible future quality upgrade.
 /// </summary>

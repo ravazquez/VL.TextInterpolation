@@ -5,28 +5,28 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// Tests for ordered alignment (docs/DESIGN.md §2): order preserved, count mismatches
-/// become appear/disappear, similar units pair as morphs.
+/// become appear/disappear, similar units pair as lerps.
 /// </summary>
 public class OrderedAlignerTests
 {
     private static string[] Units(params string[] w) => w;
 
     [Fact]
-    public void Equal_sequences_are_morph_tracks_in_order()
+    public void Equal_sequences_are_lerp_tracks_in_order()
     {
         var tracks = new OrderedAligner().Align(Units("the", "fox"), Units("the", "fox"));
         Assert.Equal(2, tracks.Count);
-        Assert.All(tracks, t => Assert.True(t.IsMorph));
+        Assert.All(tracks, t => Assert.True(t.IsPaired));
         Assert.Equal("the", tracks[0].Source);
         Assert.Equal("fox", tracks[1].Target);
     }
 
     [Fact]
-    public void Differing_units_in_position_pair_as_a_morph()
+    public void Differing_units_in_position_pair_as_a_lerp()
     {
         var tracks = new OrderedAligner().Align(Units("the", "quick", "fox"), Units("the", "slow", "fox"));
         Assert.Equal(3, tracks.Count);
-        Assert.True(tracks[1].IsMorph);
+        Assert.True(tracks[1].IsPaired);
         Assert.Equal("quick", tracks[1].Source);
         Assert.Equal("slow", tracks[1].Target);
     }
