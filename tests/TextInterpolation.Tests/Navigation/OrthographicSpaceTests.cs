@@ -32,7 +32,7 @@ public class OrthographicSpaceTests
     public void Morphs_through_a_dictionary_backed_space()
     {
         var space = new OrthographicSpace(new HashSetDictionary(Ladder, "ladder"));
-        var morph = new Morph("cat", "dog", new Navigator(space));
+        var morph = new TextLerp("cat", "dog", new Navigator(space));
 
         Assert.Equal("cat", morph.Sample(0f).Text);
         Assert.Equal("dog", morph.Sample(1f).Text);

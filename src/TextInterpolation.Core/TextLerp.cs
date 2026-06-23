@@ -5,13 +5,13 @@ using VL.TextInterpolation.Results;
 namespace VL.TextInterpolation;
 
 /// <summary>
-/// A planned morph between two texts through a navigator (docs/DESIGN.md §13). The
+/// A planned interpolation (lerp) between two texts through a navigator (docs/DESIGN.md §13). The
 /// expensive work — tokenize, align, and find every track's route — happens once in the
 /// constructor; <see cref="Sample"/> only reads that plan, so animating progress is cheap
-/// and real-time. Rebuild a Morph when the text or the navigator changes, not per frame.
+/// and real-time. Rebuild a TextLerp when the text or the navigator changes, not per frame.
 /// The navigator's granularity decides whether the elements are characters or words.
 /// </summary>
-public sealed class Morph
+public sealed class TextLerp
 {
     private readonly IReadOnlyList<TrackPlan> _tracks;
     private readonly Granularity _granularity;
@@ -23,14 +23,14 @@ public sealed class Morph
     public string Target { get; }
 
     /// <summary>
-    /// Plans the morph. Expensive (graph search) — do this when inputs change, then call
+    /// Plans the lerp. Expensive (graph search) — do this when inputs change, then call
     /// <see cref="Sample"/> each frame.
     /// </summary>
     /// <param name="source">Source text.</param>
     /// <param name="target">Target text.</param>
     /// <param name="navigator">The configured navigator (its space-mix, affinities, dials).</param>
     /// <param name="aligner">How to pair elements; defaults to ordered alignment using the navigator's distance.</param>
-    public Morph(string source, string target, Navigator navigator, IAligner? aligner = null)
+    public TextLerp(string source, string target, Navigator navigator, IAligner? aligner = null)
     {
         Source = source ?? string.Empty;
         Target = target ?? string.Empty;

@@ -28,7 +28,7 @@ public class CharSpaceTests
     [Fact]
     public void Morph_walks_a_letter_through_the_alphabet()
     {
-        var morph = new Morph("cat", "cit", new Navigator(new AlphabetSpace()));
+        var morph = new TextLerp("cat", "cit", new Navigator(new AlphabetSpace()));
 
         Assert.Equal("cat", morph.Sample(0f).Text);
         Assert.Equal("cit", morph.Sample(1f).Text);
@@ -43,7 +43,7 @@ public class CharSpaceTests
     [Fact]
     public void Morph_cycles_a_character_through_ascii()
     {
-        var morph = new Morph("A", "E", new Navigator(new AsciiSpace()));
+        var morph = new TextLerp("A", "E", new Navigator(new AsciiSpace()));
 
         Assert.Equal("A", morph.Sample(0f).Text);
         Assert.Equal("E", morph.Sample(1f).Text);

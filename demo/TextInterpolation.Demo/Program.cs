@@ -7,7 +7,7 @@ Console.WriteLine();
 
 // Character space: walk each letter through the alphabet.
 Show("Alphabet (character space)  cat → dog",
-    new Morph("cat", "dog", new Navigator(new AlphabetSpace())));
+    new TextLerp("cat", "dog", new Navigator(new AlphabetSpace())));
 
 // Word space: morph through real words by spelling (an orthographic ladder).
 string[] vocab =
@@ -16,7 +16,7 @@ string[] vocab =
     "bat", "bad", "dad", "cap", "car", "bog", "hot", "hog",
 };
 Show("Orthographic (word space)  the cat → the dog",
-    new Morph("the cat", "the dog", new Navigator(new OrthographicSpace(vocab))));
+    new TextLerp("the cat", "the dog", new Navigator(new OrthographicSpace(vocab))));
 
 // Deep mix: spelling and sound voting together on each step.
 var mix = new Navigator(new (ISpace, float)[]
@@ -25,7 +25,7 @@ var mix = new Navigator(new (ISpace, float)[]
     (new PhoneticSpace(), 0.4f),
 });
 Show("Deep mix (spelling + sound)  the cat → the dog",
-    new Morph("the cat", "the dog", mix));
+    new TextLerp("the cat", "the dog", mix));
 
 // Semantic (meaning) — only when ConceptNet Numberbatch data is present (see docs/DATA.md).
 var numberbatchDemo = Path.Combine("src", "Data", "numberbatch", "numberbatch-demo.txt");
@@ -43,7 +43,7 @@ else
 }
 Console.WriteLine();
 
-static void Show(string title, Morph morph)
+static void Show(string title, TextLerp morph)
 {
     Console.WriteLine(title);
     for (int i = 0; i <= 5; i++)

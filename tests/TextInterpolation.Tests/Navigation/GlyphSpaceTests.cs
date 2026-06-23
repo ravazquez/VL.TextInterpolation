@@ -42,7 +42,7 @@ public class GlyphSpaceTests
     [Fact]
     public void Glyph_space_morphs_through_a_dictionary()
     {
-        var morph = new Morph("cat", "dog", new Navigator(new GlyphSpace(Ladder)));
+        var morph = new TextLerp("cat", "dog", new Navigator(new GlyphSpace(Ladder)));
         Assert.Equal("cat", morph.Sample(0f).Text);
         Assert.Equal("dog", morph.Sample(1f).Text);
         Assert.Equal(3, morph.Sample(0.5f).Text.Length);
