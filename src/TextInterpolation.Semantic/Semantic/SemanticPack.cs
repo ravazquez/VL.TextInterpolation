@@ -1,5 +1,8 @@
 namespace VL.TextInterpolation.Semantic;
 
+/// <summary>A preprocessed semantic dataset: the word vectors plus their built nearest-neighbour index.</summary>
+public sealed record SemanticData(WordVectors Vectors, IvfIndex Index);
+
 /// <summary>
 /// Reads/writes a preprocessed semantic dataset — the word vectors plus a built <see cref="IvfIndex"/>
 /// — as a single binary file. The workflow (docs/DESIGN.md §13): preprocess ONCE (parse the
@@ -26,7 +29,7 @@ public static class SemanticPack
     }
 
     /// <summary>Reads a pack written by <see cref="Save"/>. The index is bound to the loaded vectors.</summary>
-    public static (WordVectors Vectors, IvfIndex Index) Load(string path)
+    public static SemanticData Load(string path)
     {
         using var stream = File.OpenRead(path);
         using var reader = new BinaryReader(stream);
@@ -39,6 +42,6 @@ public static class SemanticPack
 
         var vectors = WordVectors.ReadFrom(reader);
         var index = IvfIndex.ReadFrom(reader, vectors);
-        return (vectors, index);
+        return new SemanticData(vectors, index);
     }
 }
