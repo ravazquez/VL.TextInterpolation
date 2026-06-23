@@ -73,10 +73,10 @@ public sealed class WordVectors
     }
 
     /// <summary>Nearest words to <paramref name="word"/> by cosine distance, ascending. Empty if unknown.</summary>
-    public IReadOnlyList<(string Word, float Distance)> Nearest(string word, int count)
+    public IReadOnlyList<Neighbor> Nearest(string word, int count)
     {
         if (count <= 0 || !_index.TryGetValue(word, out int queryIndex))
-            return Array.Empty<(string, float)>();
+            return Array.Empty<Neighbor>();
 
         var query = _vectors[queryIndex];
         var vectors = _vectors;
@@ -101,11 +101,11 @@ public sealed class WordVectors
             }
         }
 
-        var top = new List<(string Word, float Distance)>(heap.Count);
+        var top = new List<Neighbor>(heap.Count);
         while (heap.Count > 0)
         {
             int i = heap.Dequeue();
-            top.Add((_words[i], CosineToDistance(sims[i])));
+            top.Add(new Neighbor(_words[i], CosineToDistance(sims[i])));
         }
         top.Reverse(); // heap drains lowest-similarity first → reverse to best-first
         return top;

@@ -54,11 +54,11 @@ public sealed class IvfIndex
     }
 
     /// <summary>Approximate nearest words to <paramref name="word"/> by cosine distance, ascending.</summary>
-    public IReadOnlyList<(string Word, float Distance)> Nearest(string word, int count)
+    public IReadOnlyList<Neighbor> Nearest(string word, int count)
     {
-        if (count <= 0) return Array.Empty<(string, float)>();
+        if (count <= 0) return Array.Empty<Neighbor>();
         int queryRow = _store.Row(word);
-        if (queryRow < 0) return Array.Empty<(string, float)>();
+        if (queryRow < 0) return Array.Empty<Neighbor>();
         var query = _store.RawVector(queryRow);
 
         // Rank clusters, keep the closest `probes`.
@@ -80,11 +80,11 @@ public sealed class IvfIndex
             }
         }
 
-        var top = new List<(string Word, float Distance)>(heap.Count);
+        var top = new List<Neighbor>(heap.Count);
         while (heap.Count > 0)
         {
             int i = heap.Dequeue();
-            top.Add((_store.WordAt(i), WordVectors.CosineToDistance(WordVectors.Dot(query, _store.RawVector(i)))));
+            top.Add(new Neighbor(_store.WordAt(i), WordVectors.CosineToDistance(WordVectors.Dot(query, _store.RawVector(i)))));
         }
         top.Reverse(); // heap drains lowest-similarity first → reverse to best-first
         return top;
