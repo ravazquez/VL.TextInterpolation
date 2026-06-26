@@ -20,7 +20,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\TextInterpolation.Core\TextInterpolation.Core.csproj" />
+    <!-- Private=false: do NOT copy Core into our bin. vvvv loads each project's output folder
+         separately, so a bundled Core copy becomes a SECOND assembly (a second ISpace) and a
+         SemanticSpace can't connect to a Navigator. Core is referenced alongside us, so the one
+         shared Core is used. -->
+    <ProjectReference Include="..\TextInterpolation.Core\TextInterpolation.Core.csproj" Private="false" />
   </ItemGroup>
 
 </Project>
