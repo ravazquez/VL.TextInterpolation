@@ -60,24 +60,40 @@ public sealed class SemanticSpace : ISpace
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
     {
-        // Over-fetch, then drop trivial form-variants of the current word (cat→cats, kitten→kittens)
-        // so a meaning-journey steps between distinct words instead of dawdling on inflections. The
-        // word itself stays in the space — only the *step to its own plural* is suppressed.
-        var near = _index is not null ? _index.Nearest(word, count * 3) : _vectors.Nearest(word, count * 3);
-        return near.Select(n => n.Word).Where(w => !IsFormVariant(word, w)).Take(count);
+        // Over-fetch, then keep only ONE word per stem, so a meaning-journey doesn't dawdle on
+        // inflections (yell/yells/yelled/yelling, kitty/kitties collapse to one). The words all
+        // stay in the space — only redundant *forms* are dropped from the step choices, so a
+        // plural input like 'cats' is still fully usable as a source/target.
+        var near = _index is not null ? _index.Nearest(word, count * 4) : _vectors.Nearest(word, count * 4);
+
+        var seenStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Stem(word) };
+        var picked = new List<string>(count);
+        foreach (var n in near)
+        {
+            if (seenStems.Add(Stem(n.Word)))
+            {
+                picked.Add(n.Word);
+                if (picked.Count == count) break;
+            }
+        }
+        return picked;
     }
 
     /// <summary>
-    /// A trivial inflection of <paramref name="a"/>: one word is the other plus a short suffix
-    /// (-s, -es, -ed, -ly). Catches plurals robustly; a lemma list would also cover -ing and
-    /// irregulars (ran→run, mice→mouse).
+    /// A crude English stemmer: strips the common inflection suffixes so different forms of one
+    /// word share a stem (yelling/yelled/yells → yell, kitties → kitty). Good enough to collapse
+    /// conjugations in a journey; a full lemma list would also handle irregulars (ran→run, mice→mouse).
     /// </summary>
-    private static bool IsFormVariant(string a, string b)
+    private static string Stem(string word)
     {
-        string shorter = a.Length <= b.Length ? a : b;
-        string longer = a.Length <= b.Length ? b : a;
-        if (shorter.Length < 3 || shorter.Length == longer.Length) return false;
-        return longer.StartsWith(shorter, StringComparison.OrdinalIgnoreCase)
-            && longer.Length - shorter.Length <= 2;
+        string w = word.ToLowerInvariant();
+        if (w.Length <= 3) return w;
+        if (w.EndsWith("ies") && w.Length > 4) return string.Concat(w.AsSpan(0, w.Length - 3), "y");
+        if (w.EndsWith("ing") && w.Length > 5) return w[..^3];
+        if (w.EndsWith("ed") && w.Length > 4) return w[..^2];
+        if (w.EndsWith("es") && w.Length > 4) return w[..^2];
+        if (w.EndsWith("ly") && w.Length > 4) return w[..^2];
+        if (w.EndsWith("s") && !w.EndsWith("ss") && w.Length > 3) return w[..^1];
+        return w;
     }
 }
