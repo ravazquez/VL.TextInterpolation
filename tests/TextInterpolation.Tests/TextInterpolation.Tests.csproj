@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\TextInterpolation.Core\TextInterpolation.Core.csproj" />
+    <ProjectReference Include="..\..\src\VL.TextInterpolation\VL.TextInterpolation.csproj" />
   </ItemGroup>
 
 </Project>
