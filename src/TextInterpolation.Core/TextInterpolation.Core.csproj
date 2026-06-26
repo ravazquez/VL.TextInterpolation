@@ -6,6 +6,11 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     
+    <!-- Assembly name must match the package id / namespace (VL.*), or vvvv can load this
+         project under two identities (TextInterpolation.Core vs VL.TextInterpolation) and see
+         two distinct ISpace types — which breaks cross-package interface connections. -->
+    <AssemblyName>VL.TextInterpolation</AssemblyName>
+
     <!-- NuGet Package Metadata -->
     <PackageId>VL.TextInterpolation</PackageId>
     <Version>0.1.0-alpha</Version>
