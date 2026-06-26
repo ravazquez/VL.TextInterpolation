@@ -9,8 +9,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TextInterpolation.Core\TextInterpolation.Core.csproj" />
-    <ProjectReference Include="..\..\src\TextInterpolation.Phonetic\VL.TextInterpolation.Phonetic.csproj" />
-    <ProjectReference Include="..\..\src\TextInterpolation.Semantic\VL.TextInterpolation.Semantic.csproj" />
   </ItemGroup>
 
 </Project>
