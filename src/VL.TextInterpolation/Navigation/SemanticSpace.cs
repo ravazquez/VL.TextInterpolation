@@ -59,5 +59,25 @@ public sealed class SemanticSpace : ISpace
 
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
-        => (_index is not null ? _index.Nearest(word, count) : _vectors.Nearest(word, count)).Select(n => n.Word);
+    {
+        // Over-fetch, then drop trivial form-variants of the current word (cat→cats, kitten→kittens)
+        // so a meaning-journey steps between distinct words instead of dawdling on inflections. The
+        // word itself stays in the space — only the *step to its own plural* is suppressed.
+        var near = _index is not null ? _index.Nearest(word, count * 3) : _vectors.Nearest(word, count * 3);
+        return near.Select(n => n.Word).Where(w => !IsFormVariant(word, w)).Take(count);
+    }
+
+    /// <summary>
+    /// A trivial inflection of <paramref name="a"/>: one word is the other plus a short suffix
+    /// (-s, -es, -ed, -ly). Catches plurals robustly; a lemma list would also cover -ing and
+    /// irregulars (ran→run, mice→mouse).
+    /// </summary>
+    private static bool IsFormVariant(string a, string b)
+    {
+        string shorter = a.Length <= b.Length ? a : b;
+        string longer = a.Length <= b.Length ? b : a;
+        if (shorter.Length < 3 || shorter.Length == longer.Length) return false;
+        return longer.StartsWith(shorter, StringComparison.OrdinalIgnoreCase)
+            && longer.Length - shorter.Length <= 2;
+    }
 }
