@@ -88,6 +88,9 @@ public sealed class SemanticSpace : ISpace
     /// </summary>
     public IReadOnlyList<string> Journey(string from, string to, int steps = 20)
     {
+        from = (from ?? string.Empty).Trim();
+        to = (to ?? string.Empty).Trim();
+
         int rf = _vectors.Row(from), rt = _vectors.Row(to);
         if (rf < 0 || rt < 0) return new[] { from, to };
 
@@ -96,21 +99,24 @@ public sealed class SemanticSpace : ISpace
         int dim = vf.Length;
         int n = Math.Max(2, steps);
 
-        var path = new List<string>();
-        string? lastStem = null;
+        var path = new List<string> { from };
+        var endpoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from, to };
+        var seenStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Stem(from), Stem(to) };
+
         var point = new float[dim];
-        for (int i = 0; i <= n; i++)
+        for (int i = 1; i < n; i++) // interior points only; the endpoints are fixed at the ends
         {
             float t = (float)i / n;
             for (int d = 0; d < dim; d++) point[d] = (1f - t) * vf[d] + t * vt[d];
 
-            string w = _vectors.NearestWord(point);
-            string stem = Stem(w);
-            if (stem != lastStem) { path.Add(w); lastStem = stem; }
+            // Nearest word to this point, EXCLUDING the endpoints — otherwise every interior point
+            // snaps back to A or B (which dominate their own neighbourhoods) and you get just [A, B].
+            string w = _vectors.NearestWord(point, endpoints);
+            if (w.Length == 0) continue;
+            if (seenStems.Add(Stem(w))) path.Add(w);
         }
 
-        if (path.Count == 0 || !path[0].Equals(from, StringComparison.OrdinalIgnoreCase)) path.Insert(0, from);
-        if (!path[^1].Equals(to, StringComparison.OrdinalIgnoreCase)) path.Add(to);
+        path.Add(to);
         return path;
     }
 
