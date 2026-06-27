@@ -111,6 +111,22 @@ public sealed class WordVectors
         return top;
     }
 
+    /// <summary>The stored word whose vector is nearest (by cosine) to an arbitrary query vector.</summary>
+    internal string NearestWord(float[] query)
+    {
+        var unit = Normalize(query);
+        if (unit is null || _vectors.Count == 0) return string.Empty;
+
+        int best = 0;
+        float bestSim = float.NegativeInfinity;
+        for (int i = 0; i < _vectors.Count; i++)
+        {
+            float s = Dot(unit, _vectors[i]);
+            if (s > bestSim) { bestSim = s; best = i; }
+        }
+        return _words[best];
+    }
+
     private float[]? Normalize(float[] vector)
     {
         double sumSq = 0;

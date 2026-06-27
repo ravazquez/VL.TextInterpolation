@@ -80,6 +80,41 @@ public sealed class SemanticSpace : ISpace
     }
 
     /// <summary>
+    /// A semantic journey from <paramref name="from"/> to <paramref name="to"/> as a straight line
+    /// through meaning-space: it samples points on the line between the two word vectors and snaps
+    /// each to the nearest real word, so the path is the actual *gradient* between the two meanings
+    /// (not a walk through local neighbours, which can take odd shortcuts). <paramref name="steps"/>
+    /// sets the resolution — more = finer/longer. Falls back to [from, to] if either has no vector.
+    /// </summary>
+    public IReadOnlyList<string> Journey(string from, string to, int steps = 20)
+    {
+        int rf = _vectors.Row(from), rt = _vectors.Row(to);
+        if (rf < 0 || rt < 0) return new[] { from, to };
+
+        var vf = _vectors.RawVector(rf);
+        var vt = _vectors.RawVector(rt);
+        int dim = vf.Length;
+        int n = Math.Max(2, steps);
+
+        var path = new List<string>();
+        string? lastStem = null;
+        var point = new float[dim];
+        for (int i = 0; i <= n; i++)
+        {
+            float t = (float)i / n;
+            for (int d = 0; d < dim; d++) point[d] = (1f - t) * vf[d] + t * vt[d];
+
+            string w = _vectors.NearestWord(point);
+            string stem = Stem(w);
+            if (stem != lastStem) { path.Add(w); lastStem = stem; }
+        }
+
+        if (path.Count == 0 || !path[0].Equals(from, StringComparison.OrdinalIgnoreCase)) path.Insert(0, from);
+        if (!path[^1].Equals(to, StringComparison.OrdinalIgnoreCase)) path.Add(to);
+        return path;
+    }
+
+    /// <summary>
     /// A crude English stemmer: strips the common inflection suffixes so different forms of one
     /// word share a stem (yelling/yelled/yells → yell, kitties → kitty). Good enough to collapse
     /// conjugations in a journey; a full lemma list would also handle irregulars (ran→run, mice→mouse).
