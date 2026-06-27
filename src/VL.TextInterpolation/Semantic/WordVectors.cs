@@ -111,23 +111,6 @@ public sealed class WordVectors
         return top;
     }
 
-    /// <summary>The stored word nearest (by cosine) to an arbitrary query vector, skipping <paramref name="exclude"/>.</summary>
-    internal string NearestWord(float[] query, ISet<string>? exclude = null)
-    {
-        var unit = Normalize(query);
-        if (unit is null || _vectors.Count == 0) return string.Empty;
-
-        int best = -1;
-        float bestSim = float.NegativeInfinity;
-        for (int i = 0; i < _vectors.Count; i++)
-        {
-            if (exclude is not null && exclude.Contains(_words[i])) continue;
-            float s = Dot(unit, _vectors[i]);
-            if (s > bestSim) { bestSim = s; best = i; }
-        }
-        return best >= 0 ? _words[best] : string.Empty;
-    }
-
     private float[]? Normalize(float[] vector)
     {
         double sumSq = 0;

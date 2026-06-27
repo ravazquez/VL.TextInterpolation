@@ -97,25 +97,48 @@ public sealed class SemanticSpace : ISpace
         var vf = _vectors.RawVector(rf);
         var vt = _vectors.RawVector(rt);
         int dim = vf.Length;
-        int n = Math.Max(2, steps);
+        int bins = Math.Max(1, steps);
 
-        var path = new List<string> { from };
-        var endpoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from, to };
-        var seenStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Stem(from), Stem(to) };
+        // The journey direction A → B.
+        var axis = new float[dim];
+        float axisLen2 = 0f;
+        for (int d = 0; d < dim; d++) { axis[d] = vt[d] - vf[d]; axisLen2 += axis[d] * axis[d]; }
+        if (axisLen2 <= 0f) return new[] { from, to };
 
-        var point = new float[dim];
-        for (int i = 1; i < n; i++) // interior points only; the endpoints are fixed at the ends
+        // For every word, project it onto the line: t = how far from A to B it sits (0..1), and perp =
+        // how far it is off the line. Split the line into `bins` segments and keep the closest-to-line
+        // word in each. This orders waypoints by true progress and covers the whole span — unlike
+        // nearest-to-interpolated-point, which lets the denser endpoint hog the line and mis-orders.
+        var bestPerp = new float[bins];
+        var bestRow = new int[bins];
+        for (int b = 0; b < bins; b++) { bestPerp[b] = float.MaxValue; bestRow[b] = -1; }
+
+        int count = _vectors.Count;
+        for (int i = 0; i < count; i++)
         {
-            float t = (float)i / n;
-            for (int d = 0; d < dim; d++) point[d] = (1f - t) * vf[d] + t * vt[d];
+            if (i == rf || i == rt) continue;
+            var vw = _vectors.RawVector(i);
 
-            // Nearest word to this point, EXCLUDING the endpoints — otherwise every interior point
-            // snaps back to A or B (which dominate their own neighbourhoods) and you get just [A, B].
-            string w = _vectors.NearestWord(point, endpoints);
-            if (w.Length == 0) continue;
-            if (seenStems.Add(Stem(w))) path.Add(w);
+            float dot = 0f;
+            for (int d = 0; d < dim; d++) dot += (vw[d] - vf[d]) * axis[d];
+            float t = dot / axisLen2;
+            if (t <= 0f || t >= 1f) continue; // only words that genuinely sit between A and B
+
+            float perp = 0f;
+            for (int d = 0; d < dim; d++) { float off = vw[d] - (vf[d] + t * axis[d]); perp += off * off; }
+
+            int bin = Math.Min(bins - 1, (int)(t * bins));
+            if (perp < bestPerp[bin]) { bestPerp[bin] = perp; bestRow[bin] = i; }
         }
 
+        var path = new List<string> { from };
+        var seenStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Stem(from), Stem(to) };
+        for (int b = 0; b < bins; b++)
+        {
+            if (bestRow[b] < 0) continue;
+            string w = _vectors.WordAt(bestRow[b]);
+            if (seenStems.Add(Stem(w))) path.Add(w);
+        }
         path.Add(to);
         return path;
     }
