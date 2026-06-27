@@ -128,9 +128,15 @@ public sealed class Navigator
                     if (remaining > node.Remaining + _options.Drift)
                         continue;
 
+                    float d = Distance(node.Head, candidate);
+
+                    // Minimum step: skip near-synonyms / inflections (tiny moves) so each waypoint is
+                    // a distinct concept — unless the candidate is the goal itself (always allowed).
+                    if (d < _options.MinStep && !goal.IsReached(candidate, Distance))
+                        continue;
+
                     // Step cost is superlinear in distance, so many small steps beat one big jump
                     // — that's what keeps the journey a smooth crawl rather than a leap.
-                    float d = Distance(node.Head, candidate);
                     float g = node.G + _options.Stride * d * d + AffinityPenalty(candidate);
 
                     var visited = new HashSet<string>(node.Visited, StringComparer.OrdinalIgnoreCase) { candidate };

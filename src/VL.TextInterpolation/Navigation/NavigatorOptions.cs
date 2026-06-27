@@ -16,13 +16,20 @@ namespace VL.TextInterpolation.Navigation;
 /// 0 = strict beeline (can dead-end in a local valley); raise it to let the path take
 /// sideways moves and to escape dead-ends.
 /// </param>
-/// <param name="BeamWidth">Candidate paths kept alive. 1 = greedy (current scaffold). TODO: widen for better routes.</param>
+/// <param name="BeamWidth">Candidate paths kept alive. 1 = greedy; widen for better routes.</param>
 /// <param name="StepBudget">Hard cap on how many steps a single leg may take.</param>
 /// <param name="ProposalsPerStep">How many neighbours each space proposes per step.</param>
+/// <param name="MinStep">
+/// Minimum distance a single step must cover (0 = off). Each step must move at least this far,
+/// so the path skips near-synonyms and inflections (cat→cats, dog→dogs, pup→pooch→doggy) and
+/// each waypoint is a genuinely distinct concept. ~0.15–0.25 suits Semantic; leave 0 for the
+/// character spaces. The goal itself is always allowed even if it is closer than this.
+/// </param>
 public sealed record NavigatorOptions(
     float Stride = 3.0f,
     float Drift = 0.1f,
     int BeamWidth = 1,
     int StepBudget = 24,
-    int ProposalsPerStep = 24
+    int ProposalsPerStep = 24,
+    float MinStep = 0f
 );
