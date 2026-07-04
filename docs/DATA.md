@@ -1,12 +1,10 @@
 # External data
 
-The optional add-on packages depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). There are two: **IPA** (Phonetic add-on) and **embeddings** (Semantic add-on).
+The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **IPA** (PhoneticSpace) and **embeddings** (SemanticSpace), plus the **wordlists/lemma lists** used to curate the semantic vocabulary.
 
-## IPA pronunciation data (Phonetic add-on)
+## IPA pronunciation data (PhoneticSpace)
 
-The phonetic interpolation engine needs IPA (International Phonetic Alphabet) dictionaries. These files are **large (~60 MB total) and intentionally not committed** — `src/Data/` is gitignored.
-
-## What's needed
+The phonetic engine needs IPA (International Phonetic Alphabet) dictionaries. These files are **large (~60 MB total) and intentionally not committed** — `src/Data/` is gitignored.
 
 Place [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) `*.txt` files in:
 
@@ -25,26 +23,45 @@ The engine auto-loads every `*.txt` it finds there. These are the files the proj
 
 Format is the ipa-dict TSV: `word` then a tab then `/ipa/, /ipa2/`.
 
-## Pointing elsewhere
-
 Without these files the phonetic engine falls back to rule-based transcription (works, lower quality). To load data from another location at runtime, before first use:
 
     PhoneticGraphProvider.SetDataPath(@"C:\path\to\ipa-dict");
 
-## Semantic embeddings (Semantic add-on)
+## Semantic embeddings (SemanticSpace)
 
-`SemanticSpace` needs cross-lingual word embeddings — **ConceptNet Numberbatch**. Not committed; download and subset locally.
+`SemanticSpace` needs cross-lingual word embeddings — **ConceptNet Numberbatch**. Not committed; download once, then preprocess into a pack.
 
 - Source: [commonsense/conceptnet-numberbatch](https://github.com/commonsense/conceptnet-numberbatch) — the multilingual `numberbatch-<version>.txt` puts ~78 languages in one shared vector space.
-- **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it), keep CC BY-SA and credit Luminoso Technologies. It ships as a separately-licensed asset of the Semantic add-on; the core stays MIT.
-- It's large (GBs). Subset on load to the languages and word count you need:
-
-      var vectors = NumberbatchLoader.Load(@"C:\path\numberbatch.txt",
-          languages: new HashSet<string> { "en", "es", "fr" }, maxWords: 50_000);
-      var space = new SemanticSpace(vectors);
-
+- **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it — a `.sempack` counts), keep CC BY-SA and credit Luminoso Technologies. The data ships as a separately-licensed asset; the code stays MIT.
 - Unlike the phonetic engine, `SemanticSpace` has **no fallback**: without data it's inert (no proposals, max distance).
+
+### The pack workflow: preprocess once, load fast
+
+Never load raw Numberbatch text at runtime. Build a **`.sempack`** once with the PackBuilder tool — it curates the vocabulary (per-language frequency cut + lemma filtering, so inflected forms of another word never enter the data), resolves same-spelling collisions by language priority, builds the nearest-neighbour index, and saves everything as one binary file:
+
+    dotnet run --project tools/PackBuilder -c Release -- \
+      --source src/Data/numberbatch/numberbatch-5lang.txt \
+      --langs en,es,de,it,fr \
+      --wordlists src/Data/wordlists \
+      --lemmas src/Data/lemmas \
+      --top 50000 \
+      --out src/Data/numberbatch/5lang-common.sempack
+
+At runtime (or in a patch) loading is then one call, ~1–2 s:
+
+    var space = SemanticSpace.Load(@"src/Data/numberbatch/5lang-common.sempack");
+
+The pack defines the traversable vocabulary: an English-only pack gives monolingual journeys; a multilingual pack lets journeys roam across languages (the cross-lingual bridges). Build one pack per vocabulary you want to perform with.
+
+### Curation data (wordlists + lemma lists)
+
+PackBuilder expects, per language:
+
+- `src/Data/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`.
+- `src/Data/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).
+
+Both are optional per language — a missing wordlist keeps all of that language's words; a missing lemma list keeps inflected forms.
 
 ## Future
 
-Real distribution (download-on-demand / a separate data package) is a release-time concern — see [DESIGN.md §12](DESIGN.md). For now, fetch the data manually.
+Real distribution (download-on-demand / a data package) is a release-time concern — see [DESIGN.md](DESIGN.md). For now, fetch the data manually and build packs locally.
