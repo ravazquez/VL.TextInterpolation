@@ -62,6 +62,29 @@ public class SemanticSpaceTests
     }
 
     [Fact]
+    public void Lerp_over_a_language_aware_space_carries_per_word_languages()
+    {
+        var v = new WordVectors();
+        v.Add("cat", "en", new[] { 1f, 0f });
+        v.Add("gato", "es", new[] { 0.95f, 0.05f });
+        v.Add("perro", "es", new[] { 0.6f, 0.4f });
+        v.Add("dog", "en", new[] { 0.5f, 0.5f });
+
+        var lerp = new TextLerp("cat", "dog", new Navigator(new SemanticSpace(v)));
+
+        var start = lerp.Sample(0f);
+        var langs = start.Get<Results.LanguageResult>();
+        Assert.NotNull(langs);
+        Assert.Equal("cat", langs!.Words[0].Word);
+        Assert.Equal("en", langs.Words[0].Language);
+
+        // Whatever word is rendered mid-journey, its language rides along.
+        var mid = lerp.Sample(0.5f).Get<Results.LanguageResult>();
+        Assert.NotNull(mid);
+        Assert.Single(mid!.Words);
+    }
+
+    [Fact]
     public void Loader_parses_numberbatch_keys_and_subsets_by_language()
     {
         const string data =

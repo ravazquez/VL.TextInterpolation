@@ -16,6 +16,7 @@ public sealed class TextLerp
     private readonly IReadOnlyList<TrackPlan> _tracks;
     private readonly Granularity _granularity;
     private readonly IReadOnlyList<IBehavior> _behaviors;
+    private readonly ILanguageAware? _languages; // first language-aware space, if any
 
     /// <summary>Source text (rendered at progress 0).</summary>
     public string Source { get; }
@@ -42,6 +43,7 @@ public sealed class TextLerp
         Target = target ?? string.Empty;
         _granularity = navigator.Granularity;
         _behaviors = behaviors ?? Array.Empty<IBehavior>();
+        _languages = navigator.Spaces.Select(s => s.Space).OfType<ILanguageAware>().FirstOrDefault();
 
         var sourceUnits = Tokenize(Source, _granularity);
         var targetUnits = Tokenize(Target, _granularity);
@@ -75,6 +77,8 @@ public sealed class TextLerp
 
         var text = new System.Text.StringBuilder();
         var cells = new List<CharacterCell>();
+        // Per-word languages, when a language-aware space (multilingual pack) is in the mix.
+        var wordLanguages = spaced && _languages is not null ? new List<WordLanguage>() : null;
         bool first = true;
 
         for (int i = 0; i < _tracks.Count; i++)
@@ -94,12 +98,22 @@ public sealed class TextLerp
             }
             first = false;
 
+            if (wordLanguages is not null)
+            {
+                string lang = _languages!.LanguageOf(piece);
+                wordLanguages.Add(new WordLanguage(piece, lang.Length == 0 ? null : lang, text.Length, piece.Length));
+            }
+
             foreach (char c in piece)
                 cells.Add(new CharacterCell(c, origin, local));
             text.Append(piece);
         }
 
-        return new TextResult(text.ToString(), progress, new IResultComponent[] { new CoreResult(cells) });
+        var components = new List<IResultComponent> { new CoreResult(cells) };
+        if (wordLanguages is not null)
+            components.Add(new LanguageResult(wordLanguages));
+
+        return new TextResult(text.ToString(), progress, components);
     }
 
     /// <summary>

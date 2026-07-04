@@ -12,7 +12,7 @@ namespace VL.TextInterpolation.Navigation;
 /// A charted space (<see cref="ICoordinateSpace"/>): every word has a coordinate, which is what
 /// lets a navigator in <see cref="TravelMode.Gradient"/> follow the straight meaning-line A → B.
 /// </summary>
-public sealed class SemanticSpace : ICoordinateSpace
+public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
 {
     private const int IndexThreshold = 10_000;
 
@@ -85,4 +85,8 @@ public sealed class SemanticSpace : ICoordinateSpace
 
     /// <inheritdoc />
     public float[] CoordinateAt(int index) => _vectors.RawVector(index);
+
+    /// <inheritdoc />
+    public string LanguageOf(string element)
+        => _vectors.LanguageOf((element ?? string.Empty).Trim());
 }

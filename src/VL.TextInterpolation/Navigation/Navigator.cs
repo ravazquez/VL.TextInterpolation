@@ -73,6 +73,9 @@ public sealed class Navigator
     /// <summary>The granularity of the space(s) this navigator moves through.</summary>
     public Granularity Granularity { get; }
 
+    /// <summary>The weighted spaces this navigator travels through.</summary>
+    public IReadOnlyList<WeightedSpace> Spaces => _spaces;
+
     /// <summary>The mixed distance: the weighted average of each space's distance (docs/DESIGN.md §5).</summary>
     public float Distance(string a, string b)
     {
