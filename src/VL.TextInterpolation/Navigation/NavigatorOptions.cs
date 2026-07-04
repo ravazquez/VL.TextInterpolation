@@ -16,7 +16,8 @@ namespace VL.TextInterpolation.Navigation;
 /// step may fail to make progress toward the goal before it is rejected (0 = strict beeline,
 /// which can dead-end; raise it to allow sideways moves). <b>Gradient:</b> how far beyond the
 /// most on-line word a waypoint may sit and still be picked (0 = always the word closest to the
-/// line; raise it to let the blend/affinities choose among near-the-line alternatives).
+/// line; raise it and the smoothest continuation — mixed distance from the previous waypoint,
+/// plus affinities — wins among the near-the-line candidates).
 /// </param>
 /// <param name="BeamWidth">
 /// Walk only: candidate paths kept alive. 1 = greedy (fastest, weakest routes); the default 8

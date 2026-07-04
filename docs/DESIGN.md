@@ -49,7 +49,7 @@ step cost  = Stride · step(current, candidate)²         // superlinear: many s
 path score = Σ step costs + remaining(head, goal)        // + Σ affinity penalties per step
 ```
 
-**Gradient** — draw the straight line from A to B through a charted space's coordinates, project *every* element onto it (t = its true progress along the axis, off-line = how far it sits from the line), split the line into StepBudget segments, and pick one element per segment. Waypoints come out ordered by real progress and cover the whole span — the literal "lerp through the layout". In a blend, each segment's near-the-line candidate pool is re-ranked by the mixed distance from the previous waypoint (+ affinities), so the other senses choose among the on-gradient candidates. Uncharted endpoints fall back to Walk.
+**Gradient** — draw the straight line from A to B through a charted space's coordinates, project *every* element onto it (t = its true progress along the axis, off-line = how far it sits from the line), split the line into StepBudget segments, and pick one element per segment. Waypoints come out ordered by real progress and cover the whole span — the literal "lerp through the layout". Each segment keeps a near-the-line candidate pool (width set by Drift) and the smoothest continuation wins — the mixed distance from the previous waypoint plus affinities — so blends and preferences choose among the on-gradient candidates. Uncharted endpoints fall back to Walk.
 
 **The dials** (mode-aware where noted — one idea, read per mode):
 

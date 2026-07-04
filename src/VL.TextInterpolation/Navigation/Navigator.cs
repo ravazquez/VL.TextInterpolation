@@ -265,14 +265,17 @@ public sealed class Navigator
         var path = new List<string> { from };
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from, to };
         string prev = from;
-        bool pureGradient = _spaces.Count == 1 && _affinities.Count == 0;
 
         for (int b = 0; b < bins; b++)
         {
             var pool = pools[b];
             if (pool is null) continue;
 
-            // Drift widens the pool: candidates within (1+Drift)² of the most on-line one.
+            // Drift widens the pool: candidates within (1+Drift)² of the most on-line one may be
+            // picked. Within the pool, the smoothest continuation wins — the mixed distance from
+            // the previous waypoint plus affinities. Drift 0 = strictly the most on-line word;
+            // raising it trades on-line-ness for smoother, more preference-shaped chains. This is
+            // the same rule pure or blended, so every dial behaves identically in both.
             float limit = pool[0].OffLine * (1f + Math.Max(0f, _options.Drift)) * (1f + Math.Max(0f, _options.Drift));
 
             string? winner = null;
@@ -285,7 +288,7 @@ public sealed class Navigator
                 float stepD = Distance(prev, word);
                 if (stepD < _options.MinStep) continue; // skip near-synonyms/inflections
 
-                float score = pureGradient ? offLine : stepD + AffinityPenalty(word);
+                float score = stepD + AffinityPenalty(word);
                 if (score < bestScore) { bestScore = score; winner = word; }
             }
 
