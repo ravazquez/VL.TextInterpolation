@@ -1,0 +1,23 @@
+namespace VL.TextInterpolation.Navigation;
+
+/// <summary>
+/// A space whose elements also have coordinates — an actual position for every element, not just
+/// pairwise distances (docs/DESIGN.md §2). Semantic charts words by their embedding vectors;
+/// Phonetic could chart its feature vectors later. Coordinates are what enable
+/// <see cref="TravelMode.Gradient"/>: the navigator can draw the straight line from A to B
+/// through the space and pick the elements that lie along it.
+/// </summary>
+public interface ICoordinateSpace : ISpace
+{
+    /// <summary>Number of coordinate dimensions.</summary>
+    int Dimensions { get; }
+
+    /// <summary>All charted elements (index-aligned with <see cref="CoordinateAt"/>).</summary>
+    IReadOnlyList<string> Elements { get; }
+
+    /// <summary>The element's coordinate, or null if this space has no data for it.</summary>
+    float[]? CoordinateOf(string element);
+
+    /// <summary>The coordinate of <see cref="Elements"/>[<paramref name="index"/>].</summary>
+    float[] CoordinateAt(int index);
+}

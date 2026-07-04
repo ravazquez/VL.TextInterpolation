@@ -12,13 +12,23 @@ namespace VL.TextInterpolation.Navigation;
 /// dial direction can be presented inverted in UI. (Exact default is open — §13.)
 /// </param>
 /// <param name="Drift">
-/// How much a step may fail to make progress toward the goal, before it is rejected.
-/// 0 = strict beeline (can dead-end in a local valley); raise it to let the path take
-/// sideways moves and to escape dead-ends.
+/// Permission to stray from the direct path — one idea, read per mode. <b>Walk:</b> how much a
+/// step may fail to make progress toward the goal before it is rejected (0 = strict beeline,
+/// which can dead-end; raise it to allow sideways moves). <b>Gradient:</b> how far beyond the
+/// most on-line word a waypoint may sit and still be picked (0 = always the word closest to the
+/// line; raise it to let the blend/affinities choose among near-the-line alternatives).
 /// </param>
-/// <param name="BeamWidth">Candidate paths kept alive. 1 = greedy; widen for better routes.</param>
-/// <param name="StepBudget">Hard cap on how many steps a single leg may take.</param>
-/// <param name="ProposalsPerStep">How many neighbours each space proposes per step.</param>
+/// <param name="BeamWidth">Walk only: candidate paths kept alive. 1 = greedy; widen for better routes.</param>
+/// <param name="StepBudget">
+/// Cap on a single leg's length. <b>Walk:</b> max steps taken. <b>Gradient:</b> the number of
+/// segments the A→B line is split into = max waypoints (resolution of the gradient).
+/// </param>
+/// <param name="ProposalsPerStep">Walk only: how many neighbours each space proposes per step.</param>
+/// <param name="Mode">
+/// How to travel (docs/DESIGN.md §6): <see cref="TravelMode.Walk"/> steps through neighbours
+/// (works everywhere); <see cref="TravelMode.Gradient"/> follows the straight line through an
+/// <see cref="ICoordinateSpace"/>'s coordinates (the meaning-gradient).
+/// </param>
 /// <param name="MinStep">
 /// Minimum distance a single step must cover (0 = off). Each step must move at least this far,
 /// so the path skips near-synonyms and inflections (cat→cats, dog→dogs, pup→pooch→doggy) and
@@ -31,5 +41,6 @@ public sealed record NavigatorOptions(
     int BeamWidth = 1,
     int StepBudget = 24,
     int ProposalsPerStep = 24,
-    float MinStep = 0f
+    float MinStep = 0f,
+    TravelMode Mode = TravelMode.Walk
 );
