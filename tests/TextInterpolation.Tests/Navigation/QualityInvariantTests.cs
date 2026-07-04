@@ -1,0 +1,87 @@
+using VL.TextInterpolation;
+using VL.TextInterpolation.Navigation;
+using VL.TextInterpolation.Semantic;
+using Xunit;
+
+namespace VL.TextInterpolation.Tests;
+
+/// <summary>
+/// Quality invariants that make "how good is a journey" measurable, for BOTH travel modes: a path
+/// must reach its endpoints, never repeat a word, take bounded steps (smoothness), and — for
+/// Gradient — visit waypoints in true progress order. Plus the pacing contract: screen time is
+/// proportional to distance travelled, not word count.
+/// </summary>
+public class QualityInvariantTests
+{
+    // Words spread along the unit arc — a dense, well-connected meaning line.
+    private static SemanticSpace ArcSpace(out string[] words)
+    {
+        words = new[] { "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9" };
+        var v = new WordVectors();
+        for (int i = 0; i < words.Length; i++)
+        {
+            double angle = i * 10 * Math.PI / 180; // 0°..90°
+            v.Add(words[i], new[] { (float)Math.Cos(angle), (float)Math.Sin(angle) });
+        }
+        return new SemanticSpace(v, buildIndex: false);
+    }
+
+    [Theory]
+    [InlineData(TravelMode.Walk)]
+    [InlineData(TravelMode.Gradient)]
+    public void A_journey_reaches_endpoints_without_repeats_and_with_small_steps(TravelMode mode)
+    {
+        var space = ArcSpace(out var words);
+        // Stride is scale-relative: this arc's whole span is ~0.15, so the step-cost weight must
+        // be high for "prefer small steps" to bite — that's the dial doing exactly its job.
+        var nav = new Navigator(space, new NavigatorOptions(Mode: mode, Stride: 60f));
+
+        var path = nav.Travel(Route.Between(words[0], words[^1]));
+
+        Assert.Equal(words[0], path[0]);
+        Assert.Equal(words[^1], path[^1]);
+        Assert.Equal(path.Count, path.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.True(path.Count >= 4, $"[{mode}] expected a real bridge, got: {string.Join(" → ", path)}");
+
+        // Smoothness: every hop is a small move in the space (the whole span is ~0.15 here).
+        for (int i = 1; i < path.Count; i++)
+            Assert.True(space.Distance(path[i - 1], path[i]) <= 0.06f,
+                $"[{mode}] big jump {path[i - 1]} → {path[i]}");
+    }
+
+    [Fact]
+    public void Gradient_waypoints_come_in_true_progress_order()
+    {
+        var space = ArcSpace(out var words);
+        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient));
+
+        var path = nav.Travel(Route.Between(words[0], words[^1]));
+
+        // The arc words are named in order — the path indices must be strictly increasing.
+        var indices = path.Select(w => Array.IndexOf(words, w)).ToList();
+        for (int i = 1; i < indices.Count; i++)
+            Assert.True(indices[i] > indices[i - 1],
+                $"out of order: {string.Join(" → ", path)}");
+    }
+
+    [Fact]
+    public void Sampling_spends_progress_proportionally_to_distance()
+    {
+        // Three words: ice→cold is a tiny step (18°), cold→hot a big one (72°). With
+        // distance-weighted pacing, "hot" must take over well before the uniform 0.75 mark.
+        var v = new WordVectors();
+        v.Add("ice", new[] { 1f, 0f });
+        v.Add("cold", new[] { (float)Math.Cos(18 * Math.PI / 180), (float)Math.Sin(18 * Math.PI / 180) });
+        v.Add("hot", new[] { 0f, 1f });
+        var nav = new Navigator(new SemanticSpace(v, buildIndex: false), new NavigatorOptions(Mode: TravelMode.Gradient));
+
+        var lerp = new TextLerp("ice", "hot", nav);
+        Assert.Equal("ice", lerp.Sample(0f).Text);
+        Assert.Equal("hot", lerp.Sample(1f).Text);
+
+        // Uniform pacing would still show "cold" at 0.6 (switch at 0.75); weighted switches ~0.53.
+        Assert.Equal("hot", lerp.Sample(0.6f).Text);
+        // And the tiny ice→cold step means "cold" arrives almost immediately.
+        Assert.Equal("cold", lerp.Sample(0.1f).Text);
+    }
+}
