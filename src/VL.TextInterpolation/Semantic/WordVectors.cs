@@ -15,6 +15,7 @@ public sealed class WordVectors
 {
     private readonly Dictionary<string, int> _index = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _words = new();
+    private readonly List<string> _langs = new();    // ISO code per word ("" = unknown), parallel to _words
     private readonly List<float[]> _vectors = new(); // unit-normalised, parallel to _words
     private int _dim = -1;
 
@@ -36,8 +37,23 @@ public sealed class WordVectors
     /// <summary>Word at a row index.</summary>
     internal string WordAt(int row) => _words[row];
 
-    /// <summary>Adds a word and its vector (stored normalised). No-op for empty/zero input or a dimension mismatch.</summary>
-    public void Add(string word, float[] vector)
+    /// <summary>The word's ISO language code, or "" when unknown / not stored.</summary>
+    public string LanguageOf(string word)
+        => _index.TryGetValue(word, out int row) ? _langs[row] : string.Empty;
+
+    /// <summary>Language at a row index ("" = unknown).</summary>
+    internal string LanguageAt(int row) => _langs[row];
+
+    /// <summary>Adds a word with an unknown language. See <see cref="Add(string, string, float[])"/>.</summary>
+    public void Add(string word, float[] vector) => Add(word, string.Empty, vector);
+
+    /// <summary>
+    /// Adds a word, its language, and its vector (stored normalised). Re-adding an existing word
+    /// replaces its vector and language — the caller (e.g. the loader's language-priority rule)
+    /// decides which entry wins a same-spelling collision across languages. No-op for empty/zero
+    /// input or a dimension mismatch.
+    /// </summary>
+    public void Add(string word, string language, float[] vector)
     {
         if (string.IsNullOrEmpty(word) || vector is null || vector.Length == 0) return;
         var unit = Normalize(vector);
@@ -48,12 +64,14 @@ public sealed class WordVectors
 
         if (_index.TryGetValue(word, out int existing))
         {
-            _vectors[existing] = unit; // last wins
+            _vectors[existing] = unit;
+            _langs[existing] = language ?? string.Empty;
         }
         else
         {
             _index[word] = _words.Count;
             _words.Add(word);
+            _langs.Add(language ?? string.Empty);
             _vectors.Add(unit);
         }
     }
@@ -149,6 +167,7 @@ public sealed class WordVectors
         for (int i = 0; i < _words.Count; i++)
         {
             writer.Write(_words[i]);
+            writer.Write(_langs[i]);
             writer.Write(MemoryMarshal.AsBytes<float>(_vectors[i].AsSpan()));
         }
     }
@@ -164,11 +183,13 @@ public sealed class WordVectors
         for (int i = 0; i < count; i++)
         {
             string word = reader.ReadString();
+            string lang = reader.ReadString();
             var bytes = reader.ReadBytes(byteCount);
             var vector = new float[dim];
             Buffer.BlockCopy(bytes, 0, vector, 0, byteCount);
             store._index[word] = store._words.Count;
             store._words.Add(word);
+            store._langs.Add(lang);
             store._vectors.Add(vector);
         }
         return store;

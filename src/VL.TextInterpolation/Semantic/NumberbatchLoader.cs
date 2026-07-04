@@ -5,26 +5,54 @@ namespace VL.TextInterpolation.Semantic;
 /// <summary>
 /// Loads ConceptNet Numberbatch embeddings (CC BY-SA 4.0) into <see cref="WordVectors"/>.
 /// The multilingual file uses keys like <c>/c/en/cat</c>; the per-language files use bare terms.
-/// Both are handled. Subset by language and/or word count to keep memory light (docs/DESIGN.md §11).
+/// Both are handled. Words keep their language code, and when the same spelling exists in several
+/// languages (false friends: en <i>gift</i> vs de <i>Gift</i>) the collision resolves
+/// deterministically to the language listed FIRST in <c>languages</c> — the elements of a space
+/// are bare words, so one spelling holds one vector, and the priority order decides which.
+/// Prefer building a pack once with the PackBuilder tool over loading raw text at runtime
+/// (docs/DESIGN.md §11, §13).
 /// </summary>
 public static class NumberbatchLoader
 {
     /// <summary>Loads embeddings from a Numberbatch text file.</summary>
     /// <param name="path">Path to the Numberbatch .txt (or per-language .txt) file.</param>
-    /// <param name="languages">If given, only keep words tagged with these ISO codes (e.g. "en", "es"). Null = all.</param>
+    /// <param name="languages">
+    /// Languages to keep, in PRIORITY order (e.g. ["en","es"]): same-spelling collisions keep the
+    /// earlier language's vector. Null = all languages, first occurrence wins.
+    /// </param>
     /// <param name="maxWords">If given, stop after loading this many words (a simple top-of-file subset).</param>
-    /// <param name="words">If given, keep only these exact words — an allowlist (e.g. your dictionary's vocabulary). Null = all. This is the principled way to subset: load vectors only for words you actually use.</param>
-    /// <param name="singleWordsOnly">Drop ConceptNet's multi-word concept nodes and named entities (e.g. <c>pet_animal</c>, <c>riley_b_king</c>) — keep only single all-letter words. Default true: this is a text-lerp library, so concept nodes are unusable as steps. (Intersect with a real dictionary via <paramref name="words"/> to also drop single-token proper nouns.)</param>
-    public static WordVectors Load(string path, ISet<string>? languages = null, int? maxWords = null, ISet<string>? words = null, bool singleWordsOnly = true)
+    /// <param name="wordsByLanguage">
+    /// Optional per-language allowlists: a word is kept only if its language's set contains it
+    /// (key "" = entries with unknown language). A language with no entry keeps everything. This is
+    /// where vocabulary curation lives — the frequency cut and lemma filtering are applied by
+    /// building these sets (see the PackBuilder tool), keeping word quality a DATA decision rather
+    /// than engine code.
+    /// </param>
+    /// <param name="singleWordsOnly">Drop ConceptNet's multi-word concept nodes and named entities (e.g. <c>pet_animal</c>) — keep only single all-letter words. Default true.</param>
+    public static WordVectors Load(
+        string path,
+        IReadOnlyList<string>? languages = null,
+        int? maxWords = null,
+        IReadOnlyDictionary<string, ISet<string>>? wordsByLanguage = null,
+        bool singleWordsOnly = true)
     {
         using var reader = new StreamReader(path);
-        return LoadFrom(reader, languages, maxWords, words, singleWordsOnly);
+        return LoadFrom(reader, languages, maxWords, wordsByLanguage, singleWordsOnly);
     }
 
-    /// <summary>Loads embeddings from a reader (Numberbatch text format).</summary>
-    public static WordVectors LoadFrom(TextReader reader, ISet<string>? languages = null, int? maxWords = null, ISet<string>? words = null, bool singleWordsOnly = true)
+    /// <summary>Loads embeddings from a reader (Numberbatch text format). See <see cref="Load"/>.</summary>
+    public static WordVectors LoadFrom(
+        TextReader reader,
+        IReadOnlyList<string>? languages = null,
+        int? maxWords = null,
+        IReadOnlyDictionary<string, ISet<string>>? wordsByLanguage = null,
+        bool singleWordsOnly = true)
     {
+        var priority = BuildPriority(languages);
         var vectors = new WordVectors();
+        // Which language priority currently owns each spelling (lower = stronger claim).
+        var claimed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
         string? line;
         bool first = true;
 
@@ -44,13 +72,24 @@ public static class NumberbatchLoader
 
             if (parts.Length < 2) continue;
 
-            if (!TryParseKey(parts[0], languages, out var word))
-                continue;
+            ParseKey(parts[0], out string lang, out string word);
+
+            int langRank;
+            if (priority is null)
+                langRank = 0; // all languages accepted; first occurrence keeps a spelling
+            else if (!priority.TryGetValue(lang, out langRank))
+                continue; // language not requested
 
             if (singleWordsOnly && !IsSingleWord(word))
                 continue;
 
-            if (words is not null && !words.Contains(word))
+            if (wordsByLanguage is not null &&
+                wordsByLanguage.TryGetValue(lang, out var allow) &&
+                !allow.Contains(word))
+                continue;
+
+            // Same-spelling collision across languages: the higher-priority language keeps it.
+            if (claimed.TryGetValue(word, out int owner) && owner <= langRank)
                 continue;
 
             var vector = new float[parts.Length - 1];
@@ -65,13 +104,24 @@ public static class NumberbatchLoader
             }
             if (!ok) continue;
 
-            vectors.Add(word, vector);
+            bool isNew = !claimed.ContainsKey(word);
+            vectors.Add(word, lang, vector);
+            claimed[word] = langRank;
 
-            if (maxWords is { } limit && vectors.Count >= limit)
+            if (isNew && maxWords is { } limit && vectors.Count >= limit)
                 break;
         }
 
         return vectors;
+    }
+
+    private static Dictionary<string, int>? BuildPriority(IReadOnlyList<string>? languages)
+    {
+        if (languages is null) return null;
+        var priority = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < languages.Count; i++)
+            priority.TryAdd(languages[i], i);
+        return priority;
     }
 
     // A usable lerp step: a single all-letter word — no underscores (compounds), digits, or
@@ -84,25 +134,26 @@ public static class NumberbatchLoader
         return true;
     }
 
-    private static bool TryParseKey(string key, ISet<string>? languages, out string word)
+    private static void ParseKey(string key, out string lang, out string word)
     {
-        // "/c/<lang>/<term>" (multilingual) or a bare term (per-language files).
+        // "/c/<lang>/<term>" (multilingual) or a bare term (per-language files, language unknown).
         if (key.StartsWith("/c/", StringComparison.Ordinal))
         {
             var body = key.Substring(3);
             int slash = body.IndexOf('/');
-            if (slash <= 0)
+            if (slash > 0)
             {
-                word = body;
-                return languages is null;
+                lang = body[..slash];
+                word = body[(slash + 1)..];
+                return;
             }
 
-            string lang = body[..slash];
-            word = body[(slash + 1)..];
-            return languages is null || languages.Contains(lang);
+            lang = string.Empty;
+            word = body;
+            return;
         }
 
+        lang = string.Empty;
         word = key;
-        return true; // bare term: keep (language unknown)
     }
 }

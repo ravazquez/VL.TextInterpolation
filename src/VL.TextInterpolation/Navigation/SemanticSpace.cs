@@ -60,26 +60,13 @@ public sealed class SemanticSpace : ICoordinateSpace
     public float Distance(string a, string b) => _vectors.Distance(a, b);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Word quality (no inflection clutter, no junk) is a DATA property: build the pack with a
+    /// lemma-filtered vocabulary (see the PackBuilder tool) rather than filtering here.
+    /// </remarks>
     public IEnumerable<string> Propose(string word, int count)
-    {
-        // Over-fetch, then keep only ONE word per stem, so a meaning-journey doesn't dawdle on
-        // inflections (yell/yells/yelled/yelling, kitty/kitties collapse to one). The words all
-        // stay in the space — only redundant *forms* are dropped from the step choices, so a
-        // plural input like 'cats' is still fully usable as a source/target.
-        var near = _index is not null ? _index.Nearest(word, count * 4) : _vectors.Nearest(word, count * 4);
-
-        var seenStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Stem(word) };
-        var picked = new List<string>(count);
-        foreach (var n in near)
-        {
-            if (seenStems.Add(Stem(n.Word)))
-            {
-                picked.Add(n.Word);
-                if (picked.Count == count) break;
-            }
-        }
-        return picked;
-    }
+        => (_index is not null ? _index.Nearest(word, count) : _vectors.Nearest(word, count))
+            .Select(n => n.Word);
 
     // ── ICoordinateSpace: the chart that enables TravelMode.Gradient ──
 
@@ -98,22 +85,4 @@ public sealed class SemanticSpace : ICoordinateSpace
 
     /// <inheritdoc />
     public float[] CoordinateAt(int index) => _vectors.RawVector(index);
-
-    /// <summary>
-    /// A crude English stemmer: strips the common inflection suffixes so different forms of one
-    /// word share a stem (yelling/yelled/yells → yell, kitties → kitty). Good enough to collapse
-    /// conjugations in a journey; a full lemma list would also handle irregulars (ran→run, mice→mouse).
-    /// </summary>
-    private static string Stem(string word)
-    {
-        string w = word.ToLowerInvariant();
-        if (w.Length <= 3) return w;
-        if (w.EndsWith("ies") && w.Length > 4) return string.Concat(w.AsSpan(0, w.Length - 3), "y");
-        if (w.EndsWith("ing") && w.Length > 5) return w[..^3];
-        if (w.EndsWith("ed") && w.Length > 4) return w[..^2];
-        if (w.EndsWith("es") && w.Length > 4) return w[..^2];
-        if (w.EndsWith("ly") && w.Length > 4) return w[..^2];
-        if (w.EndsWith("s") && !w.EndsWith("ss") && w.Length > 3) return w[..^1];
-        return w;
-    }
 }

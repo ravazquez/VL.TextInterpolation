@@ -12,7 +12,7 @@ public sealed record SemanticData(WordVectors Vectors, IvfIndex Index);
 public static class SemanticPack
 {
     private const uint Magic = 0x564C5350; // "VLSP"
-    private const int Version = 1;
+    private const int Version = 2;         // v2: each word carries a language code
 
     /// <summary>Writes the vectors and their index to <paramref name="path"/>.</summary>
     public static void Save(string path, WordVectors vectors, IvfIndex index)
@@ -38,7 +38,8 @@ public static class SemanticPack
             throw new InvalidDataException("Not a semantic pack file.");
         int version = reader.ReadInt32();
         if (version != Version)
-            throw new InvalidDataException($"Unsupported semantic pack version {version} (expected {Version}).");
+            throw new InvalidDataException(
+                $"Unsupported semantic pack version {version} (expected {Version}). Rebuild the pack with the PackBuilder tool (tools/PackBuilder).");
 
         var vectors = WordVectors.ReadFrom(reader);
         var index = IvfIndex.ReadFrom(reader, vectors);

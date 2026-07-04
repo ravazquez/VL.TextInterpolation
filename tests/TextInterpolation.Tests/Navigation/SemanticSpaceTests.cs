@@ -71,27 +71,55 @@ public class SemanticSpaceTests
             "/c/es/gato 1 0\n";
 
         using var reader = new StringReader(data);
-        var en = NumberbatchLoader.LoadFrom(reader, languages: new HashSet<string> { "en" });
+        var en = NumberbatchLoader.LoadFrom(reader, languages: new[] { "en" });
 
         Assert.Equal(2, en.Count);
         Assert.True(en.Contains("cat"));
         Assert.False(en.Contains("gato"));   // filtered out (es)
+        Assert.Equal("en", en.LanguageOf("cat"));
     }
 
     [Fact]
-    public void Loader_respects_a_word_allowlist()
+    public void Loader_respects_per_language_allowlists()
     {
         const string data =
             "/c/en/cat 1 0\n" +
             "/c/en/dog 0.9 0.1\n" +
-            "/c/en/car 0 1\n";
+            "/c/es/gato 0.95 0.05\n" +
+            "/c/es/perro 0.85 0.15\n";
+
+        var allow = new Dictionary<string, ISet<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["en"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cat" },
+            ["es"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "perro" },
+        };
 
         using var reader = new StringReader(data);
-        var subset = NumberbatchLoader.LoadFrom(reader, words: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cat", "car" });
+        var subset = NumberbatchLoader.LoadFrom(reader, wordsByLanguage: allow);
 
         Assert.Equal(2, subset.Count);
-        Assert.True(subset.Contains("cat"));
-        Assert.True(subset.Contains("car"));
-        Assert.False(subset.Contains("dog"));   // not in the allowlist
+        Assert.True(subset.Contains("cat"));    // allowed for en
+        Assert.True(subset.Contains("perro"));  // allowed for es
+        Assert.False(subset.Contains("dog"));   // not in en's allowlist
+        Assert.False(subset.Contains("gato"));  // not in es's allowlist
+    }
+
+    [Fact]
+    public void Same_spelling_across_languages_keeps_the_higher_priority_language()
+    {
+        // "gift" exists in English (present) and German (poison) — a false friend. The file
+        // lists German first, but English is first in the priority order, so English must win.
+        const string data =
+            "/c/de/gift 0 1\n" +
+            "/c/en/gift 1 0\n" +
+            "/c/en/present 0.9 0.1\n";
+
+        using var reader = new StringReader(data);
+        var store = NumberbatchLoader.LoadFrom(reader, languages: new[] { "en", "de" });
+
+        Assert.Equal("en", store.LanguageOf("gift"));
+        // The English vector won: gift is near present, not orthogonal to it.
+        Assert.True(store.Distance("gift", "present") < 0.2f,
+            $"expected the English gift vector, got distance {store.Distance("gift", "present")}");
     }
 }
