@@ -1,0 +1,94 @@
+using VL.TextInterpolation;
+using VL.TextInterpolation.Navigation;
+using Xunit;
+
+namespace VL.TextInterpolation.Tests;
+
+/// <summary>
+/// Behaviors (docs/DESIGN.md §5): shape each element's local progress from the global progress.
+/// Invariants for every behavior: at 0 nothing has moved, at 1 everything has arrived, and local
+/// progress never decreases as global progress increases.
+/// </summary>
+public class BehaviorTests
+{
+    private static readonly IBehavior[] All = { new Stagger(), new Wave(), new Typewriter(), new Shuffle() };
+
+    [Fact]
+    public void All_behaviors_start_at_zero_and_end_at_one()
+    {
+        foreach (var b in All)
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.Equal(0f, b.LocalProgress(i, 5, 0f));
+                Assert.Equal(1f, b.LocalProgress(i, 5, 1f));
+            }
+    }
+
+    [Fact]
+    public void All_behaviors_are_monotonic_in_progress()
+    {
+        foreach (var b in All)
+            for (int i = 0; i < 5; i++)
+            {
+                float last = -1f;
+                for (int s = 0; s <= 20; s++)
+                {
+                    float local = b.LocalProgress(i, 5, s / 20f);
+                    Assert.True(local >= last, $"{b.GetType().Name} went backwards at element {i}");
+                    last = local;
+                }
+            }
+    }
+
+    [Fact]
+    public void Typewriter_resolves_strictly_left_to_right()
+    {
+        var t = new Typewriter();
+        // At 40% of a 5-element text: first two elements done, third in flight, rest untouched.
+        Assert.Equal(1f, t.LocalProgress(0, 5, 0.4f));
+        Assert.Equal(1f, t.LocalProgress(1, 5, 0.4f));
+        Assert.InRange(t.LocalProgress(2, 5, 0.45f), 0.01f, 0.99f);
+        Assert.Equal(0f, t.LocalProgress(3, 5, 0.4f));
+        Assert.Equal(0f, t.LocalProgress(4, 5, 0.4f));
+    }
+
+    [Fact]
+    public void Stagger_leads_with_earlier_elements()
+    {
+        var s = new Stagger(0.5f);
+        float first = s.LocalProgress(0, 5, 0.5f);
+        float last = s.LocalProgress(4, 5, 0.5f);
+        Assert.True(first > last, $"expected element 0 ahead of element 4 ({first} vs {last})");
+    }
+
+    [Fact]
+    public void Shuffle_is_reproducible_and_seed_dependent()
+    {
+        var a1 = new Shuffle(7);
+        var a2 = new Shuffle(7);
+        var b = new Shuffle(8);
+
+        var order1 = Enumerable.Range(0, 8).Select(i => a1.LocalProgress(i, 8, 0.5f)).ToArray();
+        var order2 = Enumerable.Range(0, 8).Select(i => a2.LocalProgress(i, 8, 0.5f)).ToArray();
+        var orderB = Enumerable.Range(0, 8).Select(i => b.LocalProgress(i, 8, 0.5f)).ToArray();
+
+        Assert.Equal(order1, order2);        // same seed = same order
+        Assert.NotEqual(order1, orderB);     // different seed = different order
+    }
+
+    [Fact]
+    public void Typewriter_on_a_lerp_changes_the_first_word_first()
+    {
+        var vocab = new[] { "aa", "bb", "xx", "yy" };
+        var nav = new Navigator(new OrthographicSpace(vocab, maxEditDistance: 2));
+        var lerp = new TextLerp("aa bb", "xx yy", nav, behaviors: new IBehavior[] { new Typewriter() });
+
+        Assert.Equal("aa bb", lerp.Sample(0f).Text);
+        Assert.Equal("xx yy", lerp.Sample(1f).Text);
+
+        // Just after the first element's window: word 1 already resolved, word 2 untouched.
+        var mid = lerp.Sample(0.55f).Text.Split(' ');
+        Assert.Equal("xx", mid[0]);
+        Assert.Equal("bb", mid[1]);
+    }
+}

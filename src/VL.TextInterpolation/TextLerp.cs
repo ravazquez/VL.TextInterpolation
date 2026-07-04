@@ -15,6 +15,7 @@ public sealed class TextLerp
 {
     private readonly IReadOnlyList<TrackPlan> _tracks;
     private readonly Granularity _granularity;
+    private readonly IReadOnlyList<IBehavior> _behaviors;
 
     /// <summary>Source text (rendered at progress 0).</summary>
     public string Source { get; }
@@ -30,11 +31,17 @@ public sealed class TextLerp
     /// <param name="target">Target text.</param>
     /// <param name="navigator">The configured navigator (its space-mix, affinities, dials).</param>
     /// <param name="aligner">How to pair elements; defaults to ordered alignment using the navigator's distance.</param>
-    public TextLerp(string source, string target, Navigator navigator, IAligner? aligner = null)
+    /// <param name="behaviors">
+    /// Optional stack of behaviors shaping each element's local progress (stagger, wave, shuffle,
+    /// typewriter — docs/DESIGN.md §5). Applied in order; null = all elements move together.
+    /// </param>
+    public TextLerp(string source, string target, Navigator navigator, IAligner? aligner = null,
+        IReadOnlyList<IBehavior>? behaviors = null)
     {
         Source = source ?? string.Empty;
         Target = target ?? string.Empty;
         _granularity = navigator.Granularity;
+        _behaviors = behaviors ?? Array.Empty<IBehavior>();
 
         var sourceUnits = Tokenize(Source, _granularity);
         var targetUnits = Tokenize(Target, _granularity);
@@ -51,7 +58,7 @@ public sealed class TextLerp
                 ? navigator.Travel(Route.Between(track.Source!, track.Target!))
                 : new[] { track.Source ?? track.Target! };
 
-            plans.Add(new TrackPlan(track, path));
+            plans.Add(new TrackPlan(track, path, ArrivalTimes(path, navigator)));
         }
 
         _tracks = plans;
@@ -70,24 +77,52 @@ public sealed class TextLerp
         var cells = new List<CharacterCell>();
         bool first = true;
 
-        foreach (var plan in _tracks)
+        for (int i = 0; i < _tracks.Count; i++)
         {
-            string piece = plan.Render(progress, out CellOrigin origin);
+            // Behaviors shape this element's local progress from the global progress.
+            float local = progress;
+            foreach (var behavior in _behaviors)
+                local = behavior.LocalProgress(i, _tracks.Count, local);
+
+            string piece = _tracks[i].Render(local, out CellOrigin origin);
             if (piece.Length == 0) continue;
 
             if (spaced && !first)
             {
                 text.Append(' ');
-                cells.Add(new CharacterCell(' ', CellOrigin.Invented, progress));
+                cells.Add(new CharacterCell(' ', CellOrigin.Invented, local));
             }
             first = false;
 
             foreach (char c in piece)
-                cells.Add(new CharacterCell(c, origin, progress));
+                cells.Add(new CharacterCell(c, origin, local));
             text.Append(piece);
         }
 
         return new TextResult(text.ToString(), progress, new IResultComponent[] { new CoreResult(cells) });
+    }
+
+    /// <summary>
+    /// When each path word "arrives", as cumulative fractions of the journey's total distance —
+    /// so sampling spends progress proportionally to how far each step actually travels, instead
+    /// of giving every word an equal slice. Null = uniform (short or degenerate paths).
+    /// </summary>
+    private static float[]? ArrivalTimes(IReadOnlyList<string> path, Navigator navigator)
+    {
+        if (path.Count < 3) return null;
+
+        var arrival = new float[path.Count];
+        float total = 0f;
+        for (int i = 1; i < path.Count; i++)
+        {
+            total += Math.Max(navigator.Distance(path[i - 1], path[i]), 1e-4f);
+            arrival[i] = total;
+        }
+        if (total <= 0f) return null;
+
+        for (int i = 0; i < arrival.Length; i++)
+            arrival[i] /= total;
+        return arrival;
     }
 
     private static IReadOnlyList<string> Tokenize(string text, Granularity granularity)
@@ -100,11 +135,13 @@ public sealed class TextLerp
     {
         private readonly Track _track;
         private readonly IReadOnlyList<string> _path;
+        private readonly float[]? _arrival; // cumulative distance fractions; null = uniform
 
-        public TrackPlan(Track track, IReadOnlyList<string> path)
+        public TrackPlan(Track track, IReadOnlyList<string> path, float[]? arrival)
         {
             _track = track;
             _path = path;
+            _arrival = arrival;
         }
 
         public string Render(float progress, out CellOrigin origin)
@@ -121,7 +158,7 @@ public sealed class TextLerp
                 return Reveal(_track.Source!, Math.Clamp(1f - progress * 2f, 0f, 1f));
             }
 
-            string current = WalkPath(_path, progress);
+            string current = WalkPath(progress);
             origin = current.Equals(_track.Source, StringComparison.OrdinalIgnoreCase) ? CellOrigin.Source
                    : current.Equals(_track.Target, StringComparison.OrdinalIgnoreCase) ? CellOrigin.Target
                    : CellOrigin.Invented;
@@ -134,12 +171,24 @@ public sealed class TextLerp
             return n <= 0 ? string.Empty : unit.Substring(0, n);
         }
 
-        private static string WalkPath(IReadOnlyList<string> path, float progress)
+        private string WalkPath(float progress)
         {
-            if (path.Count == 0) return string.Empty;
-            if (path.Count == 1) return path[0];
-            int index = Math.Clamp((int)Math.Round(progress * (path.Count - 1)), 0, path.Count - 1);
-            return path[index];
+            if (_path.Count == 0) return string.Empty;
+            if (_path.Count == 1) return _path[0];
+
+            // Distance-weighted pacing: each word holds the screen in proportion to how far its
+            // step actually travels, so dense clusters don't rush and big leaps don't linger.
+            // Switch halfway between arrivals (the weighted generalisation of rounding).
+            if (_arrival is not null)
+            {
+                for (int i = _path.Count - 1; i >= 1; i--)
+                    if (progress >= (_arrival[i - 1] + _arrival[i]) * 0.5f)
+                        return _path[i];
+                return _path[0];
+            }
+
+            int index = Math.Clamp((int)Math.Round(progress * (_path.Count - 1)), 0, _path.Count - 1);
+            return _path[index];
         }
     }
 }
