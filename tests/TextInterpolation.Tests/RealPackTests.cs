@@ -88,6 +88,32 @@ public class RealPackTests
     }
 
     [SkippableFact]
+    public void All_five_languages_are_substantially_present_and_lemma_filtered()
+    {
+        Skip.IfNot(File.Exists(MultiPack), "5lang-common.sempack not built (see docs/DATA.md)");
+        var vectors = Multi.Value.Vectors;
+
+        // Every language contributes a real share of the vocabulary (same pipeline as English).
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var word in vectors.Words)
+        {
+            var lang = vectors.LanguageOf(word);
+            counts[lang] = counts.GetValueOrDefault(lang) + 1;
+        }
+        foreach (var lang in new[] { "en", "es", "de", "it", "fr" })
+            Assert.True(counts.GetValueOrDefault(lang) >= 10_000,
+                $"{lang}: only {counts.GetValueOrDefault(lang)} words made it into the pack");
+
+        // Everyday words from each language are present…
+        foreach (var w in new[] { "perro", "hund", "gatto", "chien", "agua", "feuer" })
+            Assert.True(vectors.Contains(w), $"expected '{w}' in the pack");
+
+        // …and each language's lemma list filtered its plurals, same as English.
+        foreach (var w in new[] { "gatos", "gatti", "hunde", "chiens" })
+            Assert.False(vectors.Contains(w), $"inflected form '{w}' leaked into the pack");
+    }
+
+    [SkippableFact]
     public void Multilingual_pack_tags_languages()
     {
         Skip.IfNot(File.Exists(MultiPack), "5lang-common.sempack not built (see docs/DATA.md)");

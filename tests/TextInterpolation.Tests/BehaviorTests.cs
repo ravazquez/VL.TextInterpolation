@@ -62,6 +62,43 @@ public class BehaviorTests
     }
 
     [Fact]
+    public void Stagger_amount_widens_the_spread()
+    {
+        // Amount 0 = everyone moves together (local == global for all elements).
+        var together = new Stagger(0f);
+        for (int i = 0; i < 5; i++)
+            Assert.Equal(0.5f, together.LocalProgress(i, 5, 0.5f), precision: 5);
+
+        // Larger Amount = larger first-vs-last gap at the same global progress.
+        float SpreadAt(float amount)
+        {
+            var s = new Stagger(amount);
+            return s.LocalProgress(0, 5, 0.5f) - s.LocalProgress(4, 5, 0.5f);
+        }
+        Assert.True(SpreadAt(0.8f) > SpreadAt(0.3f), "Amount should widen the stagger spread");
+    }
+
+    [Fact]
+    public void Wave_width_controls_the_softness_of_the_front()
+    {
+        // A narrow wave is a sharp edge: elements are either done or untouched. A wide wave
+        // eases everyone gradually, so mid-journey values sit strictly between 0 and 1.
+        var sharp = new Wave(0.05f);
+        var soft = new Wave(1f);
+
+        int inFlightSharp = 0, inFlightSoft = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            float a = sharp.LocalProgress(i, 8, 0.5f);
+            float b = soft.LocalProgress(i, 8, 0.5f);
+            if (a is > 0.01f and < 0.99f) inFlightSharp++;
+            if (b is > 0.01f and < 0.99f) inFlightSoft++;
+        }
+        Assert.True(inFlightSoft > inFlightSharp,
+            $"wide wave should have more elements easing at once ({inFlightSoft} vs {inFlightSharp})");
+    }
+
+    [Fact]
     public void Shuffle_is_reproducible_and_seed_dependent()
     {
         var a1 = new Shuffle(7);

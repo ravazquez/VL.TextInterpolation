@@ -128,6 +128,27 @@ public class SemanticSpaceTests
     }
 
     [Fact]
+    public void Loader_maxWords_caps_the_vocabulary()
+    {
+        const string data = "/c/en/cat 1 0\n/c/en/dog 0.9 0.1\n/c/en/car 0 1\n";
+        using var reader = new StringReader(data);
+
+        Assert.Equal(2, NumberbatchLoader.LoadFrom(reader, maxWords: 2).Count);
+    }
+
+    [Fact]
+    public void Loader_singleWordsOnly_gates_compound_nodes()
+    {
+        const string data = "/c/en/cat 1 0\n/c/en/pet_animal 0.9 0.1\n";
+
+        using (var reader = new StringReader(data))
+            Assert.False(NumberbatchLoader.LoadFrom(reader).Contains("pet_animal"));
+
+        using (var reader = new StringReader(data))
+            Assert.True(NumberbatchLoader.LoadFrom(reader, singleWordsOnly: false).Contains("pet_animal"));
+    }
+
+    [Fact]
     public void Same_spelling_across_languages_keeps_the_higher_priority_language()
     {
         // "gift" exists in English (present) and German (poison) — a false friend. The file

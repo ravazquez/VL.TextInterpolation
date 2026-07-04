@@ -29,6 +29,18 @@ public class OrthographicSpaceTests
     }
 
     [Fact]
+    public void MaxEditDistance_widens_the_neighbourhood()
+    {
+        var vocab = new[] { "cat", "cost" }; // cat → cost is two edits
+
+        var tight = new OrthographicSpace(vocab, maxEditDistance: 1);
+        var wide = new OrthographicSpace(vocab, maxEditDistance: 2);
+
+        Assert.DoesNotContain("cost", tight.Propose("cat", 5));
+        Assert.Contains("cost", wide.Propose("cat", 5));
+    }
+
+    [Fact]
     public void Lerps_through_a_dictionary_backed_space()
     {
         var space = new OrthographicSpace(new HashSetDictionary(Ladder, "ladder"));

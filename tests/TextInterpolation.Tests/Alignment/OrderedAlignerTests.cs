@@ -12,6 +12,19 @@ public class OrderedAlignerTests
     private static string[] Units(params string[] w) => w;
 
     [Fact]
+    public void GapCost_decides_between_pairing_and_appear_disappear()
+    {
+        // Default gap cost (1.0): pairing two different words (0.8) beats two gaps.
+        var pairing = new OrderedAligner().Align(Units("aa"), Units("xx"));
+        Assert.True(pairing.Single().IsPaired);
+
+        // Cheap gaps (0.3): disappear + appear (0.6) beats pairing (0.8).
+        var gappy = new OrderedAligner(gapCost: 0.3f).Align(Units("aa"), Units("xx"));
+        Assert.Equal(2, gappy.Count);
+        Assert.DoesNotContain(gappy, t => t.IsPaired);
+    }
+
+    [Fact]
     public void Equal_sequences_are_lerp_tracks_in_order()
     {
         var tracks = new OrderedAligner().Align(Units("the", "fox"), Units("the", "fox"));
