@@ -87,27 +87,6 @@ public class HashSetDictionaryTests
     }
 
     [Fact]
-    public void GetByPrefix_ReturnsMatchingWords()
-    {
-        var dict = new HashSetDictionary(new[] { "apple", "application", "apply", "banana", "app" }, "Test");
-        
-        var results = dict.GetByPrefix("app").ToList();
-        
-        Assert.Equal(4, results.Count);
-        Assert.All(results, w => Assert.StartsWith("app", w, StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public void GetByPrefix_RespectsMaxResults()
-    {
-        var dict = new HashSetDictionary(Enumerable.Range(0, 100).Select(i => $"test{i}"), "Test");
-        
-        var results = dict.GetByPrefix("test", maxResults: 5).ToList();
-        
-        Assert.Equal(5, results.Count);
-    }
-
-    [Fact]
     public void Properties_AreSetCorrectly()
     {
         var dict = new HashSetDictionary(new[] { "word" }, "MyDict", "en", "US");
@@ -178,16 +157,6 @@ public class CompositeDictionaryTests
         
         Assert.Equal("en", composite.Language);
         Assert.Null(composite.Region); // Different regions
-    }
-
-    [Fact]
-    public void Dictionaries_Property_ExposesUnderlying()
-    {
-        var dict1 = new HashSetDictionary(new[] { "a" }, "Dict1");
-        var dict2 = new HashSetDictionary(new[] { "b" }, "Dict2");
-        var composite = new CompositeDictionary(new[] { dict1, dict2 });
-        
-        Assert.Equal(2, composite.Dictionaries.Count);
     }
 }
 

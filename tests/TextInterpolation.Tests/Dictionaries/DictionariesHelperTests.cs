@@ -189,65 +189,6 @@ public class DictionariesHelperTests : IDisposable
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // Performance Wrapper Tests
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    [Fact]
-    public void MakePerformant_WrapsWithPerformanceFeatures()
-    {
-        var source = DictHelpers.FromWords(new[] { "cat", "bat", "hat" });
-        
-        var performant = DictHelpers.MakePerformant(source);
-        
-        Assert.IsType<PerformantDictionary>(performant);
-        Assert.True(performant.IsIndexed);
-    }
-
-    [Fact]
-    public void MakePerformant_AcceptsConfig()
-    {
-        var source = DictHelpers.FromWords(new[] { "cat", "bat", "hat" });
-        
-        var performant = DictHelpers.MakePerformant(source, PerformantDictionaryConfig.Fast);
-        
-        Assert.False(performant.IsIndexed); // Fast config doesn't auto-index
-    }
-
-    [Fact]
-    public void LoadPerformant_LoadsAndWraps()
-    {
-        var path = CreateTestFile("perf.txt", "cat\nbat\nhat\nrat");
-        
-        var dict = DictHelpers.LoadPerformant(path);
-        
-        Assert.IsType<PerformantDictionary>(dict);
-        Assert.True(dict.Contains("cat"));
-    }
-
-    [Fact]
-    public void LoadForPathfinding_UsesQualityConfig()
-    {
-        var path = CreateTestFile("path.txt", "cat\nbat\nhat\nrat\nmat");
-        
-        var dict = DictHelpers.LoadForPathfinding(path);
-        
-        Assert.True(dict.IsIndexed);
-        Assert.True(dict.CachingEnabled);
-    }
-
-    [Fact]
-    public void FromWordsPerformant_CreatesPerformantFromWords()
-    {
-        var words = new[] { "cat", "bat", "hat", "rat" };
-        
-        var dict = DictHelpers.FromWordsPerformant(words, "TestDict");
-        
-        Assert.IsType<PerformantDictionary>(dict);
-        Assert.Equal(4, dict.Count);
-        Assert.Contains("Performant", dict.Name);
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════
     // Helpers
     // ═══════════════════════════════════════════════════════════════════════════
 
@@ -260,7 +201,7 @@ public class DictionariesHelperTests : IDisposable
 }
 
 /// <summary>
-/// Tests for indexing and pathfinding options/presets.
+/// Tests for indexing options/presets.
 /// </summary>
 public class OptionsAndPresetsTests
 {
@@ -268,9 +209,8 @@ public class OptionsAndPresetsTests
     public void IndexingOptions_DefaultHasAllIndexes()
     {
         var opts = IndexingOptions.Default;
-        
+
         Assert.True(opts.BuildBigramIndex);
-        Assert.True(opts.BuildPrefixIndex);
         Assert.True(opts.BuildLengthIndex);
     }
 
@@ -278,79 +218,8 @@ public class OptionsAndPresetsTests
     public void IndexingOptions_MinimalHasOnlyLength()
     {
         var opts = IndexingOptions.Minimal;
-        
+
         Assert.False(opts.BuildBigramIndex);
-        Assert.False(opts.BuildPrefixIndex);
         Assert.True(opts.BuildLengthIndex);
-    }
-
-    [Fact]
-    public void PathfindingOptions_DefaultHasSensibleValues()
-    {
-        var opts = PathfindingOptions.Default;
-        
-        Assert.True(opts.MaxSteps > 0);
-        Assert.True(opts.BeamWidth > 0);
-        Assert.True(opts.MaxNeighbors > 0);
-        Assert.True(opts.BidirectionalSearch);
-    }
-
-    [Fact]
-    public void PathfindingOptions_FastHasReducedValues()
-    {
-        var fast = PathfindingOptions.Fast;
-        var def = PathfindingOptions.Default;
-        
-        Assert.True(fast.MaxSteps <= def.MaxSteps);
-        Assert.True(fast.BeamWidth <= def.BeamWidth);
-        Assert.True(fast.MaxNeighbors <= def.MaxNeighbors);
-    }
-
-    [Fact]
-    public void PathfindingOptions_QualityHasIncreasedValues()
-    {
-        var quality = PathfindingOptions.Quality;
-        var def = PathfindingOptions.Default;
-        
-        Assert.True(quality.MaxSteps >= def.MaxSteps);
-        Assert.True(quality.BeamWidth >= def.BeamWidth);
-        Assert.True(quality.MaxNeighbors >= def.MaxNeighbors);
-    }
-
-    [Fact]
-    public void DictionaryPerformanceConfig_LerpInterpolates()
-    {
-        var fast = DictionaryPerformanceConfig.Fast;
-        var quality = DictionaryPerformanceConfig.Quality;
-        
-        var mid = DictionaryPerformanceConfig.Lerp(fast, quality, 0.5f);
-        
-        Assert.True(mid.MaxNeighborCandidates > fast.MaxNeighborCandidates);
-        Assert.True(mid.MaxNeighborCandidates < quality.MaxNeighborCandidates);
-    }
-
-    [Fact]
-    public void DictionaryPerformanceConfig_WithScale_Scales()
-    {
-        var config = DictionaryPerformanceConfig.Default;
-        
-        var doubled = config.WithScale(2.0f);
-        var halved = config.WithScale(0.5f);
-        
-        Assert.True(doubled.MaxNeighborCandidates > config.MaxNeighborCandidates);
-        Assert.True(halved.MaxNeighborCandidates < config.MaxNeighborCandidates);
-    }
-
-    [Fact]
-    public void DictionaryPerformanceConfig_ClampsValues()
-    {
-        var config = new DictionaryPerformanceConfig
-        {
-            MaxNeighborCandidates = -100, // Should clamp to 100
-            BeamWidth = 999999 // Should clamp to 100
-        };
-        
-        Assert.Equal(100, config.MaxNeighborCandidates);
-        Assert.Equal(100, config.BeamWidth);
     }
 }

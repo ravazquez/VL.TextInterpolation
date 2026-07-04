@@ -4,7 +4,7 @@ using Xunit;
 namespace TextInterpolation.Tests.Dictionaries;
 
 /// <summary>
-/// Tests for PerformantDictionary - indexing, caching, and pathfinding.
+/// Tests for PerformantDictionary - indexing and caching.
 /// </summary>
 public class PerformantDictionaryTests
 {
@@ -207,161 +207,6 @@ public class PerformantDictionaryTests
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // Pathfinding Tests
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    [Fact]
-    public void FindPath_FindsSimplePath()
-    {
-        var inner = new HashSetDictionary(WordLadderWords, "Test");
-        var dict = new PerformantDictionary(inner);
-        
-        var path = dict.FindPath("cat", "bat");
-        
-        Assert.NotNull(path);
-        Assert.Equal("cat", path[0]);
-        Assert.Equal("bat", path[^1]);
-        Assert.Equal(2, path.Count); // Direct neighbor
-    }
-
-    [Fact]
-    public void FindPath_FindsMultiStepPath()
-    {
-        // Use a clean word list that has a known valid path: cat → cot → cog → dog
-        var words = new[] { "cat", "bat", "hat", "cot", "dot", "got", "cog", "dog", "bog", "log" };
-        var inner = new HashSetDictionary(words, "Test");
-        var dict = new PerformantDictionary(inner);
-        dict.BuildIndex();
-        
-        var path = dict.FindPath("cat", "dog");
-        
-        Assert.NotNull(path);
-        Assert.Equal("cat", path[0]);
-        Assert.Equal("dog", path[^1]);
-        Assert.True(path.Count >= 2);
-        
-        // Verify each step is a valid edit
-        for (int i = 0; i < path.Count - 1; i++)
-        {
-            var editDist = LevenshteinDistance(path[i], path[i + 1]);
-            Assert.True(editDist <= 1, $"Invalid step from {path[i]} to {path[i + 1]}");
-        }
-    }
-
-    [Fact]
-    public void FindPath_ReturnsNull_WhenNoPathExists()
-    {
-        var inner = new HashSetDictionary(new[] { "cat", "bat", "xyz" }, "Test");
-        var dict = new PerformantDictionary(inner);
-        
-        var path = dict.FindPath("cat", "xyz");
-        
-        Assert.Null(path);
-    }
-
-    [Fact]
-    public void FindPath_ReturnsSingleElement_ForSameWord()
-    {
-        var inner = new HashSetDictionary(WordLadderWords, "Test");
-        var dict = new PerformantDictionary(inner);
-        
-        var path = dict.FindPath("cat", "cat");
-        
-        Assert.NotNull(path);
-        Assert.Single(path);
-        Assert.Equal("cat", path[0]);
-    }
-
-    [Fact]
-    public void FindPath_CachesResults()
-    {
-        var inner = new HashSetDictionary(WordLadderWords, "Test");
-        var dict = new PerformantDictionary(inner);
-        dict.ClearCache();
-        
-        var path1 = dict.FindPath("cat", "dog");
-        var cacheCountAfterFirst = dict.CacheCount;
-        
-        var path2 = dict.FindPath("cat", "dog");
-        
-        Assert.True(cacheCountAfterFirst > 0);
-        // Both should return same result
-        Assert.Equal(path1?.Count, path2?.Count);
-    }
-
-    [Fact]
-    public void FindPath_RespectsMaxSteps()
-    {
-        var inner = new HashSetDictionary(WordLadderWords, "Test");
-        var dict = new PerformantDictionary(inner);
-        
-        var path = dict.FindPath("cat", "dog", new PathfindingOptions { MaxSteps = 3 });
-        
-        if (path != null)
-        {
-            Assert.True(path.Count <= 3);
-        }
-    }
-
-    [Fact]
-    public void FindPath_ResamplesPath_WhenTargetStepsSpecified()
-    {
-        var inner = new HashSetDictionary(WordLadderWords, "Test");
-        var dict = new PerformantDictionary(inner);
-        
-        var path = dict.FindPath("cat", "dog", new PathfindingOptions { TargetSteps = 3 });
-        
-        if (path != null && path.Count > 1)
-        {
-            Assert.True(path.Count <= 3);
-            Assert.Equal("cat", path[0]);
-            Assert.Equal("dog", path[^1]);
-        }
-    }
-
-    [Fact]
-    public async Task FindPathAsync_WorksCorrectly()
-    {
-        var inner = new HashSetDictionary(WordLadderWords, "Test");
-        var dict = new PerformantDictionary(inner);
-        
-        var path = await dict.FindPathAsync("cat", "bat");
-        
-        Assert.NotNull(path);
-        Assert.Equal("cat", path[0]);
-        Assert.Equal("bat", path[^1]);
-    }
-
-    [Fact]
-    public void FindPath_UsesBidirectionalSearch_ByDefault()
-    {
-        var inner = new HashSetDictionary(WordLadderWords, "Test");
-        var dict = new PerformantDictionary(inner);
-        
-        // Bidirectional should find paths efficiently
-        var path = dict.FindPath("cold", "warm", new PathfindingOptions { BidirectionalSearch = true });
-        
-        // Just verify it returns a result (may or may not find path depending on word connections)
-        // The test is mainly that it doesn't throw
-        Assert.True(path == null || path.Count >= 2);
-    }
-
-    [Fact]
-    public void FindPath_WithCustomDistance_UsesProvidedFunction()
-    {
-        var inner = new HashSetDictionary(WordLadderWords, "Test");
-        var dict = new PerformantDictionary(inner);
-        
-        // Custom distance that makes everything "close"
-        var path = dict.FindPath("cat", "bat", new PathfindingOptions
-        {
-            DistanceFunction = (a, b) => 0.1f
-        });
-        
-        Assert.NotNull(path);
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════
     // Configuration Tests
     // ═══════════════════════════════════════════════════════════════════════════
 
@@ -422,31 +267,5 @@ public class PerformantDictionaryTests
         Assert.Equal("en", dict.Language);
         Assert.Equal("US", dict.Region);
         Assert.Equal(3, dict.Count);
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════
-    // Helpers
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    private static int LevenshteinDistance(string a, string b)
-    {
-        if (a.Length == 0) return b.Length;
-        if (b.Length == 0) return a.Length;
-
-        var dp = new int[a.Length + 1, b.Length + 1];
-        
-        for (int i = 0; i <= a.Length; i++) dp[i, 0] = i;
-        for (int j = 0; j <= b.Length; j++) dp[0, j] = j;
-
-        for (int i = 1; i <= a.Length; i++)
-        {
-            for (int j = 1; j <= b.Length; j++)
-            {
-                int cost = char.ToLowerInvariant(a[i - 1]) == char.ToLowerInvariant(b[j - 1]) ? 0 : 1;
-                dp[i, j] = Math.Min(Math.Min(dp[i - 1, j] + 1, dp[i, j - 1] + 1), dp[i - 1, j - 1] + cost);
-            }
-        }
-
-        return dp[a.Length, b.Length];
     }
 }

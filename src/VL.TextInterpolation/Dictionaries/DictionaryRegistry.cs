@@ -59,23 +59,6 @@ public sealed class DictionaryRegistry
     }
 
     /// <summary>
-    /// Unregister a provider by type.
-    /// </summary>
-    public bool UnregisterProvider<T>() where T : IWordDictionaryProvider
-    {
-        lock (_providerLock)
-        {
-            var provider = _providers.OfType<T>().FirstOrDefault();
-            if (provider != null)
-            {
-                _providers.Remove(provider);
-                return true;
-            }
-            return false;
-        }
-    }
-
-    /// <summary>
     /// Load a dictionary from a path, auto-detecting the format.
     /// Results are cached by path.
     /// </summary>
@@ -206,15 +189,6 @@ public sealed class DictionaryRegistry
             return dicts[0];
 
         return new CompositeDictionary(dicts, name);
-    }
-
-    /// <summary>
-    /// Get a cached dictionary by path, or null if not cached.
-    /// </summary>
-    public IWordDictionary? GetCached(string path, DictionaryLoadOptions? options = null)
-    {
-        var cacheKey = GetCacheKey(path, options);
-        return _cache.TryGetValue(cacheKey, out var dict) ? dict : null;
     }
 
     /// <summary>

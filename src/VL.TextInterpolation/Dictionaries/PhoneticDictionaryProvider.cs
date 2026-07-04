@@ -48,30 +48,28 @@ public sealed class PhoneticDictionaryProvider : IWordDictionaryProvider
     {
         options ??= new DictionaryLoadOptions();
         
-        var (words, pronunciations) = ReadPhoneticData(path, options);
+        var (words, _) = ReadPhoneticData(path, options);
         var (language, region) = ParseLanguageFromPath(path);
 
         return new PhoneticDictionary(
             words,
-            pronunciations,
             name: options.Name ?? Path.GetFileNameWithoutExtension(path),
             language: options.Language ?? language,
             region: options.Region ?? region);
     }
 
     public async Task<IWordDictionary> LoadAsync(
-        string path, 
-        DictionaryLoadOptions? options = null, 
+        string path,
+        DictionaryLoadOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         options ??= new DictionaryLoadOptions();
-        
-        var (words, pronunciations) = await ReadPhoneticDataAsync(path, options, cancellationToken);
+
+        var (words, _) = await ReadPhoneticDataAsync(path, options, cancellationToken);
         var (language, region) = ParseLanguageFromPath(path);
 
         return new PhoneticDictionary(
             words,
-            pronunciations,
             name: options.Name ?? Path.GetFileNameWithoutExtension(path),
             language: options.Language ?? language,
             region: options.Region ?? region);
@@ -181,34 +179,16 @@ public sealed class PhoneticDictionaryProvider : IWordDictionaryProvider
 }
 
 /// <summary>
-/// Dictionary implementation with phonetic (IPA) data.
+/// Dictionary loaded from phonetic (IPA) data files.
 /// </summary>
-public sealed class PhoneticDictionary : HashSetDictionary, IPhoneticDictionary
+public sealed class PhoneticDictionary : HashSetDictionary
 {
-    private readonly IReadOnlyDictionary<string, List<string>> _pronunciations;
-
     public PhoneticDictionary(
         IEnumerable<string> words,
-        Dictionary<string, List<string>> pronunciations,
         string name = "Phonetic Dictionary",
         string? language = null,
         string? region = null)
         : base(words, name, language, region)
     {
-        _pronunciations = pronunciations;
     }
-
-    public IReadOnlyList<string> GetPronunciations(string word)
-    {
-        if (_pronunciations.TryGetValue(word, out var ipas))
-            return ipas;
-        return Array.Empty<string>();
-    }
-
-    public bool HasPronunciation(string word)
-    {
-        return _pronunciations.ContainsKey(word);
-    }
-
-    public IEnumerable<string> WordsWithPronunciations => _pronunciations.Keys;
 }

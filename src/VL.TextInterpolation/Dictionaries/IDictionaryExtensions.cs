@@ -60,30 +60,6 @@ public interface ICachingDictionary : IWordDictionary
 }
 
 /// <summary>
-/// Interface for dictionaries that can compute paths between words.
-/// </summary>
-public interface IPathfindingDictionary : IWordDictionary
-{
-    /// <summary>
-    /// Find a path of valid words from source to target.
-    /// </summary>
-    /// <param name="from">Source word</param>
-    /// <param name="to">Target word</param>
-    /// <param name="options">Pathfinding options (null = use defaults)</param>
-    /// <returns>List of words forming a path, or null if no path found</returns>
-    IReadOnlyList<string>? FindPath(string from, string to, PathfindingOptions? options = null);
-
-    /// <summary>
-    /// Find a path asynchronously.
-    /// </summary>
-    Task<IReadOnlyList<string>?> FindPathAsync(
-        string from, 
-        string to, 
-        PathfindingOptions? options = null,
-        CancellationToken cancellationToken = default);
-}
-
-/// <summary>
 /// Options for building dictionary indexes.
 /// </summary>
 public record IndexingOptions
@@ -93,12 +69,6 @@ public record IndexingOptions
     /// Increases memory but dramatically speeds up GetNeighbors.
     /// </summary>
     public bool BuildBigramIndex { get; init; } = true;
-
-    /// <summary>
-    /// Whether to build a prefix trie for fast prefix lookups.
-    /// Increases memory but speeds up GetByPrefix.
-    /// </summary>
-    public bool BuildPrefixIndex { get; init; } = true;
 
     /// <summary>
     /// Whether to build a length index for fast length-based lookups.
@@ -122,57 +92,6 @@ public record IndexingOptions
     public Action<float>? OnProgress { get; init; }
 
     public static IndexingOptions Default { get; } = new();
-    public static IndexingOptions Minimal { get; } = new() { BuildBigramIndex = false, BuildPrefixIndex = false };
+    public static IndexingOptions Minimal { get; } = new() { BuildBigramIndex = false };
     public static IndexingOptions Full { get; } = new() { MaxBigramLength = 4 };
-}
-
-/// <summary>
-/// Options for pathfinding through a dictionary.
-/// </summary>
-public record PathfindingOptions
-{
-    /// <summary>
-    /// Maximum steps in the path.
-    /// </summary>
-    public int MaxSteps { get; init; } = 20;
-
-    /// <summary>
-    /// Beam width for beam search algorithms.
-    /// Higher = better paths but slower.
-    /// </summary>
-    public int BeamWidth { get; init; } = 15;
-
-    /// <summary>
-    /// Maximum edit distance for neighbors.
-    /// </summary>
-    public int MaxEditDistance { get; init; } = 1;
-
-    /// <summary>
-    /// Maximum neighbors to consider at each step.
-    /// </summary>
-    public int MaxNeighbors { get; init; } = 50;
-
-    /// <summary>
-    /// Whether to use bidirectional search (faster for long paths).
-    /// </summary>
-    public bool BidirectionalSearch { get; init; } = true;
-
-    /// <summary>
-    /// Custom distance function (null = use edit distance).
-    /// </summary>
-    public Func<string, string, float>? DistanceFunction { get; init; }
-
-    /// <summary>
-    /// Target number of steps in the result (0 = don't resample).
-    /// </summary>
-    public int TargetSteps { get; init; } = 0;
-
-    /// <summary>
-    /// Progress callback (0.0 to 1.0).
-    /// </summary>
-    public Action<float>? OnProgress { get; init; }
-
-    public static PathfindingOptions Default { get; } = new();
-    public static PathfindingOptions Fast { get; } = new() { MaxSteps = 10, BeamWidth = 8, MaxNeighbors = 30 };
-    public static PathfindingOptions Quality { get; } = new() { MaxSteps = 30, BeamWidth = 25, MaxNeighbors = 100 };
 }

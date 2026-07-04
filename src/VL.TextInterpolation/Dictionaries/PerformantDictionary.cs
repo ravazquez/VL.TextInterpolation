@@ -3,30 +3,28 @@ using System.Collections.Concurrent;
 namespace VL.TextInterpolation.Dictionaries;
 
 /// <summary>
-/// A high-performance dictionary wrapper that adds indexing, caching, and pathfinding.
+/// A high-performance dictionary wrapper that adds indexing and caching.
 /// Wrap any IWordDictionary to get performance features.
-/// 
+///
 /// <example>
 /// var fast = new PerformantDictionary(myDict);
 /// await fast.BuildIndexAsync();
 /// fast.WarmUp(commonWords);
-/// var path = fast.FindPath("cat", "dog");
 /// </example>
 /// </summary>
-public class PerformantDictionary : IWordDictionary, IIndexedDictionary, ICachingDictionary, IPathfindingDictionary
+public class PerformantDictionary : IWordDictionary, IIndexedDictionary, ICachingDictionary
 {
     private readonly IWordDictionary _inner;
-    
+
     // Indexes
     private Dictionary<int, List<string>>? _lengthIndex;
     private Dictionary<string, HashSet<string>>? _bigramIndex;
     private bool _isIndexed;
-    
+
     // Caches
     private ConcurrentDictionary<string, List<(string word, float distance)>>? _neighborCache;
-    private ConcurrentDictionary<string, IReadOnlyList<string>?>? _pathCache;
     private int _maxCacheSize;
-    
+
     // Configuration
     private readonly PerformantDictionaryConfig _config;
 
@@ -35,11 +33,10 @@ public class PerformantDictionary : IWordDictionary, IIndexedDictionary, ICachin
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _config = config ?? PerformantDictionaryConfig.Default;
         _maxCacheSize = _config.MaxCacheSize;
-        
+
         if (_config.EnableCaching)
         {
             _neighborCache = new ConcurrentDictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
-            _pathCache = new ConcurrentDictionary<string, IReadOnlyList<string>?>(StringComparer.OrdinalIgnoreCase);
         }
         
         if (_config.AutoIndex)
@@ -59,9 +56,6 @@ public class PerformantDictionary : IWordDictionary, IIndexedDictionary, ICachin
     public IEnumerable<string> Words => _inner.Words;
 
     public bool Contains(string word) => _inner.Contains(word);
-
-    public IEnumerable<string> GetByPrefix(string prefix, int maxResults = 100)
-        => _inner.GetByPrefix(prefix, maxResults);
 
     public IEnumerable<string> GetByLength(int length)
     {
@@ -187,22 +181,19 @@ public class PerformantDictionary : IWordDictionary, IIndexedDictionary, ICachin
             if (value && _neighborCache == null)
             {
                 _neighborCache = new ConcurrentDictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
-                _pathCache = new ConcurrentDictionary<string, IReadOnlyList<string>?>(StringComparer.OrdinalIgnoreCase);
             }
             else if (!value)
             {
                 _neighborCache = null;
-                _pathCache = null;
             }
         }
     }
 
-    public int CacheCount => (_neighborCache?.Count ?? 0) + (_pathCache?.Count ?? 0);
+    public int CacheCount => _neighborCache?.Count ?? 0;
 
     public void ClearCache()
     {
         _neighborCache?.Clear();
-        _pathCache?.Clear();
     }
 
     public void WarmUp(IEnumerable<string> words)
@@ -232,44 +223,6 @@ public class PerformantDictionary : IWordDictionary, IIndexedDictionary, ICachin
                 _ = GetNeighbors(word, _config.DefaultMaxEditDistance).ToList();
             }
         }, cancellationToken);
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════
-    // IPathfindingDictionary Implementation
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    public IReadOnlyList<string>? FindPath(string from, string to, PathfindingOptions? options = null)
-    {
-        options ??= PathfindingOptions.Default;
-        
-        // Check cache
-        var cacheKey = $"{from.ToLowerInvariant()}:{to.ToLowerInvariant()}";
-        if (_pathCache != null && _pathCache.TryGetValue(cacheKey, out var cached))
-        {
-            return ResamplePath(cached, options.TargetSteps);
-        }
-
-        // Ensure indexed
-        if (!_isIndexed) BuildIndex();
-
-        // Find path using BFS or bidirectional search
-        var path = options.BidirectionalSearch
-            ? FindPathBidirectional(from, to, options)
-            : FindPathBfs(from, to, options);
-
-        // Cache result
-        TryCache(_pathCache, cacheKey, path);
-
-        return ResamplePath(path, options.TargetSteps);
-    }
-
-    public async Task<IReadOnlyList<string>?> FindPathAsync(
-        string from, 
-        string to, 
-        PathfindingOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        return await Task.Run(() => FindPath(from, to, options), cancellationToken);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -330,152 +283,6 @@ public class PerformantDictionary : IWordDictionary, IIndexedDictionary, ICachin
                 }
             }
         }
-    }
-
-    private IReadOnlyList<string>? FindPathBfs(string from, string to, PathfindingOptions options)
-    {
-        if (!_inner.Contains(from) || !_inner.Contains(to))
-            return null;
-
-        if (from.Equals(to, StringComparison.OrdinalIgnoreCase))
-            return new List<string> { from };
-
-        var queue = new Queue<List<string>>();
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from };
-        queue.Enqueue(new List<string> { from });
-
-        while (queue.Count > 0)
-        {
-            var path = queue.Dequeue();
-            if (path.Count > options.MaxSteps) continue;
-
-            var current = path[^1];
-            var neighbors = GetNeighborsWithDistance(current, options.MaxEditDistance)
-                .Take(options.MaxNeighbors);
-
-            foreach (var (neighbor, _) in neighbors)
-            {
-                if (visited.Contains(neighbor)) continue;
-                visited.Add(neighbor);
-
-                var newPath = new List<string>(path) { neighbor };
-
-                if (neighbor.Equals(to, StringComparison.OrdinalIgnoreCase))
-                    return newPath;
-
-                queue.Enqueue(newPath);
-            }
-        }
-
-        return null;
-    }
-
-    private IReadOnlyList<string>? FindPathBidirectional(string from, string to, PathfindingOptions options)
-    {
-        if (!_inner.Contains(from) || !_inner.Contains(to))
-            return null;
-
-        if (from.Equals(to, StringComparison.OrdinalIgnoreCase))
-            return new List<string> { from };
-
-        var forwardVisited = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
-            { [from] = new List<string> { from } };
-        var backwardVisited = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
-            { [to] = new List<string> { to } };
-
-        var forwardFrontier = new List<string> { from };
-        var backwardFrontier = new List<string> { to };
-
-        for (int step = 0; step < options.MaxSteps / 2; step++)
-        {
-            // Expand forward
-            var newForward = new List<string>();
-            foreach (var word in forwardFrontier.Take(options.BeamWidth))
-            {
-                foreach (var (neighbor, _) in GetNeighborsWithDistance(word, options.MaxEditDistance).Take(options.MaxNeighbors))
-                {
-                    if (forwardVisited.ContainsKey(neighbor)) continue;
-                    
-                    var path = new List<string>(forwardVisited[word]) { neighbor };
-                    forwardVisited[neighbor] = path;
-                    newForward.Add(neighbor);
-
-                    // Check for meeting point
-                    if (backwardVisited.TryGetValue(neighbor, out var backPath))
-                    {
-                        var result = new List<string>(path);
-                        for (int i = backPath.Count - 2; i >= 0; i--)
-                            result.Add(backPath[i]);
-                        return result;
-                    }
-                }
-            }
-            forwardFrontier = newForward;
-
-            // Expand backward
-            var newBackward = new List<string>();
-            foreach (var word in backwardFrontier.Take(options.BeamWidth))
-            {
-                foreach (var (neighbor, _) in GetNeighborsWithDistance(word, options.MaxEditDistance).Take(options.MaxNeighbors))
-                {
-                    if (backwardVisited.ContainsKey(neighbor)) continue;
-                    
-                    var path = new List<string>(backwardVisited[word]) { neighbor };
-                    backwardVisited[neighbor] = path;
-                    newBackward.Add(neighbor);
-
-                    // Check for meeting point
-                    if (forwardVisited.TryGetValue(neighbor, out var forwardPath))
-                    {
-                        var result = new List<string>(forwardPath);
-                        for (int i = path.Count - 2; i >= 0; i--)
-                            result.Add(path[i]);
-                        return result;
-                    }
-                }
-            }
-            backwardFrontier = newBackward;
-
-            if (forwardFrontier.Count == 0 && backwardFrontier.Count == 0)
-                break;
-        }
-
-        return null;
-    }
-
-    private IEnumerable<(string word, float distance)> GetNeighborsWithDistance(string word, int maxEditDistance)
-    {
-        var cacheKey = $"{word}:{maxEditDistance}";
-        if (_neighborCache != null && _neighborCache.TryGetValue(cacheKey, out var cached))
-        {
-            return cached;
-        }
-
-        var neighbors = GetNeighborsIndexed(word, maxEditDistance)
-            .Select(n => (n, (float)EditDistance(word, n)))
-            .OrderBy(n => n.Item2)
-            .ToList();
-
-        TryCache(_neighborCache, cacheKey, neighbors);
-        return neighbors;
-    }
-
-    private static IReadOnlyList<string>? ResamplePath(IReadOnlyList<string>? path, int targetSteps)
-    {
-        if (path == null || targetSteps <= 0 || path.Count <= targetSteps)
-            return path;
-
-        var result = new List<string> { path[0] };
-        var step = (float)(path.Count - 1) / (targetSteps - 1);
-        
-        for (int i = 1; i < targetSteps - 1; i++)
-        {
-            var index = (int)(i * step);
-            result.Add(path[index]);
-        }
-        
-        result.Add(path[^1]);
-        return result;
     }
 
     private void TryCache<T>(ConcurrentDictionary<string, T>? cache, string key, T value)

@@ -162,44 +162,6 @@ public static class WordDictionaries
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // PERFORMANCE WRAPPERS
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// Wrap a dictionary with performance features (indexing, caching, pathfinding).
-    /// </summary>
-    /// <param name="dictionary">Dictionary to wrap</param>
-    /// <param name="config">Performance configuration (null = default)</param>
-    public static PerformantDictionary MakePerformant(
-        IWordDictionary dictionary,
-        PerformantDictionaryConfig? config = null)
-        => new PerformantDictionary(dictionary, config);
-
-    /// <summary>
-    /// Load a dictionary and immediately wrap it with performance features.
-    /// </summary>
-    public static PerformantDictionary LoadPerformant(
-        string path,
-        PerformantDictionaryConfig? config = null)
-        => new PerformantDictionary(Load(path), config);
-
-    /// <summary>
-    /// Load a dictionary optimized for fast pathfinding.
-    /// Builds indexes automatically and enables caching.
-    /// </summary>
-    public static PerformantDictionary LoadForPathfinding(string path)
-        => new PerformantDictionary(Load(path), PerformantDictionaryConfig.Quality);
-
-    /// <summary>
-    /// Create a performant dictionary from words, ready for pathfinding.
-    /// </summary>
-    public static PerformantDictionary FromWordsPerformant(
-        IEnumerable<string> words,
-        string name = "Custom",
-        PerformantDictionaryConfig? config = null)
-        => new PerformantDictionary(FromWords(words, name), config);
-
-    // ═══════════════════════════════════════════════════════════════════════════
     // REGISTRY
     // ═══════════════════════════════════════════════════════════════════════════
 

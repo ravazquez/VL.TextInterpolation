@@ -80,25 +80,6 @@ public sealed class CompositeDictionary : IWordDictionary
         }
     }
 
-    public IEnumerable<string> GetByPrefix(string prefix, int maxResults = 100)
-    {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        int count = 0;
-
-        foreach (var dict in _dictionaries)
-        {
-            foreach (var word in dict.GetByPrefix(prefix, maxResults - count))
-            {
-                if (seen.Add(word))
-                {
-                    yield return word;
-                    if (++count >= maxResults)
-                        yield break;
-                }
-            }
-        }
-    }
-
     public IEnumerable<string> GetByLength(int length)
     {
         if (_byLength.Value.TryGetValue(length, out var words))
@@ -107,9 +88,4 @@ public sealed class CompositeDictionary : IWordDictionary
         }
         return Enumerable.Empty<string>();
     }
-
-    /// <summary>
-    /// Get the underlying dictionaries.
-    /// </summary>
-    public IReadOnlyList<IWordDictionary> Dictionaries => _dictionaries;
 }

@@ -112,52 +112,12 @@ public class DictionaryProviderTests : IDisposable
     {
         var path = CreateTestFile("phonetic.txt", "hello\thəˈloʊ\nworld\twɜːld\ntest\ttɛst");
         var provider = new PhoneticDictionaryProvider();
-        
-        var dict = provider.Load(path) as IPhoneticDictionary;
-        
+
+        var dict = provider.Load(path);
+
         Assert.NotNull(dict);
         Assert.Equal(3, dict.Count);
         Assert.True(dict.Contains("hello"));
-    }
-
-    [Fact]
-    public void Phonetic_GetPronunciations_ReturnsIpa()
-    {
-        var path = CreateTestFile("phonetic.txt", "hello\thəˈloʊ\nworld\twɜːld");
-        var provider = new PhoneticDictionaryProvider();
-        
-        var dict = provider.Load(path) as IPhoneticDictionary;
-        
-        var pronunciations = dict!.GetPronunciations("hello");
-        Assert.Single(pronunciations);
-        Assert.Equal("həˈloʊ", pronunciations[0]);
-    }
-
-    [Fact]
-    public void Phonetic_HandlesMultiplePronunciations()
-    {
-        // "read" can be /riːd/ (present) or /rɛd/ (past)
-        var path = CreateTestFile("phonetic.txt", "read\triːd\nread\trɛd\nother\tʌðər");
-        var provider = new PhoneticDictionaryProvider();
-        
-        var dict = provider.Load(path) as IPhoneticDictionary;
-        
-        var pronunciations = dict!.GetPronunciations("read");
-        Assert.Equal(2, pronunciations.Count);
-        Assert.Contains("riːd", pronunciations);
-        Assert.Contains("rɛd", pronunciations);
-    }
-
-    [Fact]
-    public void Phonetic_HasPronunciation_ReturnsCorrectly()
-    {
-        var path = CreateTestFile("phonetic.txt", "hello\thəˈloʊ");
-        var provider = new PhoneticDictionaryProvider();
-        
-        var dict = provider.Load(path) as IPhoneticDictionary;
-        
-        Assert.True(dict!.HasPronunciation("hello"));
-        Assert.False(dict.HasPronunciation("missing"));
     }
 
     [Fact]

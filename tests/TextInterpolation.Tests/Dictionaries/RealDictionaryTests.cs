@@ -158,17 +158,13 @@ public class RealDictionaryTests
 
         var provider = new PhoneticDictionaryProvider();
         Assert.True(provider.CanLoad(path));
-        
-        var dict = provider.Load(path) as IPhoneticDictionary;
+
+        var dict = provider.Load(path);
         Assert.NotNull(dict);
 
         _output.WriteLine($"Loaded {dict.Count:N0} English words with IPA");
         Assert.True(dict.Count > 100000);
-        
-        var helloIpa = dict.GetPronunciations("hello");
-        _output.WriteLine($"hello = {string.Join(", ", helloIpa)}");
-        Assert.NotEmpty(helloIpa);
-        Assert.Contains("ˈ", helloIpa[0]); // Should have stress marker
+        Assert.True(dict.Contains("hello"));
     }
 
     [SkippableFact]
@@ -178,7 +174,7 @@ public class RealDictionaryTests
         Skip.IfNot(File.Exists(path), "IPA dictionary not found");
 
         var provider = new PhoneticDictionaryProvider();
-        var dict = provider.Load(path) as IPhoneticDictionary;
+        var dict = provider.Load(path);
         Assert.NotNull(dict);
 
         _output.WriteLine($"Loaded {dict.Count:N0} German words with IPA");
@@ -192,7 +188,7 @@ public class RealDictionaryTests
         Skip.IfNot(File.Exists(path), "IPA dictionary not found");
 
         var provider = new PhoneticDictionaryProvider();
-        var dict = provider.Load(path) as IPhoneticDictionary;
+        var dict = provider.Load(path);
         Assert.NotNull(dict);
 
         _output.WriteLine($"Loaded {dict.Count:N0} Spanish words with IPA");
@@ -206,7 +202,7 @@ public class RealDictionaryTests
         Skip.IfNot(File.Exists(path), "IPA dictionary not found");
 
         var provider = new PhoneticDictionaryProvider();
-        var dict = provider.Load(path) as IPhoneticDictionary;
+        var dict = provider.Load(path);
         Assert.NotNull(dict);
 
         _output.WriteLine($"Loaded {dict.Count:N0} French words with IPA");
@@ -256,52 +252,6 @@ public class RealDictionaryTests
     }
 
     [SkippableFact]
-    public void PerformantDictionary_FindsWordLadderPath_RealWords()
-    {
-        var path = Path.Combine(DictPath, "common-english-10k.txt");
-        Skip.IfNot(File.Exists(path), "Dictionary file not found");
-
-        var provider = new PlainTextDictionaryProvider();
-        var inner = provider.Load(path);
-        var performant = new PerformantDictionary(inner, PerformantDictionaryConfig.Quality);
-        performant.BuildIndex();
-
-        // Classic word ladder: cat -> dog
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var path1 = performant.FindPath("cat", "dog", PathfindingOptions.Quality);
-        sw.Stop();
-
-        if (path1 != null)
-        {
-            _output.WriteLine($"cat → dog ({sw.ElapsedMilliseconds}ms): {string.Join(" → ", path1)}");
-            Assert.Equal("cat", path1[0]);
-            Assert.Equal("dog", path1[^1]);
-        }
-        else
-        {
-            _output.WriteLine($"No path found from cat to dog (expected if words missing)");
-        }
-
-        // Another classic: head -> tail
-        var path2 = performant.FindPath("head", "tail");
-        if (path2 != null)
-        {
-            _output.WriteLine($"head → tail: {string.Join(" → ", path2)}");
-            Assert.Equal("head", path2[0]);
-            Assert.Equal("tail", path2[^1]);
-        }
-
-        // cold -> warm (classic!)
-        var path3 = performant.FindPath("cold", "warm");
-        if (path3 != null)
-        {
-            _output.WriteLine($"cold → warm: {string.Join(" → ", path3)}");
-            Assert.Equal("cold", path3[0]);
-            Assert.Equal("warm", path3[^1]);
-        }
-    }
-
-    [SkippableFact]
     public void PerformantDictionary_GermanWordLadder()
     {
         var path = Path.Combine(DictPath, "german-words.txt");
@@ -343,7 +293,7 @@ public class RealDictionaryTests
 
         var phoneticDict = registry.Load(ipaPath);
         _output.WriteLine($"Phonetic: {phoneticDict.Count:N0} words, type: {phoneticDict.GetType().Name}");
-        Assert.IsAssignableFrom<IPhoneticDictionary>(phoneticDict);
+        Assert.IsType<PhoneticDictionary>(phoneticDict);
     }
 
     [SkippableFact]
@@ -467,18 +417,5 @@ public class RealDictionaryTests
         _output.WriteLine($"5-letter words: {filtered.Count:N0}");
         Assert.True(filtered.Count > 0);
         Assert.All(filtered.Words, w => Assert.Equal(5, w.Length));
-    }
-
-    [SkippableFact]
-    public void StaticHelpers_MakePerformant()
-    {
-        var path = Path.Combine(DictPath, "common-english-10k.txt");
-        Skip.IfNot(File.Exists(path), "Dictionary file not found");
-
-        var performant = VL.TextInterpolation.Dictionaries.WordDictionaries.LoadPerformant(path);
-        
-        Assert.IsType<PerformantDictionary>(performant);
-        Assert.True(performant.IsIndexed);
-        Assert.Equal(10000, performant.Count);
     }
 }

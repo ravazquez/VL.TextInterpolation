@@ -68,23 +68,6 @@ public class HashSetDictionary : IWordDictionary
         }
     }
 
-    public IEnumerable<string> GetByPrefix(string prefix, int maxResults = 100)
-    {
-        if (string.IsNullOrEmpty(prefix))
-            yield break;
-
-        int count = 0;
-        foreach (var word in _words)
-        {
-            if (word.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                yield return word;
-                if (++count >= maxResults)
-                    yield break;
-            }
-        }
-    }
-
     public IEnumerable<string> GetByLength(int length)
     {
         if (_byLength.TryGetValue(length, out var words))
