@@ -20,7 +20,7 @@ namespace VL.TextInterpolation.Phonetics;
 public class PhoneticGraph
 {
     private readonly Dictionary<string, string> _wordToIpa;
-    private readonly Dictionary<string, HashSet<string>> _bigramIndex;
+    private readonly Dictionary<string, List<string>> _bigramIndex; // a word adds each bigram once, so no dupes
     private readonly Dictionary<string, string> _ipaToWord; // Reverse lookup
     
     // Pre-computed vectors for O(1) distance
@@ -41,7 +41,7 @@ public class PhoneticGraph
     public PhoneticGraph(Dictionary<string, string> wordToIpa)
     {
         _wordToIpa = new Dictionary<string, string>(wordToIpa, StringComparer.OrdinalIgnoreCase);
-        _bigramIndex = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        _bigramIndex = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         _ipaToWord = new Dictionary<string, string>(StringComparer.Ordinal);
         _neighborCache = new Dictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
         _pathCache = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -52,15 +52,19 @@ public class PhoneticGraph
         _vectors = new PhoneticVector[wordCount];
         _wordToIndex = new Dictionary<string, int>(wordCount, StringComparer.OrdinalIgnoreCase);
         
+        var ipaList = new string[wordCount];
         int index = 0;
         foreach (var (word, ipa) in wordToIpa)
         {
             _wordList[index] = word;
-            _vectors[index] = new PhoneticVector(ipa);
+            ipaList[index] = ipa;
             _wordToIndex[word] = index;
             index++;
         }
-        
+
+        // Vector precompute is embarrassingly parallel (1.9M IPA parses on the full dataset).
+        Parallel.For(0, wordCount, i => _vectors[i] = new PhoneticVector(ipaList[i]));
+
         BuildIndex();
     }
     
@@ -91,7 +95,7 @@ public class PhoneticGraph
             {
                 if (!_bigramIndex.TryGetValue(bigram, out var words))
                 {
-                    words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    words = new List<string>();
                     _bigramIndex[bigram] = words;
                 }
                 words.Add(word);
