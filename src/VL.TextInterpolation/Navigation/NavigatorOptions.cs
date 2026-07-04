@@ -18,7 +18,11 @@ namespace VL.TextInterpolation.Navigation;
 /// most on-line word a waypoint may sit and still be picked (0 = always the word closest to the
 /// line; raise it to let the blend/affinities choose among near-the-line alternatives).
 /// </param>
-/// <param name="BeamWidth">Walk only: candidate paths kept alive. 1 = greedy; widen for better routes.</param>
+/// <param name="BeamWidth">
+/// Walk only: candidate paths kept alive. 1 = greedy (fastest, weakest routes); the default 8
+/// routes around dead-ends at interactive planning cost; push to 32–64 for the best bridges on a
+/// single important lerp, or drop toward 1 when planning very large texts.
+/// </param>
 /// <param name="StepBudget">
 /// Cap on a single leg's length. <b>Walk:</b> max steps taken. <b>Gradient:</b> the number of
 /// segments the A→B line is split into = max waypoints (resolution of the gradient).
@@ -38,7 +42,7 @@ namespace VL.TextInterpolation.Navigation;
 public sealed record NavigatorOptions(
     float Stride = 3.0f,
     float Drift = 0.1f,
-    int BeamWidth = 1,
+    int BeamWidth = 8,
     int StepBudget = 24,
     int ProposalsPerStep = 24,
     float MinStep = 0f,
