@@ -63,6 +63,29 @@ public class ResultMetadataTests
     }
 
     [Fact]
+    public void Cells_link_back_to_their_source_and_target_units()
+    {
+        var vocab = new[] { "aa", "bb", "xx", "yy" };
+        var nav = new Navigator(new OrthographicSpace(vocab, maxEditDistance: 2));
+        var lerp = new TextLerp("aa bb", "xx yy", nav);
+
+        var cells = lerp.Sample(0.5f).Core!.Cells;
+        var firstWord = cells.TakeWhile(c => c.Character != ' ').ToList();
+        var space = cells.Single(c => c.Character == ' ');
+        var secondWord = cells.SkipWhile(c => c.Character != ' ').Skip(1).ToList();
+
+        Assert.All(firstWord, c => { Assert.Equal(0, c.SourceIndex); Assert.Equal(0, c.TargetIndex); });
+        Assert.All(secondWord, c => { Assert.Equal(1, c.SourceIndex); Assert.Equal(1, c.TargetIndex); });
+        Assert.Equal(-1, space.SourceIndex); // a joiner belongs to no unit
+        Assert.Equal(-1, space.TargetIndex);
+
+        // A disappearing unit keeps its source linkage and has no target.
+        var shrinking = new TextLerp("aa bb", "xx", nav);
+        var early = shrinking.Sample(0.1f).Core!.Cells;
+        Assert.Contains(early, c => c.Character != ' ' && c.SourceIndex >= 0 && c.TargetIndex == -1);
+    }
+
+    [Fact]
     public void The_space_between_words_is_an_invented_cell()
     {
         var vocab = new[] { "aa", "bb", "xx", "yy" };

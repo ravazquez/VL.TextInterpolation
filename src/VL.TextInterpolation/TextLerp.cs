@@ -88,7 +88,8 @@ public sealed class TextLerp
             foreach (var behavior in _behaviors)
                 local = behavior.LocalProgress(i, _tracks.Count, local);
 
-            string piece = _tracks[i].Render(local, out CellOrigin origin);
+            var plan = _tracks[i];
+            string piece = plan.Render(local, out CellOrigin origin);
             if (piece.Length == 0) continue;
 
             if (spaced && !first)
@@ -105,7 +106,7 @@ public sealed class TextLerp
             }
 
             foreach (char c in piece)
-                cells.Add(new CharacterCell(c, origin, local));
+                cells.Add(new CharacterCell(c, origin, local, plan.SourcePosition, plan.TargetPosition));
             text.Append(piece);
         }
 
@@ -157,6 +158,12 @@ public sealed class TextLerp
             _path = path;
             _arrival = arrival;
         }
+
+        /// <summary>Index of this track's unit in the source sequence, or -1 (appearing).</summary>
+        public int SourcePosition => _track.SourcePosition;
+
+        /// <summary>Index of this track's unit in the target sequence, or -1 (disappearing).</summary>
+        public int TargetPosition => _track.TargetPosition;
 
         public string Render(float progress, out CellOrigin origin)
         {
