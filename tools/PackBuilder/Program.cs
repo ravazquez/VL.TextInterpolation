@@ -53,19 +53,24 @@ if (wordlistDir is not null)
         int beforeLemma = allow.Count;
 
         // Lemma filter: drop words that are inflected forms of ANOTHER word (kittens, yelled,
-        // colours...). The lemma itself stays; irregular forms (mice, went) are covered too.
+        // colours...; irregulars like mice/went too). A word that is ALSO a lemma in its own
+        // right stays — e.g. German "Feuer" (noun) is a form of "feuern" (verb) but must survive.
         var lemmaFile = lemmaDir is not null ? Path.Combine(lemmaDir, $"lemmatization-{lang}.txt") : null;
         if (lemmaFile is not null && File.Exists(lemmaFile))
         {
+            var lemmas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var forms = new List<(string Lemma, string Form)>();
             foreach (var line in File.ReadLines(lemmaFile))
             {
                 var parts = line.Split('\t', StringSplitOptions.TrimEntries);
                 if (parts.Length != 2) continue;
                 string lemma = parts[0].Trim('﻿'); // some lists start with a BOM
-                string form = parts[1];
-                if (!form.Equals(lemma, StringComparison.OrdinalIgnoreCase))
-                    allow.Remove(form);
+                lemmas.Add(lemma);
+                forms.Add((lemma, parts[1]));
             }
+            foreach (var (lemma, form) in forms)
+                if (!form.Equals(lemma, StringComparison.OrdinalIgnoreCase) && !lemmas.Contains(form))
+                    allow.Remove(form);
         }
         else
         {
