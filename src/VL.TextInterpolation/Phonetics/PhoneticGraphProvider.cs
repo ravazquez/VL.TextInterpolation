@@ -15,7 +15,7 @@ public static class PhoneticGraphProvider
     
     /// <summary>
     /// Sets a custom path to the IPA data directory (containing .txt files).
-    /// Must be called BEFORE first access to Graph/WordCount/FindPath.
+    /// Must be called BEFORE first access to Graph/WordCount/FindNeighbors.
     /// </summary>
     /// <param name="path">Absolute path to directory containing IPA .txt files (e.g., "C:/Data/ipa-dict")</param>
     public static void SetDataPath(string path)
@@ -81,23 +81,10 @@ public static class PhoneticGraphProvider
     }
     
     /// <summary>
-    /// Gets the global phonetic graph instance, throwing if not available.
-    /// Use this when you need a non-null graph and want an explicit exception.
-    /// </summary>
-    public static PhoneticGraph GraphRequired => Graph ?? throw new InvalidOperationException(
-        $"Phonetic graph not available. Status: {Status}");
-
-    /// <summary>
     /// Whether the graph has been initialized.
     /// </summary>
     public static bool IsInitialized => _initialized;
-    
-    /// <summary>
-    /// Whether a valid graph is available for use.
-    /// Checks that initialization is complete AND the graph was successfully created.
-    /// </summary>
-    public static bool HasGraph => _graph != null && _initialized && !_isLoading;
-    
+
     /// <summary>
     /// Number of words in the graph (returns 0 if not ready).
     /// </summary>
@@ -274,16 +261,6 @@ public static class PhoneticGraphProvider
                 // Ignore errors during warmup
             }
         }
-    }
-    
-    /// <summary>
-    /// Finds a phonetic path between any two words.
-    /// Returns null if graph is not available.
-    /// </summary>
-    public static List<string>? FindPath(string from, string to, int maxSteps = 20)
-    {
-        var graph = Graph; // property getter triggers lazy initialization
-        return graph?.FindPath(from, to, maxSteps);
     }
     
     /// <summary>
