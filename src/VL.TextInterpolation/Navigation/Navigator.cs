@@ -1,10 +1,11 @@
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
-/// Walks a graph of real words from a start toward a goal (docs/DESIGN.md §6). The
-/// navigator owns the step-vs-progress balance; spaces only supply distance and
-/// proposals, affinities only re-rank. At each step it scores the proposed candidates,
-/// picks the best, and moves there, until the goal is reached or the budget runs out.
+/// Travels between real words through one or more spaces (docs/DESIGN.md §6). The navigator owns
+/// the step-vs-progress balance; spaces only supply distances/proposals (and, when charted,
+/// coordinates), affinities only re-rank. Two <see cref="TravelMode"/>s: <b>Walk</b> steps
+/// neighbour-to-neighbour scored by the mixed distance; <b>Gradient</b> follows the straight line
+/// through an <see cref="ICoordinateSpace"/>'s coordinates and picks the elements along it.
 /// </summary>
 public sealed class Navigator
 {
@@ -12,6 +13,7 @@ public sealed class Navigator
     private readonly IReadOnlyList<WeightedAffinity> _affinities;
     private readonly NavigatorOptions _options;
     private readonly float _totalSpaceWeight;
+    private readonly ICoordinateSpace? _chart; // highest-weighted coordinate space (gradient axis provider)
 
     /// <summary>Creates a navigator over one or more weighted spaces and optional weighted affinities.</summary>
     public Navigator(
@@ -34,6 +36,17 @@ public sealed class Navigator
         foreach (var (space, _) in spaces)
             if (space.Granularity != Granularity)
                 throw new ArgumentException("All spaces in a navigator must share one granularity.", nameof(spaces));
+
+        _chart = spaces
+            .Where(s => s.Space is ICoordinateSpace)
+            .OrderByDescending(s => s.Weight)
+            .Select(s => (ICoordinateSpace)s.Space)
+            .FirstOrDefault();
+
+        if (_options.Mode == TravelMode.Gradient && _chart is null)
+            throw new ArgumentException(
+                "Gradient mode needs at least one space with coordinates (an ICoordinateSpace, e.g. SemanticSpace). " +
+                "Use TravelMode.Walk for distance-only spaces.", nameof(options));
     }
 
     /// <summary>
@@ -89,14 +102,23 @@ public sealed class Navigator
     }
 
     /// <summary>
-    /// Walks a single leg from <paramref name="from"/> toward <paramref name="goal"/> using a
-    /// beam search: it keeps the <see cref="NavigatorOptions.BeamWidth"/> most promising partial
-    /// paths alive at once (ranked by step cost so far + remaining distance to the goal), so it can
-    /// route around local dead-ends instead of greedily walking into one and having to jump. With a
-    /// <see cref="WandererGoal"/> this becomes an open-ended walk (docs/DESIGN.md §6, §8).
+    /// Travels a single leg from <paramref name="from"/> toward <paramref name="goal"/>, using
+    /// the configured <see cref="TravelMode"/>. Gradient handles targeted legs whose endpoints are
+    /// charted; everything else (uncharted endpoints, an open-ended <see cref="WandererGoal"/>)
+    /// walks: a beam search keeping the <see cref="NavigatorOptions.BeamWidth"/> most promising
+    /// partial paths alive so it can route around dead-ends (docs/DESIGN.md §6, §8).
     /// </summary>
     public IReadOnlyList<string> Leg(string from, IGoal goal)
     {
+        if (_options.Mode == TravelMode.Gradient && _chart is not null && goal.Anchor is { } destination)
+        {
+            var vFrom = _chart.CoordinateOf(from);
+            var vTo = _chart.CoordinateOf(destination);
+            if (vFrom is not null && vTo is not null)
+                return GradientLeg(from, destination, vFrom, vTo);
+            // Uncharted endpoint: fall through to the walk, which needs only distances.
+        }
+
         var start = new Node(
             new List<string> { from },
             from,
@@ -181,6 +203,97 @@ public sealed class Navigator
             result.Add(target);
 
         return result;
+    }
+
+    /// <summary>
+    /// The gradient leg (docs/DESIGN.md §6): draw the straight line from A to B through the chart's
+    /// coordinates, project every charted element onto it (t = its true progress from A to B,
+    /// off-line = how far it sits from the line), split the line into StepBudget segments, and pick
+    /// one element per segment — so waypoints are ordered by real progress and cover the whole
+    /// span. Drift widens each segment's candidate pool beyond the most on-line element; in a blend
+    /// the pool is re-ranked by the mixed distance from the previous waypoint (+ affinities), so the
+    /// other senses choose among the on-gradient candidates.
+    /// </summary>
+    private IReadOnlyList<string> GradientLeg(string from, string to, float[] vFrom, float[] vTo)
+    {
+        var chart = _chart!;
+        int dim = Math.Min(vFrom.Length, vTo.Length);
+
+        var axis = new float[dim];
+        float axisLen2 = 0f;
+        for (int d = 0; d < dim; d++) { axis[d] = vTo[d] - vFrom[d]; axisLen2 += axis[d] * axis[d]; }
+        if (axisLen2 <= 0f)
+            return string.Equals(from, to, StringComparison.OrdinalIgnoreCase)
+                ? new[] { from }
+                : new[] { from, to };
+
+        int bins = Math.Max(1, _options.StepBudget);
+        const int PoolSize = 8; // candidates kept per segment for Drift/blend re-ranking
+        var pools = new List<(string Word, float OffLine)>[bins];
+
+        var elements = chart.Elements;
+        for (int i = 0; i < elements.Count; i++)
+        {
+            string word = elements[i];
+            if (word.Equals(from, StringComparison.OrdinalIgnoreCase) ||
+                word.Equals(to, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var v = chart.CoordinateAt(i);
+
+            float dot = 0f;
+            for (int d = 0; d < dim; d++) dot += (v[d] - vFrom[d]) * axis[d];
+            float t = dot / axisLen2;
+            if (t <= 0f || t >= 1f) continue; // only elements genuinely between A and B
+
+            float perp2 = 0f;
+            for (int d = 0; d < dim; d++) { float off = v[d] - (vFrom[d] + t * axis[d]); perp2 += off * off; }
+
+            int bin = Math.Min(bins - 1, (int)(t * bins));
+            var pool = pools[bin] ??= new List<(string, float)>(PoolSize + 1);
+            if (pool.Count == PoolSize && perp2 >= pool[^1].OffLine) continue;
+
+            int at = pool.Count;
+            while (at > 0 && perp2 < pool[at - 1].OffLine) at--;
+            pool.Insert(at, (word, perp2));
+            if (pool.Count > PoolSize) pool.RemoveAt(PoolSize);
+        }
+
+        var path = new List<string> { from };
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from, to };
+        string prev = from;
+        bool pureGradient = _spaces.Count == 1 && _affinities.Count == 0;
+
+        for (int b = 0; b < bins; b++)
+        {
+            var pool = pools[b];
+            if (pool is null) continue;
+
+            // Drift widens the pool: candidates within (1+Drift)² of the most on-line one.
+            float limit = pool[0].OffLine * (1f + Math.Max(0f, _options.Drift)) * (1f + Math.Max(0f, _options.Drift));
+
+            string? winner = null;
+            float bestScore = float.MaxValue;
+            foreach (var (word, offLine) in pool)
+            {
+                if (offLine > limit) break; // pool is sorted by off-line distance
+                if (used.Contains(word)) continue;
+
+                float stepD = Distance(prev, word);
+                if (stepD < _options.MinStep) continue; // skip near-synonyms/inflections
+
+                float score = pureGradient ? offLine : stepD + AffinityPenalty(word);
+                if (score < bestScore) { bestScore = score; winner = word; }
+            }
+
+            if (winner is null) continue;
+            path.Add(winner);
+            used.Add(winner);
+            prev = winner;
+        }
+
+        path.Add(to);
+        return path;
     }
 
     private IEnumerable<string> Candidates(string head)
