@@ -141,9 +141,19 @@ public sealed class TextLerp
     }
 
     private static IReadOnlyList<string> Tokenize(string text, Granularity granularity)
-        => granularity == Granularity.Character
-            ? text.Select(c => c.ToString()).ToList()
-            : text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+    {
+        if (granularity != Granularity.Character)
+            return text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+        // Character elements are text elements (grapheme clusters), not chars — so surrogate
+        // pairs (emoji) and base-plus-combining-mark sequences stay whole instead of being
+        // split into broken halves.
+        var elements = new List<string>(text.Length);
+        var e = System.Globalization.StringInfo.GetTextElementEnumerator(text);
+        while (e.MoveNext())
+            elements.Add((string)e.Current);
+        return elements;
+    }
 
     /// <summary>A track plus its precomputed route — the per-track part of the plan.</summary>
     private sealed class TrackPlan
@@ -186,10 +196,25 @@ public sealed class TextLerp
             return current;
         }
 
-        private static string Reveal(string unit, float fraction)
+        private int[]? _elementEnds; // computed once per track; Reveal runs per frame
+
+        private string Reveal(string unit, float fraction)
         {
-            int n = Math.Min((int)Math.Ceiling(unit.Length * fraction), unit.Length);
-            return n <= 0 ? string.Empty : unit.Substring(0, n);
+            // Reveal whole text elements (grapheme clusters), never half a surrogate pair
+            // or a bare combining mark.
+            var ends = _elementEnds ??= TextElementEnds(unit);
+            int n = Math.Min((int)Math.Ceiling(ends.Length * fraction), ends.Length);
+            return n <= 0 ? string.Empty : unit.Substring(0, ends[n - 1]);
+        }
+
+        /// <summary>End offset (exclusive) of each text element in <paramref name="unit"/>.</summary>
+        private static int[] TextElementEnds(string unit)
+        {
+            var ends = new List<int>(unit.Length);
+            var e = System.Globalization.StringInfo.GetTextElementEnumerator(unit);
+            while (e.MoveNext())
+                ends.Add(e.ElementIndex + ((string)e.Current).Length);
+            return ends.ToArray();
         }
 
         private string WalkPath(float progress)
