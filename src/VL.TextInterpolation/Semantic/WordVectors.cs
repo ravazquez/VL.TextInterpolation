@@ -177,6 +177,13 @@ public sealed class WordVectors
         var store = new WordVectors();
         int dim = reader.ReadInt32();
         int count = reader.ReadInt32();
+
+        // A corrupt/hostile file must fail cleanly, not drive allocations with garbage.
+        if (dim <= 0 || dim > 65_536)
+            throw new InvalidDataException($"Corrupt vector data: implausible dimension {dim}.");
+        if (count < 0)
+            throw new InvalidDataException($"Corrupt vector data: negative word count {count}.");
+
         store._dim = dim;
         int byteCount = dim * sizeof(float);
 
@@ -185,6 +192,8 @@ public sealed class WordVectors
             string word = reader.ReadString();
             string lang = reader.ReadString();
             var bytes = reader.ReadBytes(byteCount);
+            if (bytes.Length != byteCount)
+                throw new EndOfStreamException($"Vector data ends mid-row ({i + 1} of {count}).");
             var vector = new float[dim];
             Buffer.BlockCopy(bytes, 0, vector, 0, byteCount);
             store._index[word] = store._words.Count;

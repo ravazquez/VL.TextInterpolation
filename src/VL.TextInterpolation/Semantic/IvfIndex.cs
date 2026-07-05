@@ -27,6 +27,16 @@ public sealed class IvfIndex
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         int n = store.Count;
+
+        if (n == 0)
+        {
+            // An empty store indexes to an empty index (Nearest finds nothing) rather than crashing.
+            _centroids = Array.Empty<float[]>();
+            _members = Array.Empty<int[]>();
+            _probes = 0;
+            return;
+        }
+
         int dim = Math.Max(0, store.Dim);
         int k = Math.Min(Math.Max(1, clusters ?? (int)Math.Sqrt(Math.Max(1, n))), Math.Max(1, n));
 
@@ -119,12 +129,20 @@ public sealed class IvfIndex
         int probes = reader.ReadInt32();
         int k = reader.ReadInt32();
         int dim = reader.ReadInt32();
+
+        // Bind the index to ITS vectors and fail cleanly on garbage instead of allocating from it.
+        if (k < 0 || k > Math.Max(1, store.Count))
+            throw new InvalidDataException($"Corrupt index data: implausible cluster count {k} for {store.Count} words.");
+        if (k > 0 && dim != store.Dim)
+            throw new InvalidDataException($"Corrupt index data: centroid dimension {dim} does not match the vectors ({store.Dim}).");
         int byteCount = dim * sizeof(float);
 
         var centroids = new float[k][];
         for (int c = 0; c < k; c++)
         {
             var bytes = reader.ReadBytes(byteCount);
+            if (bytes.Length != byteCount)
+                throw new EndOfStreamException($"Index data ends mid-centroid ({c + 1} of {k}).");
             var v = new float[dim];
             Buffer.BlockCopy(bytes, 0, v, 0, byteCount);
             centroids[c] = v;
@@ -134,8 +152,16 @@ public sealed class IvfIndex
         for (int c = 0; c < k; c++)
         {
             int len = reader.ReadInt32();
+            if (len < 0 || len > store.Count)
+                throw new InvalidDataException($"Corrupt index data: cluster {c} claims {len} members for {store.Count} words.");
             var arr = new int[len];
-            for (int j = 0; j < len; j++) arr[j] = reader.ReadInt32();
+            for (int j = 0; j < len; j++)
+            {
+                int row = reader.ReadInt32();
+                if (row < 0 || row >= store.Count)
+                    throw new InvalidDataException($"Corrupt index data: member row {row} is outside the vector store.");
+                arr[j] = row;
+            }
             members[c] = arr;
         }
 

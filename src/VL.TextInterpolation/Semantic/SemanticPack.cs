@@ -41,8 +41,16 @@ public static class SemanticPack
             throw new InvalidDataException(
                 $"Unsupported semantic pack version {version} (expected {Version}). Rebuild the pack with the PackBuilder tool (tools/PackBuilder).");
 
-        var vectors = WordVectors.ReadFrom(reader);
-        var index = IvfIndex.ReadFrom(reader, vectors);
-        return new SemanticData(vectors, index);
+        try
+        {
+            var vectors = WordVectors.ReadFrom(reader);
+            var index = IvfIndex.ReadFrom(reader, vectors);
+            return new SemanticData(vectors, index);
+        }
+        catch (EndOfStreamException e)
+        {
+            throw new InvalidDataException(
+                $"Semantic pack is truncated or corrupt: {path}. Rebuild it with the PackBuilder tool (tools/PackBuilder).", e);
+        }
     }
 }
