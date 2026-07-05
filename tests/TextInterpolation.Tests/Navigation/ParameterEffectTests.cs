@@ -97,13 +97,14 @@ public class ParameterEffectTests
     [Fact]
     public void Gradient_drift_trades_online_ness_for_smoothness()
     {
-        // Two candidates in the same segment: "online" sits closest to the A→B line but far from
-        // the start; "smooth" sits a bit off-line but much nearer. Drift 0 must take "online";
-        // a wide Drift admits "smooth" into the pool, where the smoother step wins.
+        // Two candidates in the same segment: "online" sits closest to the A→B line but lopsided
+        // (a tiny hop from the start, then one big leap); "smooth" sits further off-line but makes
+        // the straighter END-TO-END chain (two even steps, shorter total). Drift 0 must take
+        // "online"; a wide Drift admits "smooth" into the pool, where the straighter chain wins.
         var v = new WordVectors();
         v.Add("a", new[] { 1f, 0f, 0f });
-        v.Add("online", new[] { 0.5f, 0.5f, 0f });
-        v.Add("smooth", new[] { 0.80f, 0.45f, 0.35f });
+        v.Add("online", new[] { 0.75f, 0.25f, 0f });
+        v.Add("smooth", new[] { 0.75f, 0.75f, 0.2f });
         v.Add("b", new[] { 0f, 1f, 0f });
         var space = new SemanticSpace(v, buildIndex: false);
 

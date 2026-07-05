@@ -87,7 +87,9 @@ public sealed class Navigator
 
     /// <summary>
     /// Travels a whole route, concatenating each leg's path (anchors are not duplicated
-    /// at the joins). Returns the ordered list of words the journey passes through.
+    /// at the joins). Words already on the journey are excluded from later legs'
+    /// in-between picks — a route never revisits itself (its own anchors excepted).
+    /// Returns the ordered list of words the journey passes through.
     /// </summary>
     public IReadOnlyList<string> Travel(Route route)
     {
@@ -95,11 +97,15 @@ public sealed class Navigator
             return Array.Empty<string>();
 
         var full = new List<string> { route.Anchors[0] };
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { route.Anchors[0] };
         for (int i = 0; i < route.Anchors.Count - 1; i++)
         {
-            var leg = Leg(route.Anchors[i], new WordGoal(route.Anchors[i + 1]));
+            var leg = Leg(route.Anchors[i], new WordGoal(route.Anchors[i + 1]), visited);
             for (int j = 1; j < leg.Count; j++)
+            {
                 full.Add(leg[j]);
+                visited.Add(leg[j]);
+            }
         }
         return full;
     }
@@ -111,14 +117,16 @@ public sealed class Navigator
     /// walks: a beam search keeping the <see cref="NavigatorOptions.BeamWidth"/> most promising
     /// partial paths alive so it can route around dead-ends (docs/DESIGN.md §6, §8).
     /// </summary>
-    public IReadOnlyList<string> Leg(string from, IGoal goal)
+    public IReadOnlyList<string> Leg(string from, IGoal goal) => Leg(from, goal, exclude: null);
+
+    private IReadOnlyList<string> Leg(string from, IGoal goal, ISet<string>? exclude)
     {
         if (_options.Mode == TravelMode.Gradient && _chart is not null && goal.Anchor is { } destination)
         {
             var vFrom = _chart.CoordinateOf(from);
             var vTo = _chart.CoordinateOf(destination);
             if (vFrom is not null && vTo is not null)
-                return GradientLeg(from, destination, vFrom, vTo);
+                return GradientLeg(from, destination, vFrom, vTo, exclude);
             // Uncharted endpoint: fall through to the walk, which needs only distances.
         }
 
@@ -145,6 +153,10 @@ public sealed class Navigator
                 foreach (var candidate in Candidates(node.Head))
                 {
                     if (node.Visited.Contains(candidate))
+                        continue;
+
+                    // A route never revisits earlier legs' words (the goal itself excepted).
+                    if (exclude is not null && exclude.Contains(candidate) && !goal.IsReached(candidate, Distance))
                         continue;
 
                     float remaining = goal.Remaining(candidate, Distance);
@@ -211,13 +223,14 @@ public sealed class Navigator
     /// <summary>
     /// The gradient leg (docs/DESIGN.md §6): draw the straight line from A to B through the chart's
     /// coordinates, project every charted element onto it (t = its true progress from A to B,
-    /// off-line = how far it sits from the line), split the line into StepBudget segments, and pick
-    /// one element per segment — so waypoints are ordered by real progress and cover the whole
-    /// span. Drift widens each segment's candidate pool beyond the most on-line element; in a blend
-    /// the pool is re-ranked by the mixed distance from the previous waypoint (+ affinities), so the
-    /// other senses choose among the on-gradient candidates.
+    /// off-line = how far it sits from the line), split the line into StepBudget segments, and keep
+    /// a small near-the-line candidate pool per segment (Drift widens it). The path is then the
+    /// ADVANCING CHAIN through that corridor: a dynamic program picks at most one word per
+    /// segment such that every waypoint sits strictly closer to the goal than the one before
+    /// (no in-and-out wobble, no stepping away and back), keeping as many waypoints as can
+    /// advance (a journey covers its span), with mixed path length + affinities breaking ties.
     /// </summary>
-    private IReadOnlyList<string> GradientLeg(string from, string to, float[] vFrom, float[] vTo)
+    private IReadOnlyList<string> GradientLeg(string from, string to, float[] vFrom, float[] vTo, ISet<string>? exclude = null)
     {
         var chart = _chart!;
         int dim = Math.Min(vFrom.Length, vTo.Length);
@@ -262,42 +275,141 @@ public sealed class Navigator
             if (pool.Count > PoolSize) pool.RemoveAt(PoolSize);
         }
 
-        var path = new List<string> { from };
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from, to };
-        string prev = from;
-
-        for (int b = 0; b < bins; b++)
+        // Flatten the corridor: per segment, the candidates within the Drift-widened band
+        // (Drift 0 = only the most on-line word; raising it admits near-the-line alternatives
+        // for the smoothness optimisation and the affinities to choose among). Affinity
+        // penalties are made RELATIVE within each segment (minus the segment's best), so they
+        // steer which candidate wins a segment without taxing the decision to include one.
+        float drift = Math.Max(0f, _options.Drift);
+        var stages = new List<List<(string Word, float Affinity)>>(bins);
+        foreach (var pool in pools)
         {
-            var pool = pools[b];
             if (pool is null) continue;
-
-            // Drift widens the pool: candidates within (1+Drift)² of the most on-line one may be
-            // picked. Within the pool, the smoothest continuation wins — the mixed distance from
-            // the previous waypoint plus affinities. Drift 0 = strictly the most on-line word;
-            // raising it trades on-line-ness for smoother, more preference-shaped chains. This is
-            // the same rule pure or blended, so every dial behaves identically in both.
-            float limit = pool[0].OffLine * (1f + Math.Max(0f, _options.Drift)) * (1f + Math.Max(0f, _options.Drift));
-
-            string? winner = null;
-            float bestScore = float.MaxValue;
+            float limit = pool[0].OffLine * (1f + drift) * (1f + drift);
+            List<(string, float)>? stage = null;
+            float minAffinity = float.PositiveInfinity;
             foreach (var (word, offLine) in pool)
             {
                 if (offLine > limit) break; // pool is sorted by off-line distance
-                if (used.Contains(word)) continue;
-
-                float stepD = Distance(prev, word);
-                if (stepD < _options.MinStep) continue; // skip near-synonyms/inflections
-
-                float score = stepD + AffinityPenalty(word);
-                if (score < bestScore) { bestScore = score; winner = word; }
+                if (exclude is not null && exclude.Contains(word)) continue;
+                float affinity = AffinityPenalty(word);
+                minAffinity = Math.Min(minAffinity, affinity);
+                (stage ??= new List<(string, float)>(pool.Count)).Add((word, affinity));
             }
-
-            if (winner is null) continue;
-            path.Add(winner);
-            used.Add(winner);
-            prev = winner;
+            if (stage is null) continue;
+            for (int i = 0; i < stage.Count; i++)
+                stage[i] = (stage[i].Item1, stage[i].Item2 - minAffinity);
+            stages.Add(stage);
         }
 
+        return SmoothestChain(from, to, stages);
+    }
+
+    /// <summary>
+    /// The advancing chain through the corridor: dynamic programming over the per-segment
+    /// candidate stages, at most one word per stage. Every step must ADVANCE — each waypoint
+    /// sits strictly closer to the goal (mixed distance) than the one before, which is what
+    /// kills the in-and-out wobble and the step-away-and-come-back (a word farther from the
+    /// goal than its predecessor can never chain). Among advancing chains, the most waypoints
+    /// win (a journey covers its span — it is deliberately not a shortest path), and length
+    /// (+ relative affinities) breaks ties.
+    /// </summary>
+    private IReadOnlyList<string> SmoothestChain(string from, string to, IReadOnlyList<List<(string Word, float Affinity)>> stages)
+    {
+        if (stages.Count == 0)
+            return new[] { from, to };
+
+        float minStep = _options.MinStep;
+        const float Tolerance = 1e-4f;
+
+        // Distance-to-goal per candidate (the advance gate) — computed once.
+        var remaining = new float[stages.Count][];
+        for (int s = 0; s < stages.Count; s++)
+        {
+            remaining[s] = new float[stages[s].Count];
+            for (int c = 0; c < stages[s].Count; c++)
+                remaining[s][c] = Distance(stages[s][c].Word, to);
+        }
+        float remainingFrom = Distance(from, to);
+
+        // Best known chain ending at stages[s][c]: waypoint count first, then length.
+        var cost = new float[stages.Count][];
+        var count = new int[stages.Count][];
+        var prevStage = new int[stages.Count][];
+        var prevIndex = new int[stages.Count][];
+
+        for (int s = 0; s < stages.Count; s++)
+        {
+            var stage = stages[s];
+            cost[s] = new float[stage.Count];
+            count[s] = new int[stage.Count];
+            prevStage[s] = new int[stage.Count];
+            prevIndex[s] = new int[stage.Count];
+
+            for (int c = 0; c < stage.Count; c++)
+            {
+                var (word, affinity) = stage[c];
+
+                // Enter directly from the start (must advance from it)...
+                float dFrom = Distance(from, word);
+                bool canStart = dFrom >= minStep && remaining[s][c] < remainingFrom;
+                float best = canStart ? dFrom + affinity : float.PositiveInfinity;
+                int bestCount = canStart ? 1 : 0, bestS = -1, bestC = -1;
+
+                // ...or extend any advancing chain from an earlier stage (skips allowed).
+                for (int ps = 0; ps < s; ps++)
+                {
+                    var pCost = cost[ps];
+                    for (int pc = 0; pc < pCost.Length; pc++)
+                    {
+                        if (float.IsPositiveInfinity(pCost[pc])) continue;
+                        if (remaining[s][c] >= remaining[ps][pc]) continue; // no ground given back
+                        float d = Distance(stages[ps][pc].Word, word);
+                        if (d < minStep) continue; // near-synonym step — not a distinct concept
+                        float total = pCost[pc] + d + affinity;
+                        int totalCount = count[ps][pc] + 1;
+                        if (totalCount > bestCount ||
+                            (totalCount == bestCount && total < best - Tolerance))
+                        {
+                            best = total; bestCount = totalCount; bestS = ps; bestC = pc;
+                        }
+                    }
+                }
+
+                cost[s][c] = best;
+                count[s][c] = bestCount;
+                prevStage[s][c] = bestS;
+                prevIndex[s][c] = bestC;
+            }
+        }
+
+        // Close every chain with the final hop to the anchor: most waypoints, then shortest.
+        int bestEndCount = 0, endS = -1, endC = -1;
+        float bestTotal = Distance(from, to); // the no-waypoint baseline: one direct jump
+        for (int s = 0; s < stages.Count; s++)
+            for (int c = 0; c < stages[s].Count; c++)
+            {
+                if (float.IsPositiveInfinity(cost[s][c])) continue;
+                float total = cost[s][c] + remaining[s][c]; // arrival is always allowed
+                if (count[s][c] > bestEndCount ||
+                    (count[s][c] == bestEndCount && total < bestTotal - Tolerance))
+                {
+                    bestTotal = total; bestEndCount = count[s][c]; endS = s; endC = c;
+                }
+            }
+
+        var chain = new List<string>();
+        for (int s = endS, c = endC; s >= 0;)
+        {
+            chain.Add(stages[s][c].Word);
+            int ps = prevStage[s][c];
+            int pc = prevIndex[s][c];
+            s = ps; c = pc;
+        }
+        chain.Reverse();
+
+        var path = new List<string>(chain.Count + 2) { from };
+        path.AddRange(chain);
         path.Add(to);
         return path;
     }
