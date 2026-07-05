@@ -114,6 +114,27 @@ public class BehaviorTests
     }
 
     [Fact]
+    public void Shuffle_keeps_record_value_equality_after_use()
+    {
+        var used = new Shuffle(7);
+        _ = used.LocalProgress(0, 8, 0.5f); // exercise the permutation cache
+        Assert.Equal(new Shuffle(7), used); // equality must not depend on usage
+    }
+
+    [Fact]
+    public void Shuffle_is_safe_to_sample_from_many_threads()
+    {
+        var shuffle = new Shuffle(3);
+        var expected = Enumerable.Range(0, 32).Select(i => shuffle.LocalProgress(i, 32, 0.5f)).ToArray();
+
+        Parallel.For(0, 200, _ =>
+        {
+            var got = Enumerable.Range(0, 32).Select(i => shuffle.LocalProgress(i, 32, 0.5f)).ToArray();
+            Assert.Equal(expected, got);
+        });
+    }
+
+    [Fact]
     public void Typewriter_on_a_lerp_changes_the_first_word_first()
     {
         var vocab = new[] { "aa", "bb", "xx", "yy" };

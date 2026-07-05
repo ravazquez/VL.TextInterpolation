@@ -68,29 +68,26 @@ public sealed record Typewriter : IBehavior
 /// </summary>
 public sealed record Shuffle(int Seed = 1) : IBehavior
 {
-    private int[]? _order; // cached permutation for the current element count
+    // Permutations cached by (seed, count) — outside the record, so instances stay
+    // immutable (value equality holds) and Sample stays a pure, thread-safe read.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Seed, int Count), int[]>
+        s_orders = new();
 
     /// <inheritdoc />
     public float LocalProgress(int index, int count, float progress)
     {
         if (count <= 1) return progress;
-        return Math.Clamp(progress * count - Slot(index, count), 0f, 1f);
-    }
-
-    private int Slot(int index, int count)
-    {
-        var order = _order;
-        if (order is null || order.Length != count)
+        var order = s_orders.GetOrAdd((Seed, count), static key =>
         {
-            order = Enumerable.Range(0, count).ToArray();
-            var rng = new Random(Seed);
-            for (int i = count - 1; i > 0; i--)
+            var order = Enumerable.Range(0, key.Count).ToArray();
+            var rng = new Random(key.Seed);
+            for (int i = key.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(i + 1);
                 (order[i], order[j]) = (order[j], order[i]);
             }
-            _order = order;
-        }
-        return order[index];
+            return order;
+        });
+        return Math.Clamp(progress * count - order[index], 0f, 1f);
     }
 }
