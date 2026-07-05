@@ -1,275 +1,112 @@
 namespace VL.TextInterpolation.Phonetics;
 
 /// <summary>
-/// Provides global access to the phonetic graph for pathfinding between any words.
-/// Lazily initializes the graph from IPA data files.
+/// Caches built <see cref="PhoneticGraph"/>s so the expensive build (IPA parse + vectors +
+/// bigram index) happens once per data set: one lazily-built <b>default</b> graph
+/// (auto-detected data, redirectable via <see cref="SetDefaultDataPath"/> before first use)
+/// plus one graph per explicitly loaded directory — so spaces over different data coexist.
 /// </summary>
 internal static class PhoneticGraphProvider
 {
-    private static PhoneticGraph? _graph;
-    private static readonly object _lock = new();
-    private static bool _initialized;
-    private static bool _isLoading;
-    private static string? _customDataPath;
-    private static string _status = "Not initialized";
-    
+    private static readonly object s_lock = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, PhoneticGraph> s_byPath =
+        new(StringComparer.OrdinalIgnoreCase);
+    private static PhoneticGraph? s_default;
+    private static string? s_defaultDataPath;
+
     /// <summary>
-    /// Sets a custom path to the IPA data directory (containing .txt files).
-    /// Must be called BEFORE first access to Graph/WordCount/FindNeighbors.
+    /// Redirects where the default graph looks for its data. Must be called before the
+    /// default graph is first used; a graph already built would silently ignore it.
     /// </summary>
-    /// <param name="path">Absolute path to directory containing IPA .txt files (e.g., "C:/Data/ipa-dict")</param>
-    public static void SetDataPath(string path)
+    public static void SetDefaultDataPath(string path)
     {
-        if (_initialized)
+        lock (s_lock)
         {
-            throw new InvalidOperationException(
-                "Cannot set data path after graph is initialized. Use SetDataPathAndReinitialize instead.");
+            if (s_default is not null)
+                throw new InvalidOperationException(
+                    "The default phonetic data is already loaded; set the data path before the first PhoneticSpace is used, " +
+                    "or load specific data with PhoneticSpace.Load(path).");
+            s_defaultDataPath = path;
         }
-        _customDataPath = path;
     }
-    
+
     /// <summary>
-    /// Sets the data path and forces reinitialization if already initialized.
+    /// The shared default graph: the configured path, else auto-detected data, else an empty
+    /// graph (distance still works via the fallback transcription; no proposals).
     /// </summary>
-    /// <param name="path">Absolute path to directory containing IPA .txt files</param>
-    public static void SetDataPathAndReinitialize(string path)
-    {
-        lock (_lock)
-        {
-            _customDataPath = path;
-            _initialized = false;
-            _graph = null;
-            CurrentDataPath = null;
-            _status = "Pending reload...";
-        }
-        // Trigger initialization outside lock
-        EnsureInitialized();
-    }
-    
-    /// <summary>
-    /// Gets the current data path (custom or auto-detected).
-    /// </summary>
-    public static string? CurrentDataPath { get; private set; }
-    
-    /// <summary>
-    /// Whether the graph is currently loading data.
-    /// </summary>
-    public static bool IsLoading => _isLoading;
-    
-    /// <summary>
-    /// Whether the graph is ready to use (initialized and not loading).
-    /// </summary>
-    public static bool IsReady => _initialized && !_isLoading;
-    
-    /// <summary>
-    /// Status message describing the current state.
-    /// </summary>
-    public static string Status => _status;
-    
-    /// <summary>
-    /// Gets the global phonetic graph instance.
-    /// Lazily loads IPA data on first access.
-    /// Returns null if initialization is in progress or failed.
-    /// </summary>
-    public static PhoneticGraph? Graph
+    public static PhoneticGraph Default
     {
         get
         {
-            EnsureInitialized();
-            return _graph;
+            if (s_default is { } ready) return ready;
+            lock (s_lock)
+            {
+                if (s_default is not null) return s_default;
+                var dir = s_defaultDataPath ?? AutoDetectDataPath();
+                s_default = dir is not null && Directory.Exists(dir)
+                    ? BuildFromDirectory(dir)
+                    : new PhoneticGraph(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+                return s_default;
+            }
         }
     }
-    
-    /// <summary>
-    /// Whether the graph has been initialized.
-    /// </summary>
-    public static bool IsInitialized => _initialized;
 
     /// <summary>
-    /// Number of words in the graph (returns 0 if not ready).
+    /// A graph over a specific ipa-dict directory (cached per full path). Unlike the default,
+    /// an explicit request fails loudly when the directory is missing.
     /// </summary>
-    public static int WordCount => _graph?.WordCount ?? 0;
-    
-    private static void EnsureInitialized()
+    public static PhoneticGraph LoadDirectory(string path)
     {
-        if (!_initialized && !_isLoading)
-        {
-            lock (_lock)
-            {
-                if (!_initialized && !_isLoading)
-                {
-                    Initialize();
-                }
-            }
-        }
+        string full = Path.GetFullPath(path);
+        if (!Directory.Exists(full))
+            throw new DirectoryNotFoundException($"IPA data directory not found: {full} (see docs/DATA.md).");
+        return s_byPath.GetOrAdd(full, BuildFromDirectory);
     }
-    
-    private static void Initialize()
+
+    private static PhoneticGraph BuildFromDirectory(string dir)
     {
-        _isLoading = true;
-        _status = "Loading IPA data...";
-        
-        try
-        {
-            var wordToIpa = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            
-            // If custom path is set, use it directly
-            if (!string.IsNullOrEmpty(_customDataPath))
-            {
-                if (Directory.Exists(_customDataPath))
-                {
-                    CurrentDataPath = _customDataPath;
-                    _status = $"Loading from {_customDataPath}...";
-                    LoadFromDirectory(_customDataPath, wordToIpa);
-                }
-                else
-                {
-                    _status = $"Data path not found: {_customDataPath}";
-                }
-            }
-            else
-            {
-                // Auto-detect: Load from bundled IPA data
-                _status = "Auto-detecting IPA data path...";
-                var assemblyDir = Path.GetDirectoryName(typeof(PhoneticGraphProvider).Assembly.Location);
-                
-                // Try multiple possible paths
-                var possiblePaths = new List<string>();
-                
-                if (assemblyDir != null)
-                {
-                    possiblePaths.AddRange(new[]
-                    {
-                        Path.Combine(assemblyDir, "Data", "ipa-dict"),
-                        Path.Combine(assemblyDir, "..", "Data", "ipa-dict"),
-                    });
-                    
-                    // Walk up looking for Data/ipa-dict
-                    var dir = assemblyDir;
-                    for (int i = 0; i < 10 && dir != null; i++)
-                    {
-                        possiblePaths.Add(Path.Combine(dir, "Data", "ipa-dict"));
-                        possiblePaths.Add(Path.Combine(dir, "src", "Data", "ipa-dict"));
-                        dir = Path.GetDirectoryName(dir);
-                    }
-                }
-                
-                // Also check relative to current directory
-                possiblePaths.Add(Path.Combine(Directory.GetCurrentDirectory(), "Data", "ipa-dict"));
-                possiblePaths.Add(Path.Combine(Directory.GetCurrentDirectory(), "src", "Data", "ipa-dict"));
-                possiblePaths.Add(Path.Combine(Directory.GetCurrentDirectory(), "src", "TextInterpolation.Core", "Data", "ipa-dict"));
-                
-                foreach (var path in possiblePaths)
-                {
-                    var fullPath = Path.GetFullPath(path);
-                    // Require actual data files, so an empty Data/ipa-dict (e.g. in a build
-                    // output) doesn't shadow the real one further up the tree.
-                    if (Directory.Exists(fullPath) && Directory.EnumerateFiles(fullPath, "*.txt").Any())
-                    {
-                        CurrentDataPath = fullPath;
-                        _status = $"Loading from {fullPath}...";
-                        LoadFromDirectory(fullPath, wordToIpa);
-                        break;
-                    }
-                }
-                
-                if (CurrentDataPath == null)
-                {
-                    _status = "No IPA data found (auto-detect failed)";
-                }
-            }
-            
-            // Create graph even if empty (will use rule-based transcription)
-            _graph = new PhoneticGraph(wordToIpa);
-            _initialized = true;
-            
-            if (wordToIpa.Count > 0)
-            {
-                _status = $"Ready: {wordToIpa.Count:N0} words loaded from {CurrentDataPath}";
-            }
-            else
-            {
-                _status = "Ready (no IPA data - using fallback)";
-            }
-        }
-        catch (Exception ex)
-        {
-            _status = $"Error: {ex.Message}";
-            // Create empty graph as fallback
-            _graph = new PhoneticGraph(new Dictionary<string, string>());
-            _initialized = true;
-        }
-        finally
-        {
-            _isLoading = false;
-        }
-    }
-    
-    private static void LoadFromDirectory(string path, Dictionary<string, string> wordToIpa)
-    {
-        foreach (var file in Directory.GetFiles(path, "*.txt"))
+        var wordToIpa = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.GetFiles(dir, "*.txt"))
         {
             try
             {
-                var dict = IpaDataLoader.LoadIpaDictFile(file);
-                foreach (var (word, ipa) in dict)
-                {
-                    // Don't overwrite existing entries (first language wins)
-                    wordToIpa.TryAdd(word, ipa);
-                }
+                foreach (var (word, ipa) in IpaDataLoader.LoadIpaDictFile(file))
+                    wordToIpa.TryAdd(word, ipa); // first file (language) wins for a spelling
             }
             catch
             {
-                // Skip problematic files
+                // Skip unreadable/malformed files; the rest of the directory still loads.
             }
         }
+        return new PhoneticGraph(wordToIpa);
     }
-    
-    /// <summary>
-    /// Forces reinitialization of the graph.
-    /// </summary>
-    public static void Reinitialize()
+
+    // Walk up from the assembly (then the working directory) looking for Data/ipa-dict —
+    // the documented drop-in location (docs/DATA.md). Requires actual .txt files so an empty
+    // build-output Data/ folder doesn't shadow the real one further up.
+    private static string? AutoDetectDataPath()
     {
-        lock (_lock)
+        var candidates = new List<string>();
+        var assemblyDir = Path.GetDirectoryName(typeof(PhoneticGraphProvider).Assembly.Location);
+        if (assemblyDir is not null)
         {
-            _initialized = false;
-            _graph = null;
-            Initialize();
+            var dir = assemblyDir;
+            for (int i = 0; i < 10 && dir is not null; i++)
+            {
+                candidates.Add(Path.Combine(dir, "Data", "ipa-dict"));
+                candidates.Add(Path.Combine(dir, "src", "Data", "ipa-dict"));
+                dir = Path.GetDirectoryName(dir);
+            }
         }
-    }
-    
-    /// <summary>
-    /// Warms up the cache by pre-computing neighbors for sample words.
-    /// Call this after initialization to avoid first-query latency.
-    /// Safe to call at any time - returns early if graph is not ready.
-    /// </summary>
-    public static void WarmUp()
-    {
-        var graph = _graph;
-        if (graph == null || !IsReady) return;
-        
-        // Sample a few words to pre-populate the neighbor cache
-        var sampleWords = new[] { "love", "amor", "heart", "corazón", "noche", "night", "life", "vida" };
-        foreach (var word in sampleWords)
+        candidates.Add(Path.Combine(Directory.GetCurrentDirectory(), "Data", "ipa-dict"));
+        candidates.Add(Path.Combine(Directory.GetCurrentDirectory(), "src", "Data", "ipa-dict"));
+
+        foreach (var candidate in candidates)
         {
-            try
-            {
-                graph.FindNeighbors(word, 30, 0.35f);
-            }
-            catch
-            {
-                // Ignore errors during warmup
-            }
+            var full = Path.GetFullPath(candidate);
+            if (Directory.Exists(full) && Directory.EnumerateFiles(full, "*.txt").Any())
+                return full;
         }
-    }
-    
-    /// <summary>
-    /// Finds neighbors of a word in phonetic space.
-    /// Returns empty list if graph is not available.
-    /// </summary>
-    public static List<(string word, float distance)> FindNeighbors(string word, int maxCount = 20)
-    {
-        var graph = Graph; // property getter triggers lazy initialization
-        return graph?.FindNeighbors(word, maxCount) ?? new List<(string, float)>();
+        return null;
     }
 }

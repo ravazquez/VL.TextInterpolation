@@ -3,15 +3,40 @@ using VL.TextInterpolation.Phonetics;
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
-/// The sound sense: closeness is phonetic similarity via IPA (docs/DESIGN.md §3).
-/// <see cref="Distance"/> compares IPA transcriptions (database when available, rule-based
-/// otherwise) and is cheap; <see cref="Propose"/> draws phonetic neighbours from the IPA
-/// graph (which needs the bundled data — see docs/DATA.md — and proposes nothing without it).
-/// Sibling to <see cref="OrthographicSpace"/> (spelling) and the future Semantic (meaning).
+/// The sound sense: closeness is phonetic similarity via IPA (docs/DESIGN.md §2). Backed by
+/// one phonetic graph per instance — <see cref="Distance"/> and <see cref="Propose"/> read the
+/// SAME data, so a proposed neighbour is always scored by the transcriptions that proposed it.
+/// The default constructor shares the auto-detected data set (see docs/DATA.md);
+/// <see cref="Load"/> builds a space over a specific ipa-dict directory, so spaces over
+/// different data coexist. Without data the space still scores (verified-table + letter-to-
+/// sound fallback) but proposes nothing — same honest-absence rule as <see cref="SemanticSpace"/>.
+/// Sibling to Orthographic (spelling), Glyph (appearance), and Semantic (meaning).
 /// </summary>
 public sealed class PhoneticSpace : ISpace
 {
-    private readonly IpaTranscriber _transcriber = new();
+    private PhoneticGraph? _graph; // null = the shared default, resolved lazily on first use
+
+    /// <summary>Creates the space over the shared default IPA data (auto-detected; docs/DATA.md).</summary>
+    public PhoneticSpace() { }
+
+    private PhoneticSpace(PhoneticGraph graph) => _graph = graph;
+
+    /// <summary>
+    /// Creates the space over a specific ipa-dict data directory — the phonetic sibling of
+    /// <see cref="SemanticSpace.Load"/>. Graphs are cached per directory, so loading the same
+    /// data twice is free; loading different directories gives independent spaces.
+    /// </summary>
+    public static PhoneticSpace Load(string dataDirectory)
+        => new(PhoneticGraphProvider.LoadDirectory(dataDirectory));
+
+    /// <summary>
+    /// Points the DEFAULT data set (used by the parameterless constructor) at an ipa-dict
+    /// directory. Must run before the first default space is used. For instance-specific
+    /// data prefer <see cref="Load"/>.
+    /// </summary>
+    public static void SetDataPath(string path) => PhoneticGraphProvider.SetDefaultDataPath(path);
+
+    private PhoneticGraph Graph => _graph ??= PhoneticGraphProvider.Default;
 
     /// <inheritdoc />
     public string Name => "Phonetic";
@@ -20,21 +45,9 @@ public sealed class PhoneticSpace : ISpace
     public Granularity Granularity => Granularity.Word;
 
     /// <inheritdoc />
-    public float Distance(string a, string b)
-    {
-        if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
-            return 0f;
-        return PhoneticDistance.Calculate(_transcriber.Transcribe(a), _transcriber.Transcribe(b));
-    }
+    public float Distance(string a, string b) => Graph.Distance(a, b);
 
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
-        => PhoneticGraphProvider.FindNeighbors(word, count).Select(n => n.word);
-
-    /// <summary>
-    /// Points the phonetic engine at an ipa-dict data directory, before first use
-    /// (docs/DATA.md). Global: the IPA graph is a process-wide resource shared by
-    /// every <see cref="PhoneticSpace"/>.
-    /// </summary>
-    public static void SetDataPath(string path) => PhoneticGraphProvider.SetDataPath(path);
+        => Graph.FindNeighbors(word, count).Select(n => n.word);
 }

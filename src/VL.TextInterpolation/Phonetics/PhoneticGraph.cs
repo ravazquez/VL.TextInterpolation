@@ -119,6 +119,29 @@ internal class PhoneticGraph
     }
 
     /// <summary>
+    /// The IPA transcription this graph uses for a word: its own data when covered,
+    /// the shared fallback (verified table, then letter-to-sound rules) otherwise.
+    /// The single transcription authority — scoring and proposing always agree.
+    /// </summary>
+    public string TranscriptionOf(string word)
+    {
+        if (_wordToIpa.TryGetValue(word, out var ipa))
+            return ipa;
+        return FallbackTranscription.Transcribe(word);
+    }
+
+    /// <summary>
+    /// Phonetic distance between two words (0 = same sound, 1 = far), scored on this
+    /// graph's own transcriptions so it is coherent with <see cref="FindNeighbors"/>.
+    /// </summary>
+    public float Distance(string a, string b)
+    {
+        if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
+            return 0f;
+        return PhoneticDistance.Calculate(TranscriptionOf(a), TranscriptionOf(b));
+    }
+
+    /// <summary>
     /// Gets the pre-computed vector for a word, or computes one on-the-fly.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -126,26 +149,14 @@ internal class PhoneticGraph
     {
         if (_wordToIndex.TryGetValue(word, out var index))
             return _vectors[index];
-
-        // Not in database - compute on-the-fly
-        if (_wordToIpa.TryGetValue(word, out var ipa))
-            return new PhoneticVector(ipa);
-
-        // Unknown word - transcribe first
-        var transcriber = new IpaTranscriber();
-        return new PhoneticVector(transcriber.Transcribe(word));
+        return new PhoneticVector(TranscriptionOf(word));
     }
 
     /// <summary>
     /// Gets the IPA for a word, transcribing if necessary.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private string GetIpa(string word)
-    {
-        if (_wordToIpa.TryGetValue(word, out var ipa))
-            return ipa;
-        return new IpaTranscriber().Transcribe(word);
-    }
+    private string GetIpa(string word) => TranscriptionOf(word);
 
     /// <summary>
     /// Finds phonetically similar words (neighbors in the graph).
