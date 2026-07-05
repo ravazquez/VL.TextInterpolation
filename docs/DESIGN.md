@@ -89,15 +89,15 @@ This is why `Wave`/`Shuffle`/`Typewriter`/`Fade` are **not a separate "effects" 
 - Requirement: every space must score **any** candidate, not just ones it proposed. (Cost note: deep-mixing Semantic needs embeddings over the whole vocabulary, not just a translation dictionary.)
 - Faders may be animated over progress (start by sound, end by meaning).
 
-## 7. Granularity & alignment **[decided; minor parts open]**
+## 7. Granularity & alignment **[decided; built except merge/split & reflow]**
 
-- Text is a unit hierarchy: `document → paragraphs → lines → words → characters`. **Granularity = which level the space's elements live at**; recursion cascades down.
-- One shared, recursive **alignment** component pairs source units with target units → **tracks**. A track = `(source-or-∅, target-or-∅, positions)`. A track is a journey with possibly-empty endpoints, so **paired / appear / disappear are one shape** (appear = empty source, disappear = empty target; empty-endpoint tracks use a simple entrance/exit behavior).
-- Count mismatch at any level → appear/disappear tracks. Positions interpolate per level (reorder/collapse; mainly rendering metadata, settle to target order for plain strings).
+- Text is a unit hierarchy: `document → blocks (paragraphs) → lines → words → characters`. **Granularity = which level the space's elements live at** — and only words/characters are navigable (no space lays out paragraphs); the levels above are **structural** and belong to alignment. **Built:** TextLerp parses both texts into blocks (separated by blank lines) → lines, aligns each level with the same Needleman–Wunsch machinery (substitution cost = normalised edit distance between the units' texts), and a count mismatch at any level appears/disappears a whole unit *of that level* — an extra line types in as a line, an extra block as a block, and its separators come and go with it. Works identically at word and character granularity. Line endings are normalised (CRLF/CR → LF); rendering settles to single spaces / `\n` / `\n\n`.
+- One shared **alignment** component pairs source units with target units → **tracks**. A track = `(source-or-∅, target-or-∅, positions)`. A track is a journey with possibly-empty endpoints, so **paired / appear / disappear are one shape** (appear = empty source, disappear = empty target; empty-endpoint tracks use a simple entrance/exit behavior).
+- **Punctuation [decided]: decoration, not a unit.** No space can lay out a comma, so punctuation never journeys — it rides its word: `"cat,"` splits into core `cat` (which journeys and aligns — `cat,` pairs with `cat`) plus decoration that switches from the source's to the target's at the element's halfway point. Word-internal marks (apostrophes, hyphens, combining marks) stay in the core; an all-decoration token (em-dash, emoji) is its own core.
 - **Matching:** `ordered` (Needleman–Wunsch, preserves order; default) vs `free` (reorder; opt-in). Substitution cost is pluggable — equality, or a space's distance (pair by similarity).
 - **Newlines:** structural by default; content-flow (reflow) opt-in.
 
-**[open]** many-to-one / one-to-many merge-split (`I'm→I am`); the reflow default; punctuation-as-unit rule.
+**[open]** many-to-one / one-to-many merge-split (`I'm→I am`); the reflow (content-flow) mode; exact whitespace preservation (indentation survives only at character granularity).
 
 ## 8. Targets, routes, wanderer **[routes built; wanderer deferred]**
 

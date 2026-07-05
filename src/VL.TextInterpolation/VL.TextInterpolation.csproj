@@ -28,4 +28,8 @@
     <RootNamespace>VL.TextInterpolation</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="TextInterpolation.Tests" />
+  </ItemGroup>
+
 </Project>

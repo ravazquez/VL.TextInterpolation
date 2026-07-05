@@ -118,6 +118,23 @@ foreach (var via in new[] { Array.Empty<string>(), new[] { "night" }, new[] { "m
     Console.WriteLine($"  via [{string.Join(", ", via)}]: {string.Join(" → ", seen)}");
 }
 
+// ── Structure: blocks & lines align at their own level; punctuation rides the word ──
+Console.WriteLine();
+Console.WriteLine("a small poem, two blocks → one block (semantic gradient):");
+{
+    var poemNav = new Navigator(spaceRaw, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 6));
+    var lerp = new VL.TextInterpolation.TextLerp(
+        "the cat, the moon\nthe silent house\n\nwinter comes",
+        "a dog barks!\nthe loud street",
+        poemNav);
+    foreach (var p in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
+    {
+        Console.WriteLine($"  [{p:F2}]");
+        foreach (var line in lerp.Sample(p).Text.Split('\n'))
+            Console.WriteLine($"        {(line.Length == 0 ? "·" : line)}");
+    }
+}
+
 // ── Sound gradients: PhoneticSpace is now charted, so Gradient travels through SOUND ──
 // English-only chart (all six languages at once muddies the sound line), via the new
 // per-directory Load. Drift lets the TRUE phonetic distance re-rank the on-line pool.

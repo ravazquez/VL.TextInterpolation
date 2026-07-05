@@ -6,14 +6,19 @@ namespace VL.TextInterpolation;
 
 /// <summary>
 /// A planned interpolation (lerp) between two texts through a navigator (docs/DESIGN.md §13). The
-/// expensive work — tokenize, align, and find every track's route — happens once in the
-/// constructor; <see cref="Sample"/> only reads that plan, so animating progress is cheap
+/// expensive work — parse structure, tokenize, align, and find every track's route — happens once
+/// in the constructor; <see cref="Sample"/> only reads that plan, so animating progress is cheap
 /// and real-time. Rebuild a TextLerp when the text or the navigator changes, not per frame.
 /// The navigator's granularity decides whether the elements are characters or words.
+/// Structure is honoured at every granularity (docs/DESIGN.md §7): blocks (paragraphs
+/// separated by blank lines) and lines are aligned as units of their own level, so a count
+/// mismatch appears/disappears a whole line or block rather than smearing the texts flat;
+/// punctuation rides its word as decoration and switches sides mid-journey.
 /// </summary>
 public sealed class TextLerp
 {
-    private readonly IReadOnlyList<TrackPlan> _tracks;
+    private readonly IReadOnlyList<BlockPlan> _blocks;
+    private readonly int _elementCount; // flat behavior index space across the hierarchy
     private readonly Granularity _granularity;
     private readonly IReadOnlyList<IBehavior> _behaviors;
     private readonly ILanguageAware? _languages; // first language-aware space, if any
@@ -52,28 +57,95 @@ public sealed class TextLerp
         _behaviors = behaviors ?? Array.Empty<IBehavior>();
         _languages = navigator.Spaces.Select(s => s.Space).OfType<ILanguageAware>().FirstOrDefault();
 
-        var sourceUnits = Tokenize(Source, _granularity);
-        var targetUnits = Tokenize(Target, _granularity);
-
-        aligner ??= new OrderedAligner(substituteCost: navigator.Distance);
-        var tracks = aligner.Align(sourceUnits, targetUnits);
-
         var via = waypoints?.Where(w => !string.IsNullOrWhiteSpace(w)).ToArray();
+        var elementAligner = aligner ?? new OrderedAligner(substituteCost: navigator.Distance);
+        var structural = new OrderedAligner(substituteCost: (a, b) => TextStructure.NormalizedEditDistance(a, b));
+
+        var sourceBlocks = TextStructure.Parse(Source);
+        var targetBlocks = TextStructure.Parse(Target);
+
+        // Align blocks by their whole text; a mismatched block appears/disappears as a block.
+        var blockTracks = structural.Align(
+            sourceBlocks.Select(b => string.Join('\n', b)).ToArray(),
+            targetBlocks.Select(b => string.Join('\n', b)).ToArray());
+
+        var blocks = new List<BlockPlan>(blockTracks.Count);
+        int elementCount = 0;
+        foreach (var blockTrack in blockTracks)
+        {
+            if (!blockTrack.IsPaired)
+            {
+                blocks.Add(BlockPlan.Unit(new TrackPlan(blockTrack, new[] { blockTrack.Source ?? blockTrack.Target! }, null)));
+                elementCount++;
+                continue;
+            }
+
+            // Align this block's lines; a mismatched line appears/disappears as a line.
+            var sourceLines = sourceBlocks[blockTrack.SourcePosition];
+            var targetLines = targetBlocks[blockTrack.TargetPosition];
+            var lineTracks = structural.Align(sourceLines, targetLines);
+
+            var lines = new List<LinePlan>(lineTracks.Count);
+            foreach (var lineTrack in lineTracks)
+            {
+                if (!lineTrack.IsPaired)
+                {
+                    lines.Add(LinePlan.Unit(new TrackPlan(lineTrack, new[] { lineTrack.Source ?? lineTrack.Target! }, null)));
+                    elementCount++;
+                    continue;
+                }
+
+                lines.Add(LinePlan.Paired(PlanLine(
+                    sourceLines[lineTrack.SourcePosition], targetLines[lineTrack.TargetPosition],
+                    navigator, elementAligner, via, ref elementCount)));
+            }
+            blocks.Add(BlockPlan.Paired(lines));
+        }
+
+        _blocks = blocks;
+        _elementCount = elementCount;
+    }
+
+    // Tokenize a paired line at the navigator's granularity, align the cores, and plan each
+    // track's route. Punctuation is decoration on the word (docs/DESIGN.md §7) — the journey
+    // runs on the core, and the decoration switches from source's to target's mid-element.
+    private static List<TrackPlan> PlanLine(string sourceLine, string targetLine,
+        Navigator navigator, IAligner aligner, string[]? via, ref int elementCount)
+    {
+        var sourceTokens = Tokenize(sourceLine, navigator.Granularity);
+        var targetTokens = Tokenize(targetLine, navigator.Granularity);
+
+        var tracks = aligner.Align(
+            sourceTokens.Select(t => t.Core).ToArray(),
+            targetTokens.Select(t => t.Core).ToArray());
 
         var plans = new List<TrackPlan>(tracks.Count);
         foreach (var track in tracks)
         {
-            // Plan each track's route once. Paired tracks run the navigator (through the
-            // waypoints when the pair actually travels); appear/disappear are single-element
-            // tracks revealed/hidden over progress.
-            IReadOnlyList<string> path = track.IsPaired
-                ? navigator.Travel(RouteFor(track, via))
-                : new[] { track.Source ?? track.Target! };
-
-            plans.Add(new TrackPlan(track, path, ArrivalTimes(path, navigator)));
+            if (!track.IsPaired)
+            {
+                // Appear/disappear: the unit is the full decorated token, revealed/hidden whole.
+                var token = track.Source is not null
+                    ? sourceTokens[track.SourcePosition]
+                    : targetTokens[track.TargetPosition];
+                string decorated = token.Prefix + token.Core + token.Suffix;
+                plans.Add(new TrackPlan(
+                    new Track(track.Source is not null ? decorated : null,
+                              track.Target is not null ? decorated : null,
+                              track.SourcePosition, track.TargetPosition),
+                    new[] { decorated }, null));
+            }
+            else
+            {
+                IReadOnlyList<string> path = navigator.Travel(RouteFor(track, via));
+                var src = sourceTokens[track.SourcePosition];
+                var tgt = targetTokens[track.TargetPosition];
+                plans.Add(new TrackPlan(track, path, ArrivalTimes(path, navigator),
+                    src.Prefix, src.Suffix, tgt.Prefix, tgt.Suffix));
+            }
+            elementCount++;
         }
-
-        _tracks = plans;
+        return plans;
     }
 
     /// <summary>Renders the lerp at <paramref name="progress"/>. Cheap — only reads the plan.</summary>
@@ -81,43 +153,53 @@ public sealed class TextLerp
     {
         progress = Math.Clamp(progress, 0f, 1f);
 
-        // Words are joined by spaces; characters concatenate directly (their own spaces
-        // are already tokens at character granularity).
-        bool spaced = _granularity != Granularity.Character;
+        // Words are joined by spaces; characters concatenate directly. Lines are joined by
+        // newlines, blocks by blank lines — the separators belong to the structure, so a
+        // hidden line brings no newline with it.
+        string elementSeparator = _granularity == Granularity.Character ? "" : " ";
 
         var text = new System.Text.StringBuilder();
         var cells = new List<CharacterCell>();
-        // Per-word languages, when a language-aware space (multilingual pack) is in the mix.
-        var wordLanguages = spaced && _languages is not null ? new List<WordLanguage>() : null;
-        bool first = true;
+        var wordLanguages = _granularity != Granularity.Character && _languages is not null
+            ? new List<WordLanguage>() : null;
+        string pending = string.Empty; // separator owed before the next emitted piece
+        int elementIndex = 0;
 
-        for (int i = 0; i < _tracks.Count; i++)
+        foreach (var block in _blocks)
         {
-            // Behaviors shape this element's local progress from the global progress.
-            float local = progress;
-            foreach (var behavior in _behaviors)
-                local = behavior.LocalProgress(i, _tracks.Count, local);
+            bool blockEmitted = false;
 
-            var plan = _tracks[i];
-            string piece = plan.Render(local, out CellOrigin origin);
-            if (piece.Length == 0) continue;
-
-            if (spaced && !first)
+            if (block.UnitPlan is { } blockUnit)
             {
-                text.Append(' ');
-                cells.Add(new CharacterCell(' ', CellOrigin.Invented, local));
+                blockEmitted = Emit(blockUnit, ref elementIndex, ref pending, text, cells, wordLanguages, progress);
             }
-            first = false;
-
-            if (wordLanguages is not null)
+            else
             {
-                string lang = _languages!.LanguageOf(piece);
-                wordLanguages.Add(new WordLanguage(piece, lang.Length == 0 ? null : lang, text.Length, piece.Length));
+                foreach (var line in block.Lines!)
+                {
+                    bool lineEmitted = false;
+
+                    if (line.UnitPlan is { } lineUnit)
+                    {
+                        lineEmitted = Emit(lineUnit, ref elementIndex, ref pending, text, cells, wordLanguages, progress);
+                    }
+                    else
+                    {
+                        foreach (var plan in line.Elements!)
+                        {
+                            if (Emit(plan, ref elementIndex, ref pending, text, cells, wordLanguages, progress))
+                            {
+                                lineEmitted = true;
+                                pending = elementSeparator;
+                            }
+                        }
+                    }
+
+                    if (lineEmitted) { blockEmitted = true; pending = "\n"; }
+                }
             }
 
-            foreach (char c in piece)
-                cells.Add(new CharacterCell(c, origin, local, plan.SourcePosition, plan.TargetPosition));
-            text.Append(piece);
+            if (blockEmitted) pending = "\n\n";
         }
 
         var components = new List<IResultComponent> { new CoreResult(cells) };
@@ -125,6 +207,40 @@ public sealed class TextLerp
             components.Add(new LanguageResult(wordLanguages));
 
         return new TextResult(text.ToString(), progress, components);
+    }
+
+    // Renders one plan; returns whether it produced content. The owed separator is written
+    // first, so hidden elements/lines/blocks never leave stray spaces or newlines behind.
+    private bool Emit(TrackPlan plan, ref int elementIndex, ref string pending,
+        System.Text.StringBuilder text, List<CharacterCell> cells,
+        List<WordLanguage>? wordLanguages, float progress)
+    {
+        float local = progress;
+        foreach (var behavior in _behaviors)
+            local = behavior.LocalProgress(elementIndex, _elementCount, local);
+        elementIndex++;
+
+        string piece = plan.Render(local, out CellOrigin origin, out string core);
+        if (piece.Length == 0) return false;
+
+        if (pending.Length > 0)
+        {
+            foreach (char c in pending)
+                cells.Add(new CharacterCell(c, CellOrigin.Invented, local));
+            text.Append(pending);
+            pending = string.Empty;
+        }
+
+        if (wordLanguages is not null && core.Length > 0)
+        {
+            string lang = _languages!.LanguageOf(core);
+            wordLanguages.Add(new WordLanguage(piece, lang.Length == 0 ? null : lang, text.Length, piece.Length));
+        }
+
+        foreach (char c in piece)
+            cells.Add(new CharacterCell(c, origin, local, plan.SourcePosition, plan.TargetPosition));
+        text.Append(piece);
+        return true;
     }
 
     /// <summary>
@@ -158,19 +274,40 @@ public sealed class TextLerp
             ? Route.Via(track.Source!, via, track.Target!)
             : Route.Between(track.Source!, track.Target!);
 
-    private static IReadOnlyList<string> Tokenize(string text, Granularity granularity)
+    private static IReadOnlyList<(string Prefix, string Core, string Suffix)> Tokenize(string line, Granularity granularity)
     {
         if (granularity != Granularity.Character)
-            return text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            return line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                .Select(TextStructure.SplitDecoration)
+                .ToList();
 
         // Character elements are text elements (grapheme clusters), not chars — so surrogate
         // pairs (emoji) and base-plus-combining-mark sequences stay whole instead of being
-        // split into broken halves.
-        var elements = new List<string>(text.Length);
-        var e = System.Globalization.StringInfo.GetTextElementEnumerator(text);
+        // split into broken halves. Characters carry no decoration (punctuation chars are
+        // elements in their own right).
+        var elements = new List<(string, string, string)>(line.Length);
+        var e = System.Globalization.StringInfo.GetTextElementEnumerator(line);
         while (e.MoveNext())
-            elements.Add((string)e.Current);
+            elements.Add((string.Empty, (string)e.Current, string.Empty));
         return elements;
+    }
+
+    /// <summary>A block: either paired (its lines) or a unit appearing/disappearing whole.</summary>
+    private sealed class BlockPlan
+    {
+        public IReadOnlyList<LinePlan>? Lines { get; private init; }
+        public TrackPlan? UnitPlan { get; private init; }
+        public static BlockPlan Paired(IReadOnlyList<LinePlan> lines) => new() { Lines = lines };
+        public static BlockPlan Unit(TrackPlan plan) => new() { UnitPlan = plan };
+    }
+
+    /// <summary>A line: either paired (its element tracks) or a unit appearing/disappearing whole.</summary>
+    private sealed class LinePlan
+    {
+        public IReadOnlyList<TrackPlan>? Elements { get; private init; }
+        public TrackPlan? UnitPlan { get; private init; }
+        public static LinePlan Paired(IReadOnlyList<TrackPlan> elements) => new() { Elements = elements };
+        public static LinePlan Unit(TrackPlan plan) => new() { UnitPlan = plan };
     }
 
     /// <summary>A track plus its precomputed route — the per-track part of the plan.</summary>
@@ -179,12 +316,19 @@ public sealed class TextLerp
         private readonly Track _track;
         private readonly IReadOnlyList<string> _path;
         private readonly float[]? _arrival; // cumulative distance fractions; null = uniform
+        private readonly string _sourcePrefix, _sourceSuffix, _targetPrefix, _targetSuffix;
 
-        public TrackPlan(Track track, IReadOnlyList<string> path, float[]? arrival)
+        public TrackPlan(Track track, IReadOnlyList<string> path, float[]? arrival,
+            string sourcePrefix = "", string sourceSuffix = "",
+            string targetPrefix = "", string targetSuffix = "")
         {
             _track = track;
             _path = path;
             _arrival = arrival;
+            _sourcePrefix = sourcePrefix;
+            _sourceSuffix = sourceSuffix;
+            _targetPrefix = targetPrefix;
+            _targetSuffix = targetSuffix;
         }
 
         /// <summary>Index of this track's unit in the source sequence, or -1 (appearing).</summary>
@@ -193,17 +337,19 @@ public sealed class TextLerp
         /// <summary>Index of this track's unit in the target sequence, or -1 (disappearing).</summary>
         public int TargetPosition => _track.TargetPosition;
 
-        public string Render(float progress, out CellOrigin origin)
+        public string Render(float progress, out CellOrigin origin, out string core)
         {
             if (_track.IsAppearing)
             {
                 origin = CellOrigin.Target;
+                core = _track.Target!;
                 return Reveal(_track.Target!, Math.Clamp((progress - 0.5f) * 2f, 0f, 1f));
             }
 
             if (_track.IsDisappearing)
             {
                 origin = CellOrigin.Source;
+                core = _track.Source!;
                 return Reveal(_track.Source!, Math.Clamp(1f - progress * 2f, 0f, 1f));
             }
 
@@ -211,7 +357,13 @@ public sealed class TextLerp
             origin = current.Equals(_track.Source, StringComparison.OrdinalIgnoreCase) ? CellOrigin.Source
                    : current.Equals(_track.Target, StringComparison.OrdinalIgnoreCase) ? CellOrigin.Target
                    : CellOrigin.Invented;
-            return current;
+            core = current;
+
+            // Punctuation rides the word: the source's decoration for the first half of this
+            // element's journey, the target's for the second (docs/DESIGN.md §7).
+            return progress < 0.5f
+                ? _sourcePrefix + current + _sourceSuffix
+                : _targetPrefix + current + _targetSuffix;
         }
 
         private int[]? _elementEnds; // computed once per track; Reveal runs per frame
