@@ -1,115 +1,87 @@
 # VL.TextInterpolation
 
-A text interpolation library for **vvvv gamma** — lerp between strings using customizable "text spaces".
+A text-interpolation library for **vvvv gamma** — lerp between texts the way you lerp colors through color spaces.
 
-## 🎯 Concept
+## The idea
 
-Just like you can lerp between colors using different color spaces (RGB, HSL, LAB), this library lets you lerp between text strings using different **text spaces**:
-
-- **AsciiSpace**: Cycles through ASCII characters (typewriter effect)
-- **ShuffleSpace**: Scrambles characters before settling (slot machine effect)
-- **AlphabeticSpace**: Transitions through the alphabet
-- **DirectSpace**: Simple snap from source to target
-
-## 📦 Installation
+Interpolating two colors gives different in-betweens in RGB than in LAB, because each color space lays the same colors out differently. This library takes that literally for text: **elements** (characters or words) are laid out in **spaces** — by spelling, by sound, by meaning, by appearance — and a **navigator** moves between two elements *through* a space, passing through **real intermediate elements** along the way.
 
 ```
-nuget install VL.TextInterpolation
+cat → dog   through spelling:   cat → cot → cog → dog
+cat → dog   through meaning:    cat → household_pet → pet_animal → dog
+cat → dog   blended 50/30/20:   cat → catfood → pet_food → dogfood → dog
 ```
 
-## 🚀 Quick Start
+The path is planned once; a progress scalar from 0 to 1 performs it in real time.
 
-### In C#
+## The model
+
+Five nouns (full design in [docs/DESIGN.md](docs/DESIGN.md)):
+
+| Concept       | What it is |
+| ------------- | ---------- |
+| **Element**   | The thing being laid out: a character or a word. |
+| **Space**     | How elements are laid out in relation to each other — gives distance + neighbours (`ISpace`). |
+| **Navigator** | Moves between elements through one or more weighted spaces: plans the route (dials + affinities), performs it (behaviors). |
+| **Affinity**  | Biases *which* elements are chosen (e.g. brevity). Stackable. |
+| **Behavior**  | Shapes *how* the path plays over progress (stagger, wave, typewriter, shuffle). Stackable. |
+
+**Spaces built in:** `AlphabetSpace`, `AsciiSpace` (characters) · `OrthographicSpace` (spelling), `GlyphSpace` (appearance), `PhoneticSpace` (sound), `SemanticSpace` (meaning — multilingual, charted). Spaces can be **deep-mixed**: a weighted blend votes together on each step.
+
+**Travel modes:** `Walk` steps through neighbours (beam search; works in every space); `Gradient` follows the straight line through a charted space's coordinates (e.g. the meaning-line between two words) and picks the real words along it.
+
+## Quick start (C#)
 
 ```csharp
 using VL.TextInterpolation;
+using VL.TextInterpolation.Navigation;
 
-// Simple lerp with default space
-var result = TextLerp.Lerp("hello", "world", 0.5f);
-Console.WriteLine(result.Text);  // Something like "wgrld"
+// Characters through the alphabet
+var lerp = new TextLerp("cat", "dog", new Navigator(new AlphabetSpace()));
+Console.WriteLine(lerp.Sample(0.5f).Text);
 
-// Use a specific space
-var space = TextSpaces.Shuffle;
-result = TextLerp.Lerp("hello", "world", 0.5f, space);
+// Words through spelling (an orthographic ladder over a vocabulary)
+string[] vocab = { "cat", "cot", "cog", "dog", "the", /* … */ };
+var ladder = new TextLerp("the cat", "the dog",
+    new Navigator(new OrthographicSpace(vocab)));
 
-// Configure the space
-var customSpace = new ShuffleSpace(
-    Seed: 42,
-    SettleOrder: SettleOrder.Sequential,
-    SettleSpread: 0.8f
-);
-result = TextLerp.Lerp("hello", "world", 0.5f, customSpace);
+// Deep mix: spelling and sound vote together on each step
+var mix = new Navigator(
+    new ISpace[] { new OrthographicSpace(vocab), new PhoneticSpace() },
+    new[] { 0.6f, 0.4f });
+
+// Meaning, across languages (needs a semantic pack — see docs/DATA.md)
+var semantic = SemanticSpace.Load(@"src/Data/numberbatch/en-common.sempack");
+var journey = new TextLerp("king", "queen",
+    new Navigator(semantic, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f)));
+
+// Behaviors shape how the path performs
+var typed = new TextLerp("hello", "world",
+    new Navigator(new AlphabetSpace()),
+    behaviors: new IBehavior[] { new Stagger(0.5f), new Wave() });
 ```
 
-### In vvvv gamma
+`new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text`, plus per-character `CharacterCell`s (origin, local progress, source/target indexes) and, with a multilingual semantic space in the mix, per-word `LanguageResult` — ready-made per-glyph instance data for a renderer.
 
-1. Reference the NuGet package
-2. Find nodes in the `Text.Interpolation` category
-3. Connect a `ShuffleSpace` (or other space) to the `Lerp` node
+## In vvvv gamma
 
-## 🏗️ Architecture
+Reference the project (or NuGet package once published) and patch:
 
-### Core Types
+`Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes.
 
-| Type                  | Description                                                   |
-| --------------------- | ------------------------------------------------------------- |
-| `ITextSpace`          | Interface for interpolation strategies                        |
-| `InterpolationResult` | Immutable result with text and per-character metadata         |
-| `CharacterInfo`       | State of each character (Source, Target, Transitioning, etc.) |
-| `TextSpaceBase`       | Base record for implementing custom spaces                    |
+## Data
 
-### Built-in Spaces
+The linguistic spaces are data-backed and the data is **not** in this repo (large, separately licensed):
 
-| Space             | Effect                                            |
-| ----------------- | ------------------------------------------------- |
-| `AsciiSpace`      | Cycles through ASCII range                        |
-| `ShuffleSpace`    | Random scramble with configurable settle patterns |
-| `AlphabeticSpace` | A→Z transitions                                   |
-| `DirectSpace`     | Hard cut at threshold                             |
+- **PhoneticSpace** — IPA dictionaries ([open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict)).
+- **SemanticSpace** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), preprocessed into `.sempack` files with the `tools/PackBuilder` CLI.
 
-### Progressive Disclosure
+See [docs/DATA.md](docs/DATA.md) for the full workflow. A space without its data is simply inert.
 
-**Level 0 - Just works:**
+## Status
 
-```
-Lerp("hello", "world", 0.5f)  // Uses default Shuffle space
-```
+Working, tested (190+ tests), pre-release (`0.1.0-alpha`, not yet on NuGet). The design document [docs/DESIGN.md](docs/DESIGN.md) is the source of truth for the model and what's still open.
 
-**Level 1 - Choose a space:**
+## License
 
-```
-Lerp("hello", "world", 0.5f, TextSpaces.Ascii)
-```
-
-**Level 2 - Configure the space:**
-
-```
-Lerp("hello", "world", 0.5f, new ShuffleSpace(Seed: 42))
-```
-
-**Level 3 - Create your own space:**
-
-```csharp
-public sealed record MySpace : TextSpaceBase
-{
-    public override string DisplayName => "My Space";
-    public override string Description => "Does something cool";
-
-    protected override InterpolationResult InterpolateCore(...)
-    {
-        // Your logic here
-    }
-}
-```
-
-## 🔮 Direction
-
-The library is being re-architected around a **navigation model** — interpolation as walking a graph of real words from a start toward a target. The full design lives in [docs/DESIGN.md](docs/DESIGN.md).
-
-- Character/word spaces and combinators are stable (the current product).
-- The "linguistic" spaces (Phonetic, Semantic) are moving to optional add-on packages so their data/engine never burden the core — see [docs/DESIGN.md §12](docs/DESIGN.md).
-- Phonetic interpolation needs IPA data that isn't committed to the repo — see [docs/DATA.md](docs/DATA.md).
-
-## 📜 License
-
-MIT
+Code: MIT (see [LICENSE](LICENSE)). External datasets keep their own licenses (notably ConceptNet Numberbatch, CC BY-SA 4.0 — attribution and share-alike apply to redistributed data derivatives such as `.sempack` files); see [docs/DATA.md](docs/DATA.md).
