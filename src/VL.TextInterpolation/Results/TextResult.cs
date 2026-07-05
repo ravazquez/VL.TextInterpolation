@@ -25,7 +25,11 @@ public sealed class TextResult
     /// <summary>The interpolated text — the dead-simple output most uses need.</summary>
     public string Text { get; }
 
-    /// <summary>The overall progress (0..1, may exceed for extrapolation).</summary>
+    /// <summary>
+    /// The overall progress, 0..1. (<see cref="TextLerp.Sample"/> clamps its input, so values
+    /// outside that range cannot occur today; extrapolation past 1 — the wanderer,
+    /// docs/DESIGN.md §8 — is a deferred design that would relax this.)
+    /// </summary>
     public float Progress { get; }
 
     /// <summary>All components present, in no particular order.</summary>
