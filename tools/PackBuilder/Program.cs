@@ -19,7 +19,7 @@ using VL.TextInterpolation.Semantic;
 //   wordlists/<lang>_50k.txt        frequency-ranked "word count" lines (hermitdave/FrequencyWords)
 //   lemmas/lemmatization-<lang>.txt "lemma<TAB>form" lines (michmech/lemmatization-lists)
 
-string[] knownFlags = { "source", "langs", "out", "wordlists", "lemmas", "top" };
+string[] knownFlags = { "source", "langs", "out", "wordlists", "lemmas", "top", "center" };
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
@@ -31,7 +31,7 @@ Dictionary<string, string> args_;
 string source, output;
 string[] langs;
 string? wordlistDir, lemmaDir;
-int top;
+int top, center;
 try
 {
     args_ = ParseArgs(args);
@@ -45,6 +45,11 @@ try
             ? parsed
             : throw new ArgumentException($"--top must be a positive integer, got '{t}'")
         : 50_000;
+    center = Get("center") is { } c
+        ? int.TryParse(c, out var comps) && comps >= 0
+            ? comps
+            : throw new ArgumentException($"--center must be a non-negative integer, got '{c}'")
+        : 0;
 
     if (!File.Exists(source))
         throw new ArgumentException($"--source file not found: {source}");
@@ -126,7 +131,16 @@ var vectors = NumberbatchLoader.Load(source, langs, wordsByLanguage: allowlists)
 Console.WriteLine($"  {vectors.Count:N0} vectors in {sw.Elapsed.TotalSeconds:F0}s " +
     $"({string.Join(", ", langs.Select(l => $"{l}:{CountLang(vectors, l):N0}"))})");
 
-// 3. Build the index and save the pack.
+// 3. Optional post-processing: mean-center + remove top principal components
+//    (all-but-the-top, Mu & Viswanath 2018) — sharpens neighbours and gradient midpoints.
+if (center > 0)
+{
+    sw.Restart();
+    EmbeddingPostProcess.AllButTheTop(vectors, center);
+    Console.WriteLine($"centered (removed top {center} components) in {sw.Elapsed.TotalSeconds:F1}s");
+}
+
+// 4. Build the index and save the pack.
 sw.Restart();
 var index = new IvfIndex(vectors);
 Console.WriteLine($"built index in {sw.Elapsed.TotalSeconds:F1}s");
@@ -190,5 +204,7 @@ static void PrintUsage()
                               missing list = inflected forms stay
           --top <n>           frequency cut per language (default 50000). NOTE: capped by the
                               wordlist file's own length — a _50k list caps the cut at ~50k.
+          --center <n>        remove the common mean + top n principal components before
+                              indexing (all-but-the-top; try 3 for 300-dim vectors; default 0 = off)
         """);
 }
