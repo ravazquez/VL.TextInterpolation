@@ -135,6 +135,41 @@ public class BehaviorTests
     }
 
     [Fact]
+    public void Stacked_behaviors_run_end_to_end_through_a_lerp()
+    {
+        var vocab = new[] { "aa", "bb", "cc", "xx", "yy", "zz" };
+        var nav = new Navigator(new OrthographicSpace(vocab, maxEditDistance: 2));
+
+        var plain = new TextLerp("aa bb cc", "xx yy zz", nav);
+        var stacked = new TextLerp("aa bb cc", "xx yy zz", nav,
+            behaviors: new IBehavior[] { new Stagger(0.6f), new Wave(0.3f) });
+
+        // The stack keeps the endpoint contract...
+        Assert.Equal("aa bb cc", stacked.Sample(0f).Text);
+        Assert.Equal("xx yy zz", stacked.Sample(1f).Text);
+
+        // ...and actually shapes the middle (differs from no behaviors somewhere).
+        bool differs = false;
+        for (int i = 1; i < 20 && !differs; i++)
+            differs = stacked.Sample(i / 20f).Text != plain.Sample(i / 20f).Text;
+        Assert.True(differs, "a Stagger+Wave stack should change how the middle plays");
+
+        // Per-element local progress stays monotonic under the stack.
+        var last = new float[3];
+        for (int i = 0; i <= 20; i++)
+        {
+            var cells = stacked.Sample(i / 20f).Core!.Cells;
+            var perWord = cells.Where(c => c.Character != ' ').Select(c => c.LocalProgress).ToArray();
+            // First cell of each word carries that word's local progress.
+            for (int w = 0, c = 0; w < 3; w++, c += perWord.Length / 3)
+            {
+                Assert.True(perWord[c] >= last[w] - 1e-5f, $"word {w} moved backwards");
+                last[w] = perWord[c];
+            }
+        }
+    }
+
+    [Fact]
     public void Typewriter_on_a_lerp_changes_the_first_word_first()
     {
         var vocab = new[] { "aa", "bb", "xx", "yy" };
