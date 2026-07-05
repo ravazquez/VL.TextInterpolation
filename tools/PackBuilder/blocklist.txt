@@ -12,6 +12,8 @@ coon
 jiu
 mt
 tele
+th
+hm
 
 # loanword fragments (appear as standalone "words" in the en vocabulary)
 sotto

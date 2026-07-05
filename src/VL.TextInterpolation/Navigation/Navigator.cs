@@ -130,15 +130,10 @@ public sealed class Navigator
             // Uncharted endpoint: fall through to the walk, which needs only distances.
         }
 
-        var start = new Node(
-            new List<string> { from },
-            from,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from },
-            0f,
-            goal.Remaining(from, Distance));
+        var start = new Node(null, from, 0f, goal.Remaining(from, Distance));
 
         if (goal.IsReached(from, Distance))
-            return start.Path;
+            return new[] { from };
 
         var beam = new List<Node> { start };
         Node? bestArrival = null;   // cheapest path that actually reached the goal
@@ -152,7 +147,7 @@ public sealed class Navigator
             {
                 foreach (var candidate in Candidates(node.Head))
                 {
-                    if (node.Visited.Contains(candidate))
+                    if (OnPath(node, candidate))
                         continue;
 
                     // A route never revisits earlier legs' words (the goal itself excepted).
@@ -176,9 +171,7 @@ public sealed class Navigator
                     // — that's what keeps the journey a smooth crawl rather than a leap.
                     float g = node.G + _options.Stride * d * d + AffinityPenalty(candidate);
 
-                    var visited = new HashSet<string>(node.Visited, StringComparer.OrdinalIgnoreCase) { candidate };
-                    var path = new List<string>(node.Path) { candidate };
-                    var next = new Node(path, candidate, visited, g, remaining);
+                    var next = new Node(node, candidate, g, remaining);
 
                     if (goal.IsReached(candidate, Distance))
                     {
@@ -213,11 +206,30 @@ public sealed class Navigator
         Node chosen = bestArrival
                    ?? (goal.Anchor is not null ? bestEffort : beam.Count > 0 ? beam[0] : start);
 
-        var result = new List<string>(chosen.Path);
+        var result = PathOf(chosen);
         if (goal.Anchor is { } target && !result[^1].Equals(target, StringComparison.OrdinalIgnoreCase))
             result.Add(target);
 
         return result;
+    }
+
+    // The beam shares path prefixes through parent links instead of copying a list and a
+    // visited set per successor; a path is materialised only once, for the chosen node.
+    private static bool OnPath(Node node, string candidate)
+    {
+        for (Node? n = node; n is not null; n = n.Parent)
+            if (n.Head.Equals(candidate, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
+    private static List<string> PathOf(Node node)
+    {
+        var path = new List<string>();
+        for (Node? n = node; n is not null; n = n.Parent)
+            path.Add(n.Head);
+        path.Reverse();
+        return path;
     }
 
     /// <summary>
@@ -423,12 +435,12 @@ public sealed class Navigator
         return candidates;
     }
 
-    // A partial path kept alive in the beam: where it is, how it got there (G = step cost so far),
-    // and how far it still is from the goal (Remaining = the search heuristic).
+    // A partial path kept alive in the beam: where it is, the chain it came by (parent links —
+    // prefixes are shared, never copied), the step cost so far (G), and how far it still is
+    // from the goal (Remaining = the search heuristic).
     private sealed record Node(
-        IReadOnlyList<string> Path,
+        Node? Parent,
         string Head,
-        HashSet<string> Visited,
         float G,
         float Remaining);
 

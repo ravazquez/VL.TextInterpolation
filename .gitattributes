@@ -1,0 +1,8 @@
+# Normalise line endings in the repo (LF in git, native on checkout).
+* text=auto
+
+# vvvv patches are XML documents; keep them as-is.
+*.vl -text
+
+# Binary data
+*.sempack binary

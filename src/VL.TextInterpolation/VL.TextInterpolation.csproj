@@ -15,9 +15,11 @@
     <PackageId>VL.TextInterpolation</PackageId>
     <Version>0.1.0-alpha</Version>
     <Authors>ravazquez</Authors>
-    <Description>Text interpolation library for vvvv gamma - lerp between strings using customizable text spaces</Description>
-    <PackageTags>vvvv;vl;text;interpolation;lerp;animation;generative</PackageTags>
+    <Description>Text interpolation for vvvv gamma — lerp between texts the way you lerp colors through color spaces: journeys of real intermediate words through spelling, sound, meaning, and appearance, performed per-character in real time. The linguistic spaces need external data (IPA dictionaries, ConceptNet Numberbatch packs) that is NOT included — see the project's docs/DATA.md.</Description>
+    <PackageTags>vvvv;vl;text;interpolation;lerp;animation;generative;kinetic-typography;semantic</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- TODO before publishing: set RepositoryUrl/PackageProjectUrl to the public repo. -->
     
     <!-- Generate XML docs for VL tooltips -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -30,6 +32,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="TextInterpolation.Tests" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>
