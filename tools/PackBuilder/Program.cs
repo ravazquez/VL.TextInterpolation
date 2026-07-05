@@ -19,13 +19,49 @@ using VL.TextInterpolation.Semantic;
 //   wordlists/<lang>_50k.txt        frequency-ranked "word count" lines (hermitdave/FrequencyWords)
 //   lemmas/lemmatization-<lang>.txt "lemma<TAB>form" lines (michmech/lemmatization-lists)
 
-var args_ = ParseArgs(args);
-string source = Require("source");
-string[] langs = Require("langs").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-string output = Require("out");
-string? wordlistDir = Get("wordlists");
-string? lemmaDir = Get("lemmas");
-int top = Get("top") is { } t ? int.Parse(t) : 50_000;
+string[] knownFlags = { "source", "langs", "out", "wordlists", "lemmas", "top" };
+
+if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
+{
+    PrintUsage();
+    return args.Length == 0 ? 1 : 0;
+}
+
+Dictionary<string, string> args_;
+string source, output;
+string[] langs;
+string? wordlistDir, lemmaDir;
+int top;
+try
+{
+    args_ = ParseArgs(args);
+    source = Require("source");
+    langs = Require("langs").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    output = Require("out");
+    wordlistDir = Get("wordlists");
+    lemmaDir = Get("lemmas");
+    top = Get("top") is { } t
+        ? int.TryParse(t, out var parsed) && parsed > 0
+            ? parsed
+            : throw new ArgumentException($"--top must be a positive integer, got '{t}'")
+        : 50_000;
+
+    if (!File.Exists(source))
+        throw new ArgumentException($"--source file not found: {source}");
+    if (langs.Length == 0)
+        throw new ArgumentException("--langs must name at least one language (e.g. --langs en,es)");
+    if (wordlistDir is not null && !Directory.Exists(wordlistDir))
+        throw new ArgumentException($"--wordlists directory not found: {wordlistDir}");
+    if (lemmaDir is not null && !Directory.Exists(lemmaDir))
+        throw new ArgumentException($"--lemmas directory not found: {lemmaDir}");
+}
+catch (ArgumentException e)
+{
+    Console.Error.WriteLine($"error: {e.Message}");
+    Console.Error.WriteLine();
+    PrintUsage();
+    return 1;
+}
 
 var sw = Stopwatch.StartNew();
 
@@ -51,6 +87,8 @@ if (wordlistDir is not null)
             if (word.Length > 1 && word.All(char.IsLetter)) allow.Add(word);
         }
         int beforeLemma = allow.Count;
+        if (beforeLemma < top)
+            Console.WriteLine($"  [{lang}] note: wordlist yields only {beforeLemma:N0} usable words — below --top {top:N0}; a longer frequency list would widen the vocabulary");
 
         // Lemma filter: drop words that are inflected forms of ANOTHER word (kittens, yelled,
         // colours...; irregulars like mice/went too). A word that is ALSO a lemma in its own
@@ -109,10 +147,48 @@ static int CountLang(WordVectors v, string lang)
 Dictionary<string, string> ParseArgs(string[] raw)
 {
     var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    for (int i = 0; i < raw.Length - 1; i++)
-        if (raw[i].StartsWith("--")) map[raw[i][2..]] = raw[++i];
+    for (int i = 0; i < raw.Length; i++)
+    {
+        if (!raw[i].StartsWith("--"))
+            throw new ArgumentException($"unexpected argument '{raw[i]}' (flags are --name value)");
+        var name = raw[i][2..];
+        if (!knownFlags.Contains(name, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException($"unknown flag --{name}");
+        if (i + 1 >= raw.Length || raw[i + 1].StartsWith("--"))
+            throw new ArgumentException($"flag --{name} is missing its value");
+        map[name] = raw[++i];
+    }
     return map;
 }
 
 string Require(string key) => Get(key) ?? throw new ArgumentException($"missing required argument --{key}");
 string? Get(string key) => args_.TryGetValue(key, out var v) ? v : null;
+
+static void PrintUsage()
+{
+    Console.WriteLine("""
+        PackBuilder — preprocess ConceptNet Numberbatch vectors into a .sempack (docs/DATA.md).
+
+        Usage:
+          dotnet run --project tools/PackBuilder -c Release -- \
+            --source src/Data/numberbatch/numberbatch-5lang.txt \
+            --langs en,es,de,it,fr \
+            --wordlists src/Data/wordlists \
+            --lemmas src/Data/lemmas \
+            --top 50000 \
+            --out src/Data/numberbatch/5lang-common.sempack
+
+        Required:
+          --source <file>     Numberbatch text file (raw or pre-filtered)
+          --langs <l1,l2,..>  languages to keep; order = priority for same-spelling collisions
+          --out <file>        .sempack to write
+
+        Optional:
+          --wordlists <dir>   per-language frequency lists <lang>_50k.txt (hermitdave/FrequencyWords);
+                              missing list = keep ALL of that language's words
+          --lemmas <dir>      per-language lemmatization-<lang>.txt (michmech/lemmatization-lists);
+                              missing list = inflected forms stay
+          --top <n>           frequency cut per language (default 50000). NOTE: capped by the
+                              wordlist file's own length — a _50k list caps the cut at ~50k.
+        """);
+}

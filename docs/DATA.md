@@ -62,6 +62,8 @@ PackBuilder expects, per language:
 
 Both are optional per language — a missing wordlist keeps all of that language's words; a missing lemma list keeps inflected forms.
 
+Note: `--top` is effectively capped by the wordlist's own length — with a `<lang>_50k.txt` list, `--top 100000` still yields at most ~50k words (PackBuilder prints a note when this happens). For a bigger cut, use a longer frequency list (hermitdave also publishes `_full` lists).
+
 ## Future
 
 Real distribution (download-on-demand / a data package) is a release-time concern — see [DESIGN.md](DESIGN.md). For now, fetch the data manually and build packs locally.
