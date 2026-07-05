@@ -68,7 +68,7 @@ path score = Σ step costs + remaining(head, goal)        // + Σ affinity penal
 
 ## 4. Affinities — *where it goes* **[decided]**
 
-- A preference that re-ranks candidates without proposing any (brevity, prefer-common, prefer-letter, prefer-language).
+- A preference that re-ranks candidates without proposing any (brevity, prefer-common, prefer-letter, prefer-language). **Built: `BrevityAffinity`; `FrequencyAffinity` — the register dial** (frequency-ranked wordlist, log-scaled rank; `preferRare` flips plain ↔ arcane; the weight is how hard the register pulls).
 - The "scenic tour through cousin languages" is just a **prefer-language** affinity, not a mode.
 - Affinities are **weighted peer-scorers** added to the navigator's planning score. (Mathematically, "attach to a space" = a peer affinity sharing that space's weight, so there's just one level: stackable peers.)
 

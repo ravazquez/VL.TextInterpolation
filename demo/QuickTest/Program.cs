@@ -76,6 +76,31 @@ foreach (var probe in new[] { "night", "music", "king", "ocean" })
     Console.WriteLine($"  {probe,-8} centered: {string.Join(", ", spaceCentered.Propose(probe, 6))}");
 }
 
+// ── The register dial: FrequencyAffinity slides journeys between plain and arcane ──
+var wordlist = FindFile(Path.Combine("src", "Data", "wordlists", "en_50k.txt"));
+if (wordlist is not null)
+{
+    Console.WriteLine();
+    Console.WriteLine("register dial (semantic gradient + FrequencyAffinity, weight 1):");
+    var registers = new (string Label, WeightedAffinity[] Affinities)[]
+    {
+        ("plain ", new[] { new WeightedAffinity(FrequencyAffinity.Load(wordlist), 1f) }),
+        ("neutral", Array.Empty<WeightedAffinity>()),
+        ("arcane", new[] { new WeightedAffinity(FrequencyAffinity.Load(wordlist, preferRare: true), 1f) }),
+    };
+    var registerOptions = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, Drift: 1.0f);
+
+    foreach (var (from, to) in new[] { ("pencil", "ocean"), ("winter", "music"), ("king", "queen") })
+    {
+        Console.WriteLine($"  {from} → {to}");
+        foreach (var (label, affinities) in registers)
+        {
+            var nav = new Navigator(new[] { new WeightedSpace(spaceRaw, 1f) }, affinities, registerOptions);
+            Console.WriteLine($"    {label}: {string.Join(" → ", nav.Travel(Route.Between(from, to)))}");
+        }
+    }
+}
+
 // ── Sound gradients: PhoneticSpace is now charted, so Gradient travels through SOUND ──
 // English-only chart (all six languages at once muddies the sound line), via the new
 // per-directory Load. Drift lets the TRUE phonetic distance re-rank the on-line pool.
@@ -114,12 +139,14 @@ else
     }
 }
 
-static string? FindEnIpa()
+static string? FindEnIpa() => FindFile(Path.Combine("src", "Data", "ipa-dict", "en_US.txt"));
+
+static string? FindFile(string relative)
 {
     var dir = AppContext.BaseDirectory;
     for (int i = 0; i < 10 && dir is not null; i++)
     {
-        var candidate = Path.Combine(dir, "src", "Data", "ipa-dict", "en_US.txt");
+        var candidate = Path.Combine(dir, relative);
         if (File.Exists(candidate)) return candidate;
         dir = Path.GetDirectoryName(dir);
     }

@@ -64,4 +64,59 @@ public class AffinityTests
         Assert.True(brevity.Penalty("go") < brevity.Penalty("gondola"));
         Assert.Equal(1f, brevity.Penalty("a-very-long-word-indeed"));
     }
+
+    // ── FrequencyAffinity: the register dial ──
+
+    // A fork where the two identical-vector midpoints differ only in frequency rank.
+    private static SemanticSpace RegisterForkSpace()
+    {
+        var mid = new[] { 0.7071f, 0.7071f };
+        var v = new WordVectors();
+        v.Add("start", new[] { 1f, 0f });
+        v.Add("plain", (float[])mid.Clone());
+        v.Add("arcane", (float[])mid.Clone());
+        v.Add("goal", new[] { 0f, 1f });
+        return new SemanticSpace(v, buildIndex: false);
+    }
+
+    private static readonly string[] RankedWords = { "plain", "start", "goal", "arcane" };
+
+    [Theory]
+    [InlineData(TravelMode.Walk)]
+    [InlineData(TravelMode.Gradient)]
+    public void Prefer_common_picks_the_frequent_fork(TravelMode mode)
+    {
+        var nav = new Navigator(
+            new[] { new WeightedSpace(RegisterForkSpace(), 1f) },
+            new[] { new WeightedAffinity(new FrequencyAffinity(RankedWords), 1f) },
+            new NavigatorOptions(Mode: mode));
+
+        var path = nav.Travel(Route.Between("start", "goal"));
+        Assert.Contains("plain", path);
+        Assert.DoesNotContain("arcane", path);
+    }
+
+    [Theory]
+    [InlineData(TravelMode.Walk)]
+    [InlineData(TravelMode.Gradient)]
+    public void Prefer_rare_picks_the_arcane_fork(TravelMode mode)
+    {
+        var nav = new Navigator(
+            new[] { new WeightedSpace(RegisterForkSpace(), 1f) },
+            new[] { new WeightedAffinity(new FrequencyAffinity(RankedWords, preferRare: true), 1f) },
+            new NavigatorOptions(Mode: mode));
+
+        var path = nav.Travel(Route.Between("start", "goal"));
+        Assert.Contains("arcane", path);
+        Assert.DoesNotContain("plain", path);
+    }
+
+    [Fact]
+    public void Rarity_is_rank_ordered_and_unknown_words_are_rarest()
+    {
+        var affinity = new FrequencyAffinity(new[] { "the", "cat", "gondola" });
+        Assert.True(affinity.Penalty("the") < affinity.Penalty("cat"));
+        Assert.True(affinity.Penalty("cat") < affinity.Penalty("gondola"));
+        Assert.Equal(1f, affinity.Penalty("zzyzx")); // off the list = maximally rare
+    }
 }
