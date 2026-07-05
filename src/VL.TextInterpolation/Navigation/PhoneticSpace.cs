@@ -49,5 +49,5 @@ public sealed class PhoneticSpace : ISpace
 
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
-        => Graph.FindNeighbors(word, count).Select(n => n.word);
+        => Graph.FindNeighbors(word, count).Select(n => n.Word);
 }

@@ -1,3 +1,4 @@
+using VL.TextInterpolation.Semantic;
 using System.Runtime.CompilerServices;
 
 namespace VL.TextInterpolation.Phonetics;
@@ -29,7 +30,7 @@ internal class PhoneticGraph
 
     // Cache for computed neighbors. Concurrent: the graph is a process-wide singleton and
     // several TextLerp plans may run FindNeighbors at once (planning can be async).
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<(string word, float distance)>> _neighborCache;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<Neighbor>> _neighborCache;
 
     /// <summary>
     /// Creates a new phonetic graph from the IPA database.
@@ -40,7 +41,7 @@ internal class PhoneticGraph
         _wordToIpa = new Dictionary<string, string>(wordToIpa, StringComparer.OrdinalIgnoreCase);
         _bigramIndex = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         _ipaToWord = new Dictionary<string, string>(StringComparer.Ordinal);
-        _neighborCache = new System.Collections.Concurrent.ConcurrentDictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
+        _neighborCache = new System.Collections.Concurrent.ConcurrentDictionary<string, List<Neighbor>>(StringComparer.OrdinalIgnoreCase);
 
         // Pre-compute vectors for all words
         var wordCount = wordToIpa.Count;
@@ -162,7 +163,7 @@ internal class PhoneticGraph
     /// Finds phonetically similar words (neighbors in the graph).
     /// Two-stage approach: vector distance for fast pre-filtering, then accurate PhoneticDistance.
     /// </summary>
-    public List<(string word, float distance)> FindNeighbors(string word, int maxCount = 50, float maxDistance = 0.5f)
+    public List<Neighbor> FindNeighbors(string word, int maxCount = 50, float maxDistance = 0.5f)
     {
         // Check cache
         var cacheKey = $"{word}:{maxCount}:{maxDistance:F2}";
@@ -226,7 +227,7 @@ internal class PhoneticGraph
         }
 
         // STAGE 3: Accurate PhoneticDistance for final ranking (on filtered set)
-        var neighbors = new List<(string word, float distance)>();
+        var neighbors = new List<Neighbor>();
 
         foreach (var (candidate, idx) in vectorFiltered)
         {
@@ -238,13 +239,13 @@ internal class PhoneticGraph
 
             if (distance <= maxDistance)
             {
-                neighbors.Add((candidate, distance));
+                neighbors.Add(new Neighbor(candidate, distance));
             }
         }
 
         // Sort by distance and limit
         var result = neighbors
-            .OrderBy(n => n.distance)
+            .OrderBy(n => n.Distance)
             .Take(maxCount)
             .ToList();
 
