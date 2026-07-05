@@ -128,6 +128,24 @@ public class SemanticSpaceTests
     }
 
     [Fact]
+    public void Loader_keeps_pos_tagged_terms_instead_of_dropping_them()
+    {
+        // POS-tagged ConceptNet exports use "/c/<lang>/<term>/<pos>"; the term must survive
+        // (first-seen sense wins), not be rejected as a non-word for containing a slash.
+        const string data =
+            "/c/en/cat/n 1 0\n" +
+            "/c/en/cat/v 0.8 0.2\n" +
+            "/c/en/dog 0.9 0.1\n";
+
+        using var reader = new StringReader(data);
+        var vectors = NumberbatchLoader.LoadFrom(reader, languages: new[] { "en" });
+
+        Assert.Equal(2, vectors.Count);
+        Assert.True(vectors.Contains("cat"));
+        Assert.True(vectors.Contains("dog"));
+    }
+
+    [Fact]
     public void Loader_maxWords_caps_the_vocabulary()
     {
         const string data = "/c/en/cat 1 0\n/c/en/dog 0.9 0.1\n/c/en/car 0 1\n";

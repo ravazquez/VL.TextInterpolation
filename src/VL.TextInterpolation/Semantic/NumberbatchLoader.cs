@@ -136,7 +136,9 @@ public static class NumberbatchLoader
 
     private static void ParseKey(string key, out string lang, out string word)
     {
-        // "/c/<lang>/<term>" (multilingual) or a bare term (per-language files, language unknown).
+        // "/c/<lang>/<term>" (multilingual), optionally "/c/<lang>/<term>/<pos>" (POS-tagged
+        // ConceptNet exports — the trailing sense segment is dropped, keeping the term), or a
+        // bare term (per-language files, language unknown).
         if (key.StartsWith("/c/", StringComparison.Ordinal))
         {
             var body = key.Substring(3);
@@ -145,6 +147,8 @@ public static class NumberbatchLoader
             {
                 lang = body[..slash];
                 word = body[(slash + 1)..];
+                int pos = word.IndexOf('/');
+                if (pos > 0) word = word[..pos];
                 return;
             }
 
