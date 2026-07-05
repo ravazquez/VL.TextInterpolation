@@ -29,6 +29,10 @@ Without these files the phonetic engine falls back to a letter-to-sound approxim
     // graphs are cached per directory, spaces over different data coexist):
     var space = PhoneticSpace.Load(@"C:\path\to\ipa-dict");
 
+    // Curated: raw ipa-dict files carry names/fragments; restricting the space to a
+    // curated vocabulary (e.g. a semantic pack's words) gives performance-grade journeys:
+    var curated = PhoneticSpace.Load(@"C:\path\to\ipa-dict", semantic.Vectors.Words);
+
     // Or redirect where the default `new PhoneticSpace()` looks, before first use:
     PhoneticSpace.SetDataPath(@"C:\path\to\ipa-dict");
 

@@ -193,6 +193,37 @@ internal readonly struct PhoneticVector
         LastSound = lastSound;
     }
     
+    /// <summary>Number of coordinate dimensions produced by <see cref="ToCoordinate"/>.</summary>
+    public const int CoordinateDimensions = 16;
+
+    // sqrt of each feature's weight in Distance/DistanceSquared, so plain Euclidean geometry
+    // over ToCoordinate() output equals the weighted feature distance — this is what makes the
+    // vector usable as a CHART (straight-line Gradient travel) and as a distance, coherently.
+    private static readonly float[] s_sqrtWeights =
+    {
+        1.2247449f, 1.2247449f, 1.0954452f, 1.0954452f, 1f, 1.2247449f, // consonant classes
+        1.1401754f, 1.1401754f, 1.1401754f, 1f, 1f, 1f,                 // vowel classes
+        1.7320508f, 1.4142135f, 1.4142135f, 1.2247449f,                 // structural
+    };
+
+    /// <summary>
+    /// The vector as a weight-scaled coordinate: Euclidean distance between two coordinates
+    /// equals <see cref="Distance"/> between the vectors, so the same geometry serves scoring
+    /// and Gradient travel.
+    /// </summary>
+    public float[] ToCoordinate()
+    {
+        var w = s_sqrtWeights;
+        return new[]
+        {
+            Plosives * w[0], Fricatives * w[1], Nasals * w[2], Liquids * w[3],
+            Glides * w[4], Affricates * w[5],
+            HighVowels * w[6], MidVowels * w[7], LowVowels * w[8], FrontVowels * w[9],
+            BackVowels * w[10], RoundedVowels * w[11],
+            Length * w[12], VowelRatio * w[13], FirstConsonant * w[14], LastSound * w[15],
+        };
+    }
+
     /// <summary>
     /// Fast Euclidean distance between two phonetic vectors.
     /// O(1) operation - no string parsing, no dictionary lookups.

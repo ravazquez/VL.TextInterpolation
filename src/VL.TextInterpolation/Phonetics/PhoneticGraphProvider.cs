@@ -44,7 +44,7 @@ internal static class PhoneticGraphProvider
                 if (s_default is not null) return s_default;
                 var dir = s_defaultDataPath ?? AutoDetectDataPath();
                 s_default = dir is not null && Directory.Exists(dir)
-                    ? BuildFromDirectory(dir)
+                    ? BuildFromDirectory(dir, null)
                     : new PhoneticGraph(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
                 return s_default;
             }
@@ -53,17 +53,27 @@ internal static class PhoneticGraphProvider
 
     /// <summary>
     /// A graph over a specific ipa-dict directory (cached per full path). Unlike the default,
-    /// an explicit request fails loudly when the directory is missing.
+    /// an explicit request fails loudly when the directory is missing. An optional
+    /// <paramref name="vocabulary"/> restricts the graph to those words — the curation seam
+    /// (raw ipa-dict files are full of names and fragments; word quality is a DATA decision,
+    /// same rule as the semantic pack pipeline). Curated graphs are not cached.
     /// </summary>
-    public static PhoneticGraph LoadDirectory(string path)
+    public static PhoneticGraph LoadDirectory(string path, IReadOnlyCollection<string>? vocabulary = null)
     {
         string full = Path.GetFullPath(path);
         if (!Directory.Exists(full))
             throw new DirectoryNotFoundException($"IPA data directory not found: {full} (see docs/DATA.md).");
-        return s_byPath.GetOrAdd(full, BuildFromDirectory);
+
+        if (vocabulary is not null)
+        {
+            var allow = vocabulary as ISet<string>
+                ?? new HashSet<string>(vocabulary, StringComparer.OrdinalIgnoreCase);
+            return BuildFromDirectory(full, allow);
+        }
+        return s_byPath.GetOrAdd(full, dir => BuildFromDirectory(dir, null));
     }
 
-    private static PhoneticGraph BuildFromDirectory(string dir)
+    private static PhoneticGraph BuildFromDirectory(string dir, ISet<string>? allow)
     {
         var wordToIpa = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in Directory.GetFiles(dir, "*.txt"))
@@ -71,7 +81,8 @@ internal static class PhoneticGraphProvider
             try
             {
                 foreach (var (word, ipa) in IpaDataLoader.LoadIpaDictFile(file))
-                    wordToIpa.TryAdd(word, ipa); // first file (language) wins for a spelling
+                    if (allow is null || allow.Contains(word))
+                        wordToIpa.TryAdd(word, ipa); // first file (language) wins for a spelling
             }
             catch
             {

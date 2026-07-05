@@ -76,13 +76,62 @@ foreach (var probe in new[] { "night", "music", "king", "ocean" })
     Console.WriteLine($"  {probe,-8} centered: {string.Join(", ", spaceCentered.Propose(probe, 6))}");
 }
 
-static string Journey(SemanticSpace space, string from, string to, NavigatorOptions options)
+// ── Sound gradients: PhoneticSpace is now charted, so Gradient travels through SOUND ──
+// English-only chart (all six languages at once muddies the sound line), via the new
+// per-directory Load. Drift lets the TRUE phonetic distance re-rank the on-line pool.
+Console.WriteLine();
+var enIpa = FindEnIpa();
+if (enIpa is null)
+{
+    Console.WriteLine("phonetic: no en_US.txt IPA data found — skipping sound gradients");
+}
+else
+{
+    sw.Restart();
+    var scratch = Path.Combine(Path.GetTempPath(), "vl-textinterp-ipa-en");
+    Directory.CreateDirectory(scratch);
+    File.Copy(enIpa, Path.Combine(scratch, "en_US.txt"), overwrite: true);
+    // The curation seam: restrict the sound chart to the semantic pack's curated vocabulary
+    // (frequency-cut, lemma-filtered, blocklisted) instead of raw ipa-dict names/fragments.
+    var phonetic = PhoneticSpace.Load(scratch, raw.Vectors.Words);
+    Console.WriteLine($"phonetic chart (en, curated): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
+
+    foreach (var drift in new[] { 0.1f, 1.5f })
+    {
+        var soundOptions = new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 8, MinStep: 0.05f, Drift: drift);
+        Console.WriteLine($"  drift {drift:F1}:");
+        foreach (var (from, to) in new[]
+        {
+            ("night", "love"), ("cat", "dog"), ("fire", "water"),
+            ("king", "queen"), ("whisper", "thunder"),
+        })
+        {
+            sw.Restart();
+            var path = Journey(phonetic, from, to, soundOptions);
+            Console.WriteLine($"    {from} → {to}   ({sw.ElapsedMilliseconds}ms)");
+            Console.WriteLine($"      {path}");
+        }
+    }
+}
+
+static string? FindEnIpa()
+{
+    var dir = AppContext.BaseDirectory;
+    for (int i = 0; i < 10 && dir is not null; i++)
+    {
+        var candidate = Path.Combine(dir, "src", "Data", "ipa-dict", "en_US.txt");
+        if (File.Exists(candidate)) return candidate;
+        dir = Path.GetDirectoryName(dir);
+    }
+    return null;
+}
+
+static string Journey(ICoordinateSpace space, string from, string to, NavigatorOptions options)
 {
     if (space.CoordinateOf(from) is null || space.CoordinateOf(to) is null)
-        return "(word not in pack)";
+        return "(word not charted)";
     var navigator = new Navigator(space, options);
-    var path = navigator.Travel(Route.Between(from, to));
-    return string.Join(" → ", path);
+    return string.Join(" → ", navigator.Travel(Route.Between(from, to)));
 }
 
 static float MeanCos(WordVectors store)

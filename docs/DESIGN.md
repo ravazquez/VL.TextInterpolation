@@ -31,7 +31,7 @@ The crisp tests that keep the categories clean:
 ## 2. Spaces **[decided]**
 
 - A space is `ISpace`: **distance** between two elements (0 = same, 1 = far) + **propose** neighbours. Elements are strings (a character is a length-1 string), so one interface covers character and word spaces alike.
-- Some spaces are **charted** (`ICoordinateSpace`): every element also has a *coordinate*, not just pairwise distances. Semantic charts words by their embedding vectors; Phonetic could chart its feature vectors later. Having a chart is what enables Gradient travel (§3). A space may also be **language-aware** (`ILanguageAware`): it knows which language each element belongs to and feeds the `LanguageResult` (§10).
+- Some spaces are **charted** (`ICoordinateSpace`): every element also has a *coordinate*, not just pairwise distances. Semantic charts words by their embedding vectors; **Phonetic charts them by weight-scaled phonetic-feature vectors** (a *total* chart — unknown words are charted by the same fallback transcription that scores them, so sound-gradients never hit an uncharted endpoint). Having a chart is what enables Gradient travel (§3). Note the phonetic chart is class-counts + first/last sound, order-blind in the middle — sound-gradients read as chant-like drift; a sequence-aware chart is the quality upgrade (§15). A space may also be **language-aware** (`ILanguageAware`): it knows which language each element belongs to and feeds the `LanguageResult` (§10).
 - **Character spaces** (1-D-ish layouts): Alphabet (letter order), Ascii (codepoint order), and room for Keyboard, glyph-shape, …
 - **Word spaces**: Phonetic (sound), Orthographic (spelling), **Glyph (appearance — how words *look*)**, **Semantic (meaning — built, charted, language-aware)**. Orthographic & Glyph share `WeightedEditDistanceSpace` — a dictionary-backed weighted edit distance with a pluggable per-character substitution cost (binary for spelling, glyph-shape distance for appearance via `GlyphSimilarity`, a curated Unicode-confusables table v1 / font-render later).
 - The **element kind is the space's granularity** — a space declares whether it lays out characters or words.
@@ -160,6 +160,7 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 
 - **[open]** alignment merge/split (`I'm→I am`), reflow default, punctuation rule (§7); scoring default tuning (§3).
 - **[open]** computing the agreement signal for a future agreement component (§10) — the cognate-ridge detector.
-- **[open]** gradient refinements: an absolute off-line cap (a hard "corridor" for antipodal pairs), arc (slerp) instead of chord sampling, charting Phonetic via its feature vectors so sound gets Gradient travel too.
+- **[open]** gradient refinements: an absolute off-line cap (a hard "corridor" for antipodal pairs), arc (slerp) instead of chord sampling.
+- **[open]** a sequence-aware phonetic chart (interleaved phoneme-bigram features, à la Parrish's phonetic-similarity vectors, AIIDE 2017) — the current 16-dim class-count chart gives Gradient-through-sound but its middles are order-blind.
 - **[open]** a shared affinity-penalty scale across travel modes — Walk adds penalties to Stride·d², Gradient to raw d, so one weight bites differently per mode (§3, §4).
 - **[open]** data/perf runway: HNSW upgrade for Propose recall/speed, a serialized phonetic pack (~9 s build → ~2 s load), per-language packs generated in one PackBuilder run, sub-step character lerping between path words (§9).

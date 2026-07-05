@@ -1,0 +1,97 @@
+using VL.TextInterpolation.Navigation;
+using Xunit;
+
+namespace VL.TextInterpolation.Tests;
+
+/// <summary>
+/// PhoneticSpace as a charted space (ICoordinateSpace): sound gets Gradient travel.
+/// Runs on the mini IPA fixture (TestSetup points the default data there).
+/// </summary>
+public class PhoneticGradientTests
+{
+    [Fact]
+    public void Phonetic_space_is_charted()
+    {
+        var space = new PhoneticSpace();
+        Assert.IsAssignableFrom<ICoordinateSpace>(space);
+        Assert.Equal(16, space.Dimensions);
+        Assert.True(space.Elements.Count > 0, "fixture data should chart some words");
+    }
+
+    [Fact]
+    public void The_chart_is_total_data_words_and_unknown_words_alike()
+    {
+        var space = new PhoneticSpace();
+
+        var known = space.CoordinateOf("night");     // in the fixture
+        var unknown = space.CoordinateOf("zzyzx");   // certainly not — falls back to rules
+
+        Assert.NotNull(known);
+        Assert.NotNull(unknown);
+        Assert.Equal(space.Dimensions, known!.Length);
+        Assert.Equal(space.Dimensions, unknown!.Length);
+        Assert.Null(space.CoordinateOf(""));
+        Assert.Null(space.CoordinateOf("   "));
+    }
+
+    [Fact]
+    public void Coordinates_agree_with_the_chart_index()
+    {
+        var space = new PhoneticSpace();
+        for (int i = 0; i < space.Elements.Count; i += 7)
+        {
+            var byIndex = space.CoordinateAt(i);
+            var byWord = space.CoordinateOf(space.Elements[i]);
+            Assert.Equal(byIndex, byWord);
+        }
+    }
+
+    [Fact]
+    public void Gradient_travels_through_sound()
+    {
+        // cat /kæt/ → dog /dɔɡ/ across the fixture's ladder of short words.
+        var space = new PhoneticSpace();
+        var navigator = new Navigator(space,
+            new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 6, MinStep: 0f));
+
+        var path = navigator.Travel(Route.Between("cat", "dog"));
+
+        Assert.Equal("cat", path[0]);
+        Assert.Equal("dog", path[^1]);
+        Assert.True(path.Count >= 3, $"expected sound waypoints, got: {string.Join(" → ", path)}");
+        // Every waypoint is a real fixture word (the chart only contains data words).
+        for (int i = 1; i < path.Count - 1; i++)
+            Assert.Contains(path[i], space.Elements);
+        // No repeats.
+        Assert.Equal(path.Count, path.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [SkippableFact]
+    public void Load_with_a_vocabulary_restricts_the_chart_to_curated_words()
+    {
+        var fixture = Path.Combine(AppContext.BaseDirectory, "Resources", "ipa-mini");
+        Skip.IfNot(Directory.Exists(fixture), "mini IPA fixture not present");
+
+        var curated = PhoneticSpace.Load(fixture, new[] { "cat", "dog", "cot", "cog" });
+
+        Assert.Equal(4, curated.Elements.Count);
+        Assert.Contains("cat", curated.Elements);
+        Assert.DoesNotContain("night", curated.Elements); // in the data, not in the vocabulary
+        // Curated space still proposes only curated words.
+        Assert.All(curated.Propose("cat", 10), w => Assert.Contains(w, curated.Elements));
+    }
+
+    [Fact]
+    public void Gradient_reaches_an_uncharted_endpoint_via_the_total_chart()
+    {
+        // "mog" is not in the fixture; the fallback transcription still charts it,
+        // so the gradient must plan rather than throw or degenerate.
+        var space = new PhoneticSpace();
+        var navigator = new Navigator(space,
+            new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 5, MinStep: 0f));
+
+        var path = navigator.Travel(Route.Between("cat", "mog"));
+        Assert.Equal("cat", path[0]);
+        Assert.Equal("mog", path[^1]);
+    }
+}

@@ -3,7 +3,7 @@ namespace VL.TextInterpolation.Navigation;
 /// <summary>
 /// A space whose elements also have coordinates — an actual position for every element, not just
 /// pairwise distances (docs/DESIGN.md §2). Semantic charts words by their embedding vectors;
-/// Phonetic could chart its feature vectors later. Coordinates are what enable
+/// Phonetic by its weight-scaled feature vectors. Coordinates are what enable
 /// <see cref="TravelMode.Gradient"/>: the navigator can draw the straight line from A to B
 /// through the space and pick the elements that lie along it.
 /// </summary>

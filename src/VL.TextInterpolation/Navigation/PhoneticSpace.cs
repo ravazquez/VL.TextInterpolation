@@ -10,9 +10,13 @@ namespace VL.TextInterpolation.Navigation;
 /// <see cref="Load"/> builds a space over a specific ipa-dict directory, so spaces over
 /// different data coexist. Without data the space still scores (verified-table + letter-to-
 /// sound fallback) but proposes nothing — same honest-absence rule as <see cref="SemanticSpace"/>.
+/// A charted space (<see cref="ICoordinateSpace"/>): every word has a phonetic-feature
+/// coordinate, so <see cref="TravelMode.Gradient"/> can follow the straight line through
+/// SOUND — the sonic sibling of the meaning-gradient. The chart is total (unknown words are
+/// charted by the same fallback transcription that scores them).
 /// Sibling to Orthographic (spelling), Glyph (appearance), and Semantic (meaning).
 /// </summary>
-public sealed class PhoneticSpace : ISpace
+public sealed class PhoneticSpace : ISpace, ICoordinateSpace
 {
     private PhoneticGraph? _graph; // null = the shared default, resolved lazily on first use
 
@@ -25,9 +29,12 @@ public sealed class PhoneticSpace : ISpace
     /// Creates the space over a specific ipa-dict data directory — the phonetic sibling of
     /// <see cref="SemanticSpace.Load"/>. Graphs are cached per directory, so loading the same
     /// data twice is free; loading different directories gives independent spaces.
+    /// An optional <paramref name="vocabulary"/> restricts the space to those words — the
+    /// curation seam: raw ipa-dict files carry names/fragments, so pass a curated wordlist
+    /// (e.g. a semantic pack's <c>Vectors.Words</c>) for performance-grade journeys.
     /// </summary>
-    public static PhoneticSpace Load(string dataDirectory)
-        => new(PhoneticGraphProvider.LoadDirectory(dataDirectory));
+    public static PhoneticSpace Load(string dataDirectory, IReadOnlyCollection<string>? vocabulary = null)
+        => new(PhoneticGraphProvider.LoadDirectory(dataDirectory, vocabulary));
 
     /// <summary>
     /// Points the DEFAULT data set (used by the parameterless constructor) at an ipa-dict
@@ -50,4 +57,18 @@ public sealed class PhoneticSpace : ISpace
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
         => Graph.FindNeighbors(word, count).Select(n => n.Word);
+
+    // ── ICoordinateSpace: the chart that enables TravelMode.Gradient through sound ──
+
+    /// <inheritdoc />
+    public int Dimensions => PhoneticVector.CoordinateDimensions;
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> Elements => Graph.Words;
+
+    /// <inheritdoc />
+    public float[]? CoordinateOf(string element) => Graph.CoordinateOf(element);
+
+    /// <inheritdoc />
+    public float[] CoordinateAt(int index) => Graph.CoordinateAt(index);
 }
