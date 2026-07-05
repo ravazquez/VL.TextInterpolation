@@ -101,6 +101,23 @@ if (wordlist is not null)
     }
 }
 
+// ── Waypoint routing: extra anchors the journey must pass through (DESIGN §8) ──
+Console.WriteLine();
+Console.WriteLine("waypoints (semantic gradient, cat → dog):");
+var wpOptions = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 6);
+foreach (var via in new[] { Array.Empty<string>(), new[] { "night" }, new[] { "music", "ocean" } })
+{
+    var lerp = new VL.TextInterpolation.TextLerp("cat", "dog",
+        new Navigator(spaceRaw, wpOptions), waypoints: via);
+    var seen = new List<string>();
+    for (int i = 0; i <= 400; i++)
+    {
+        var t = lerp.Sample(i / 400f).Text;
+        if (seen.Count == 0 || seen[^1] != t) seen.Add(t);
+    }
+    Console.WriteLine($"  via [{string.Join(", ", via)}]: {string.Join(" → ", seen)}");
+}
+
 // ── Sound gradients: PhoneticSpace is now charted, so Gradient travels through SOUND ──
 // English-only chart (all six languages at once muddies the sound line), via the new
 // per-directory Load. Drift lets the TRUE phonetic distance re-rank the on-line pool.

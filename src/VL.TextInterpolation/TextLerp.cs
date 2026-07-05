@@ -36,8 +36,15 @@ public sealed class TextLerp
     /// Optional stack of behaviors shaping each element's local progress (stagger, wave, shuffle,
     /// typewriter — docs/DESIGN.md §5). Applied in order; null = all elements move together.
     /// </param>
+    /// <param name="waypoints">
+    /// Optional anchor elements every travelling pair must pass through, in order (docs/DESIGN.md
+    /// §8 — extra anchors on the route): "cat → dog via night" journeys cat…night…dog. Each
+    /// waypoint is one element at the navigator's granularity (a word, or a character). Pairs
+    /// that don't travel (identical source and target) stay put; appear/disappear tracks are
+    /// unaffected. Null/empty = direct A→B.
+    /// </param>
     public TextLerp(string source, string target, Navigator navigator, IAligner? aligner = null,
-        IReadOnlyList<IBehavior>? behaviors = null)
+        IReadOnlyList<IBehavior>? behaviors = null, IReadOnlyList<string>? waypoints = null)
     {
         Source = source ?? string.Empty;
         Target = target ?? string.Empty;
@@ -51,13 +58,16 @@ public sealed class TextLerp
         aligner ??= new OrderedAligner(substituteCost: navigator.Distance);
         var tracks = aligner.Align(sourceUnits, targetUnits);
 
+        var via = waypoints?.Where(w => !string.IsNullOrWhiteSpace(w)).ToArray();
+
         var plans = new List<TrackPlan>(tracks.Count);
         foreach (var track in tracks)
         {
-            // Plan each track's route once. Paired tracks run the navigator; appear/disappear
-            // are single-element tracks revealed/hidden over progress.
+            // Plan each track's route once. Paired tracks run the navigator (through the
+            // waypoints when the pair actually travels); appear/disappear are single-element
+            // tracks revealed/hidden over progress.
             IReadOnlyList<string> path = track.IsPaired
-                ? navigator.Travel(Route.Between(track.Source!, track.Target!))
+                ? navigator.Travel(RouteFor(track, via))
                 : new[] { track.Source ?? track.Target! };
 
             plans.Add(new TrackPlan(track, path, ArrivalTimes(path, navigator)));
@@ -139,6 +149,14 @@ public sealed class TextLerp
             arrival[i] /= total;
         return arrival;
     }
+
+    // Waypoints detour only pairs that actually travel — "the"→"the" must not take a
+    // round trip through the waypoints while the words around it journey.
+    private static Route RouteFor(Track track, IReadOnlyList<string>? via)
+        => via is { Count: > 0 } &&
+           !string.Equals(track.Source, track.Target, StringComparison.OrdinalIgnoreCase)
+            ? Route.Via(track.Source!, via, track.Target!)
+            : Route.Between(track.Source!, track.Target!);
 
     private static IReadOnlyList<string> Tokenize(string text, Granularity granularity)
     {

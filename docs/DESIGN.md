@@ -99,10 +99,10 @@ This is why `Wave`/`Shuffle`/`Typewriter`/`Fade` are **not a separate "effects" 
 
 **[open]** many-to-one / one-to-many merge-split (`I'm→I am`); the reflow default; punctuation-as-unit rule.
 
-## 8. Targets, routes, wanderer **[deferred build; seam kept now]**
+## 8. Targets, routes, wanderer **[routes built; wanderer deferred]**
 
 - **The target is a scorer** (the keystone seam): `WordGoal` aims at a word; an open `WandererGoal` has no pull. The navigator never assumes the target is a word — it just asks for "remaining" cost.
-- **Route** — an ordered list of anchor words the path must hit. A→B is two anchors; waypoints are extra anchors. (A route parameter, not a space.)
+- **Route** — an ordered list of anchor words the path must hit. A→B is two anchors; waypoints are extra anchors. (A route parameter, not a space.) **Built end-to-end:** `Route.Via` at the navigator, and a `waypoints` parameter on `TextLerp` — every *travelling* pair detours through the waypoints in order; identical pairs and appear/disappear tracks stay put.
 - **Extrapolation past 1** = the wanderer kicking in past the endpoint; **progress** then means distance travelled, not start→end.
 - Build A→B first; keep the goal-as-scorer seam so condition-targets / wanderer come cheap.
 
