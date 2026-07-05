@@ -9,7 +9,7 @@ namespace VL.TextInterpolation.Phonetics;
 /// 16 floats = 64 bytes, cache-line friendly for batch operations.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-public readonly struct PhoneticVector
+internal readonly struct PhoneticVector
 {
     // Phoneme class counts (normalized to 0-1 range)
     

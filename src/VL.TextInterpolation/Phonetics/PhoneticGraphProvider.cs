@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Phonetics;
 /// Provides global access to the phonetic graph for pathfinding between any words.
 /// Lazily initializes the graph from IPA data files.
 /// </summary>
-public static class PhoneticGraphProvider
+internal static class PhoneticGraphProvider
 {
     private static PhoneticGraph? _graph;
     private static readonly object _lock = new();

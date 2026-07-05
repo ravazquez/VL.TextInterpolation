@@ -15,7 +15,7 @@ namespace VL.TextInterpolation.Phonetics;
 /// costs are variable based on phonetic similarity rather than being binary.
 /// </para>
 /// </summary>
-public class PhoneticDistance
+internal class PhoneticDistance
 {
     // ═══════════════════════════════════════════════════════════════════════════
     // CONSONANT FEATURES

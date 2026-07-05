@@ -16,7 +16,7 @@ namespace VL.TextInterpolation.Phonetics;
 /// instead of O(n*m) Levenshtein-based distance. This enables real-time lookups.
 /// </para>
 /// </summary>
-public class PhoneticGraph
+internal class PhoneticGraph
 {
     private readonly Dictionary<string, string> _wordToIpa;
     private readonly Dictionary<string, List<string>> _bigramIndex; // a word adds each bigram once, so no dupes

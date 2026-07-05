@@ -30,4 +30,11 @@ public sealed class PhoneticSpace : ISpace
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
         => PhoneticGraphProvider.FindNeighbors(word, count).Select(n => n.word);
+
+    /// <summary>
+    /// Points the phonetic engine at an ipa-dict data directory, before first use
+    /// (docs/DATA.md). Global: the IPA graph is a process-wide resource shared by
+    /// every <see cref="PhoneticSpace"/>.
+    /// </summary>
+    public static void SetDataPath(string path) => PhoneticGraphProvider.SetDataPath(path);
 }

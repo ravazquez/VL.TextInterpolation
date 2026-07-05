@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using VL.TextInterpolation.Phonetics;
+using VL.TextInterpolation.Navigation;
 
 namespace VL.TextInterpolation.Tests;
 
@@ -16,6 +16,6 @@ internal static class TestSetup
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "Resources", "ipa-mini");
         if (Directory.Exists(dir))
-            PhoneticGraphProvider.SetDataPath(dir);
+            PhoneticSpace.SetDataPath(dir);
     }
 }

@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Phonetics;
 /// 1. Lookup in known IPA database
 /// 2. Rule-based fallback (Spanish-like, the most regular orthography)
 /// </summary>
-public class IpaTranscriber
+internal class IpaTranscriber
 {
     private readonly Dictionary<string, string> _ipaDatabase;
 

@@ -25,7 +25,7 @@ Format is the ipa-dict TSV: `word` then a tab then `/ipa/, /ipa2/`.
 
 Without these files the phonetic engine falls back to rule-based transcription (works, lower quality). To load data from another location at runtime, before first use:
 
-    PhoneticGraphProvider.SetDataPath(@"C:\path\to\ipa-dict");
+    PhoneticSpace.SetDataPath(@"C:\path\to\ipa-dict");
 
 ## Semantic embeddings (SemanticSpace)
 

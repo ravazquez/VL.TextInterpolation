@@ -19,7 +19,7 @@ namespace VL.TextInterpolation.Phonetics;
 /// - Open IPA datasets on GitHub
 /// </para>
 /// </summary>
-public static class IpaDataLoader
+internal static class IpaDataLoader
 {
     // CMU ARPAbet to IPA mapping
     private static readonly Dictionary<string, string> ArpabetToIpa = new(StringComparer.OrdinalIgnoreCase)
