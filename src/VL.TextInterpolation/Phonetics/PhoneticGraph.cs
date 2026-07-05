@@ -27,8 +27,9 @@ public class PhoneticGraph
     private readonly PhoneticVector[] _vectors;    // Index -> pre-computed vector
     private readonly Dictionary<string, int> _wordToIndex; // word -> index
 
-    // Cache for computed neighbors
-    private readonly Dictionary<string, List<(string word, float distance)>> _neighborCache;
+    // Cache for computed neighbors. Concurrent: the graph is a process-wide singleton and
+    // several TextLerp plans may run FindNeighbors at once (planning can be async).
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<(string word, float distance)>> _neighborCache;
 
     /// <summary>
     /// Creates a new phonetic graph from the IPA database.
@@ -39,7 +40,7 @@ public class PhoneticGraph
         _wordToIpa = new Dictionary<string, string>(wordToIpa, StringComparer.OrdinalIgnoreCase);
         _bigramIndex = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         _ipaToWord = new Dictionary<string, string>(StringComparer.Ordinal);
-        _neighborCache = new Dictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
+        _neighborCache = new System.Collections.Concurrent.ConcurrentDictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
 
         // Pre-compute vectors for all words
         var wordCount = wordToIpa.Count;
