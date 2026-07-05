@@ -19,7 +19,7 @@ using VL.TextInterpolation.Semantic;
 //   wordlists/<lang>_50k.txt        frequency-ranked "word count" lines (hermitdave/FrequencyWords)
 //   lemmas/lemmatization-<lang>.txt "lemma<TAB>form" lines (michmech/lemmatization-lists)
 
-string[] knownFlags = { "source", "langs", "out", "wordlists", "lemmas", "top", "center" };
+string[] knownFlags = { "source", "langs", "out", "wordlists", "lemmas", "top", "center", "exclude" };
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
@@ -30,7 +30,7 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 Dictionary<string, string> args_;
 string source, output;
 string[] langs;
-string? wordlistDir, lemmaDir;
+string? wordlistDir, lemmaDir, excludeFile;
 int top, center;
 try
 {
@@ -40,6 +40,7 @@ try
     output = Require("out");
     wordlistDir = Get("wordlists");
     lemmaDir = Get("lemmas");
+    excludeFile = Get("exclude");
     top = Get("top") is { } t
         ? int.TryParse(t, out var parsed) && parsed > 0
             ? parsed
@@ -59,6 +60,8 @@ try
         throw new ArgumentException($"--wordlists directory not found: {wordlistDir}");
     if (lemmaDir is not null && !Directory.Exists(lemmaDir))
         throw new ArgumentException($"--lemmas directory not found: {lemmaDir}");
+    if (excludeFile is not null && !File.Exists(excludeFile))
+        throw new ArgumentException($"--exclude file not found: {excludeFile}");
 }
 catch (ArgumentException e)
 {
@@ -125,13 +128,27 @@ if (wordlistDir is not null)
     }
 }
 
-// 2. Load the matching vectors (language priority = the order given in --langs).
+// 2. The blocklist: words vetoed outright, any language (junk tokens, slurs).
+IReadOnlySet<string>? exclude = null;
+if (excludeFile is not null)
+{
+    var vetoed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var line in File.ReadLines(excludeFile))
+    {
+        var word = line.Trim();
+        if (word.Length > 0 && !word.StartsWith('#')) vetoed.Add(word);
+    }
+    exclude = vetoed;
+    Console.WriteLine($"  blocklist: {vetoed.Count:N0} words vetoed ({excludeFile})");
+}
+
+// 3. Load the matching vectors (language priority = the order given in --langs).
 Console.WriteLine($"loading vectors from {source} ...");
-var vectors = NumberbatchLoader.Load(source, langs, wordsByLanguage: allowlists);
+var vectors = NumberbatchLoader.Load(source, langs, wordsByLanguage: allowlists, exclude: exclude);
 Console.WriteLine($"  {vectors.Count:N0} vectors in {sw.Elapsed.TotalSeconds:F0}s " +
     $"({string.Join(", ", langs.Select(l => $"{l}:{CountLang(vectors, l):N0}"))})");
 
-// 3. Optional post-processing: mean-center + remove top principal components
+// 4. Optional post-processing: mean-center + remove top principal components
 //    (all-but-the-top, Mu & Viswanath 2018) — sharpens neighbours and gradient midpoints.
 if (center > 0)
 {
@@ -140,7 +157,7 @@ if (center > 0)
     Console.WriteLine($"centered (removed top {center} components) in {sw.Elapsed.TotalSeconds:F1}s");
 }
 
-// 4. Build the index and save the pack.
+// 5. Build the index and save the pack.
 sw.Restart();
 var index = new IvfIndex(vectors);
 Console.WriteLine($"built index in {sw.Elapsed.TotalSeconds:F1}s");
@@ -206,5 +223,7 @@ static void PrintUsage()
                               wordlist file's own length — a _50k list caps the cut at ~50k.
           --center <n>        remove the common mean + top n principal components before
                               indexing (all-but-the-top; try 3 for 300-dim vectors; default 0 = off)
+          --exclude <file>    blocklist: one word per line (# comments), vetoed in every
+                              language — junk tokens, slurs; see tools/PackBuilder/blocklist.txt
         """);
 }

@@ -146,6 +146,24 @@ public class SemanticSpaceTests
     }
 
     [Fact]
+    public void Loader_exclude_vetoes_words_in_every_language()
+    {
+        const string data =
+            "/c/en/cat 1 0\n" +
+            "/c/en/junk 0.9 0.1\n" +
+            "/c/es/junk 0.8 0.2\n" +
+            "/c/es/gato 0.95 0.05\n";
+
+        var veto = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "junk" };
+        using var reader = new StringReader(data);
+        var vectors = NumberbatchLoader.LoadFrom(reader, exclude: veto);
+
+        Assert.True(vectors.Contains("cat"));
+        Assert.True(vectors.Contains("gato"));
+        Assert.False(vectors.Contains("junk")); // vetoed in en AND es
+    }
+
+    [Fact]
     public void Loader_maxWords_caps_the_vocabulary()
     {
         const string data = "/c/en/cat 1 0\n/c/en/dog 0.9 0.1\n/c/en/car 0 1\n";

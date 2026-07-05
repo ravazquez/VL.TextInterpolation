@@ -29,15 +29,20 @@ public static class NumberbatchLoader
     /// than engine code.
     /// </param>
     /// <param name="singleWordsOnly">Drop ConceptNet's multi-word concept nodes and named entities (e.g. <c>pet_animal</c>) — keep only single all-letter words. Default true.</param>
+    /// <param name="exclude">
+    /// Optional blocklist: words never loaded, in any language (junk tokens, slurs — the
+    /// curation veto; see the PackBuilder tool's --exclude).
+    /// </param>
     public static WordVectors Load(
         string path,
         IReadOnlyList<string>? languages = null,
         int? maxWords = null,
         IReadOnlyDictionary<string, ISet<string>>? wordsByLanguage = null,
-        bool singleWordsOnly = true)
+        bool singleWordsOnly = true,
+        IReadOnlySet<string>? exclude = null)
     {
         using var reader = new StreamReader(path);
-        return LoadFrom(reader, languages, maxWords, wordsByLanguage, singleWordsOnly);
+        return LoadFrom(reader, languages, maxWords, wordsByLanguage, singleWordsOnly, exclude);
     }
 
     /// <summary>Loads embeddings from a reader (Numberbatch text format). See <see cref="Load"/>.</summary>
@@ -46,7 +51,8 @@ public static class NumberbatchLoader
         IReadOnlyList<string>? languages = null,
         int? maxWords = null,
         IReadOnlyDictionary<string, ISet<string>>? wordsByLanguage = null,
-        bool singleWordsOnly = true)
+        bool singleWordsOnly = true,
+        IReadOnlySet<string>? exclude = null)
     {
         var priority = BuildPriority(languages);
         var vectors = new WordVectors();
@@ -81,6 +87,9 @@ public static class NumberbatchLoader
                 continue; // language not requested
 
             if (singleWordsOnly && !IsSingleWord(word))
+                continue;
+
+            if (exclude is not null && exclude.Contains(word))
                 continue;
 
             if (wordsByLanguage is not null &&

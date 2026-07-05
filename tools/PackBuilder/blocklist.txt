@@ -1,0 +1,23 @@
+# PackBuilder blocklist — words vetoed from every language when building a pack
+# (pass with --exclude tools/PackBuilder/blocklist.txt). One word per line.
+#
+# This is the curation veto: subtitle-derived frequency lists leak junk tokens,
+# and a live performance must never route through a slur. Seeded with what real
+# journey runs surfaced (2026-07-06); extend to taste — it's your vocabulary.
+
+# slurs / words unusable in a performance context
+coon
+
+# fragments & abbreviations (subtitle noise that survives the letter filter)
+jiu
+mt
+tele
+
+# loanword fragments (appear as standalone "words" in the en vocabulary)
+sotto
+
+# informal spelling variants (near-duplicates of the real word)
+nite
+
+# derivational clutter (waypoints that read as noise, not concepts — tune to taste)
+hotties
