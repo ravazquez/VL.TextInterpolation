@@ -9,8 +9,9 @@ namespace VL.TextInterpolation.Navigation;
 public interface IGoal
 {
     /// <summary>
-    /// The concrete target word, if this goal has one — used for graceful arrival
-    /// (the navigator always offers the anchor as a candidate). Null for open-ended goals.
+    /// The concrete target word, if this goal has one — used for graceful arrival (when the
+    /// walk can't reach the goal through real neighbours, the navigator appends the anchor
+    /// as the final jump). Null for open-ended goals.
     /// </summary>
     string? Anchor { get; }
 

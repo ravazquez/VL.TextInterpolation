@@ -161,4 +161,5 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 - **[open]** alignment merge/split (`I'm→I am`), reflow default, punctuation rule (§7); scoring default tuning (§3).
 - **[open]** computing the agreement signal for a future agreement component (§10) — the cognate-ridge detector.
 - **[open]** gradient refinements: an absolute off-line cap (a hard "corridor" for antipodal pairs), arc (slerp) instead of chord sampling, charting Phonetic via its feature vectors so sound gets Gradient travel too.
+- **[open]** a shared affinity-penalty scale across travel modes — Walk adds penalties to Stride·d², Gradient to raw d, so one weight bites differently per mode (§3, §4).
 - **[open]** data/perf runway: HNSW upgrade for Propose recall/speed, a serialized phonetic pack (~9 s build → ~2 s load), per-language packs generated in one PackBuilder run, sub-step character lerping between path words (§9).

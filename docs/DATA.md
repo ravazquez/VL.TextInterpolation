@@ -23,8 +23,13 @@ The engine auto-loads every `*.txt` it finds there. These are the files the proj
 
 Format is the ipa-dict TSV: `word` then a tab then `/ipa/, /ipa2/`.
 
-Without these files the phonetic engine falls back to rule-based transcription (works, lower quality). To load data from another location at runtime, before first use:
+Without these files the phonetic engine falls back to a letter-to-sound approximation (distance still works, lower quality; no proposals). To use data from another location:
 
+    // A space over specific data (the phonetic sibling of SemanticSpace.Load;
+    // graphs are cached per directory, spaces over different data coexist):
+    var space = PhoneticSpace.Load(@"C:\path\to\ipa-dict");
+
+    // Or redirect where the default `new PhoneticSpace()` looks, before first use:
     PhoneticSpace.SetDataPath(@"C:\path\to\ipa-dict");
 
 ## Semantic embeddings (SemanticSpace)

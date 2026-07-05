@@ -33,7 +33,6 @@ public sealed partial class HunspellDictionaryProvider : IWordDictionaryProvider
         
         var words = ReadHunspellWords(path, options);
         var (language, region) = ParseLanguageFromPath(path);
-        var affPath = Path.ChangeExtension(path, ".aff");
 
         return new HashSetDictionary(
             words,
