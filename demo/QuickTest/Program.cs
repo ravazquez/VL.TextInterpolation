@@ -155,21 +155,27 @@ else
     var phonetic = PhoneticSpace.Load(scratch, raw.Vectors.Words);
     Console.WriteLine($"phonetic chart (en, curated): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
 
-    foreach (var drift in new[] { 0.1f, 1.5f })
+    // Walk is the sound-MORPH tool: the alignment-based phonetic distance makes each step a
+    // near-single-sound edit (night → nice → knife → … → love). Gradient over the chart is a
+    // different aesthetic — sound-texture DRIFT along the line.
+    var soundMorph = new NavigatorOptions(Mode: TravelMode.Walk,
+        BeamWidth: 16, Stride: 3f, MinStep: 0.02f, ProposalsPerStep: 32, StepBudget: 16, Drift: 0.15f);
+    var soundDrift = new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 8, MinStep: 0.05f, Drift: 0.5f);
+
+    foreach (var (from, to) in new[]
     {
-        var soundOptions = new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 8, MinStep: 0.05f, Drift: drift);
-        Console.WriteLine($"  drift {drift:F1}:");
-        foreach (var (from, to) in new[]
-        {
-            ("night", "love"), ("cat", "dog"), ("fire", "water"),
-            ("king", "queen"), ("whisper", "thunder"),
-        })
-        {
-            sw.Restart();
-            var path = Journey(phonetic, from, to, soundOptions);
-            Console.WriteLine($"    {from} → {to}   ({sw.ElapsedMilliseconds}ms)");
-            Console.WriteLine($"      {path}");
-        }
+        ("night", "love"), ("cat", "dog"), ("fire", "water"),
+        ("king", "queen"), ("whisper", "thunder"),
+    })
+    {
+        sw.Restart();
+        var morph = Journey(phonetic, from, to, soundMorph);
+        var morphMs = sw.ElapsedMilliseconds;
+        sw.Restart();
+        var drift = Journey(phonetic, from, to, soundDrift);
+        Console.WriteLine($"  {from} → {to}");
+        Console.WriteLine($"    morph (Walk, {morphMs}ms):     {morph}");
+        Console.WriteLine($"    drift (Gradient, {sw.ElapsedMilliseconds}ms): {drift}");
     }
 }
 
