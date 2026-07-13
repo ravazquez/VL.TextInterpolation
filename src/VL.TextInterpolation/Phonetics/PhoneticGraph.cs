@@ -70,26 +70,26 @@ internal class PhoneticGraph
     /// </summary>
     public int WordCount => _wordToIpa.Count;
 
-    // ── The chart (docs/DESIGN.md §2): weight-scaled feature coordinates per word ──
+    // ── The chart (docs/DESIGN.md §2): sequence-aware feature-bigram coordinates per word ──
 
-    private float[][]? _coordinates; // built lazily on first Gradient use; ~64B/word
+    private float[][]? _coordinates; // built lazily on first Gradient use
 
     /// <summary>All words, index-aligned with <see cref="CoordinateAt"/>.</summary>
     public IReadOnlyList<string> Words => _wordList;
 
-    /// <summary>The coordinate of word <paramref name="index"/> (see <see cref="PhoneticVector.ToCoordinate"/>).</summary>
+    /// <summary>The coordinate of word <paramref name="index"/> (see <see cref="PhoneticCoordinate"/>).</summary>
     public float[] CoordinateAt(int index) => Coordinates[index];
 
     /// <summary>
-    /// The coordinate for any word: its precomputed vector when the data covers it, else one
-    /// computed from the same transcription <see cref="Distance"/> would use — the phonetic
-    /// chart is total, so Gradient travel works even for endpoints outside the data.
+    /// The coordinate for any word: from its data transcription when covered, else from the
+    /// same fallback transcription <see cref="Distance"/> would use — the phonetic chart is
+    /// total, so Gradient travel works even for endpoints outside the data.
     /// </summary>
     public float[]? CoordinateOf(string word)
     {
         if (string.IsNullOrWhiteSpace(word)) return null;
         if (_wordToIndex.TryGetValue(word, out var index)) return Coordinates[index];
-        return new PhoneticVector(TranscriptionOf(word)).ToCoordinate();
+        return PhoneticCoordinate.Of(TranscriptionOf(word));
     }
 
     private float[][] Coordinates
@@ -97,8 +97,8 @@ internal class PhoneticGraph
         get
         {
             if (_coordinates is { } ready) return ready;
-            var built = new float[_vectors.Length][];
-            Parallel.For(0, _vectors.Length, i => built[i] = _vectors[i].ToCoordinate());
+            var built = new float[_wordList.Length][];
+            Parallel.For(0, _wordList.Length, i => built[i] = PhoneticCoordinate.Of(TranscriptionOf(_wordList[i])));
             return _coordinates ??= built; // benign race: identical content, one array wins
         }
     }

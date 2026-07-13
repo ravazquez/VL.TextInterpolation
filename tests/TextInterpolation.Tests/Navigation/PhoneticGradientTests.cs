@@ -14,8 +14,35 @@ public class PhoneticGradientTests
     {
         var space = new PhoneticSpace();
         Assert.IsAssignableFrom<ICoordinateSpace>(space);
-        Assert.Equal(16, space.Dimensions);
+        Assert.Equal(VL.TextInterpolation.Phonetics.PhoneticCoordinate.Dimensions, space.Dimensions);
         Assert.True(space.Elements.Count > 0, "fixture data should chart some words");
+    }
+
+    [Fact]
+    public void The_chart_hears_order_not_just_ingredients()
+    {
+        // /naɪt/ and /taɪn/ contain the same sounds in reverse; a bag-of-classes chart calls
+        // them identical, the sequence-aware chart must not.
+        var night = VL.TextInterpolation.Phonetics.PhoneticCoordinate.Of("naɪt");
+        var reversed = VL.TextInterpolation.Phonetics.PhoneticCoordinate.Of("taɪn");
+        var same = VL.TextInterpolation.Phonetics.PhoneticCoordinate.Of("naɪt");
+
+        Assert.Equal(night, same); // deterministic
+        float apart = Euclidean(night, reversed);
+        Assert.True(apart > 0.2f, $"reversed word should sit elsewhere on the chart (distance {apart:F3})");
+
+        // A rhyme (light /laɪt/) sits nearer to night than an unrelated word (fog /fɑɡ/).
+        var light = VL.TextInterpolation.Phonetics.PhoneticCoordinate.Of("laɪt");
+        var fog = VL.TextInterpolation.Phonetics.PhoneticCoordinate.Of("fɑɡ");
+        Assert.True(Euclidean(night, light) < Euclidean(night, fog),
+            "a rhyme should be nearer on the chart than an unrelated word");
+    }
+
+    private static float Euclidean(float[] a, float[] b)
+    {
+        float sum = 0;
+        for (int i = 0; i < a.Length; i++) { float d = a[i] - b[i]; sum += d * d; }
+        return MathF.Sqrt(sum);
     }
 
     [Fact]

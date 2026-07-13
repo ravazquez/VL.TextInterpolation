@@ -61,7 +61,7 @@ public sealed class PhoneticSpace : ISpace, ICoordinateSpace
     // ── ICoordinateSpace: the chart that enables TravelMode.Gradient through sound ──
 
     /// <inheritdoc />
-    public int Dimensions => PhoneticVector.CoordinateDimensions;
+    public int Dimensions => PhoneticCoordinate.Dimensions;
 
     /// <inheritdoc />
     public IReadOnlyList<string> Elements => Graph.Words;
