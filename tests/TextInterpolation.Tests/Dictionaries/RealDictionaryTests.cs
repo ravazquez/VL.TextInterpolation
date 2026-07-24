@@ -14,7 +14,7 @@ public class RealDictionaryTests
     private static readonly string DictPath = Path.Combine(
         AppContext.BaseDirectory, "..", "..", "..", "Resources", "Dictionaries");
     private static readonly string IpaPath = Path.Combine(
-        AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "ipa-dict");
+        AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "processed", "ipa-dict");
 
     public RealDictionaryTests(ITestOutputHelper output)
     {
