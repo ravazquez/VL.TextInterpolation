@@ -26,7 +26,7 @@ Show("Deep mix (spelling + sound)  the cat → the dog",
     new TextLerp("the cat", "the dog", mix));
 
 // Semantic (meaning) — only when ConceptNet Numberbatch data is present (see docs/DATA.md).
-var numberbatchDemo = Path.Combine("src", "Data", "numberbatch", "numberbatch-demo.txt");
+var numberbatchDemo = Path.Combine("src", "Data", "processed", "numberbatch", "numberbatch-demo.txt");
 if (File.Exists(numberbatchDemo))
 {
     var vectors = NumberbatchLoader.Load(numberbatchDemo);
@@ -37,7 +37,7 @@ if (File.Exists(numberbatchDemo))
 }
 else
 {
-    Console.WriteLine("Semantic (word space) — drop ConceptNet Numberbatch data in src/Data/numberbatch/ (see docs/DATA.md)");
+    Console.WriteLine("Semantic (word space) — drop ConceptNet Numberbatch data in src/Data/processed/numberbatch/ (see docs/DATA.md)");
 }
 Console.WriteLine();
 

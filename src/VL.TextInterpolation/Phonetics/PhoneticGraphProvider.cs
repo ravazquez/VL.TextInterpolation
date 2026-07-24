@@ -123,13 +123,13 @@ internal static class PhoneticGraphProvider
             var dir = assemblyDir;
             for (int i = 0; i < 10 && dir is not null; i++)
             {
-                candidates.Add(Path.Combine(dir, "Data", "ipa-dict"));
-                candidates.Add(Path.Combine(dir, "src", "Data", "ipa-dict"));
+                candidates.Add(Path.Combine(dir, "Data", "processed", "ipa-dict"));
+                candidates.Add(Path.Combine(dir, "src", "Data", "processed", "ipa-dict"));
                 dir = Path.GetDirectoryName(dir);
             }
         }
-        candidates.Add(Path.Combine(Directory.GetCurrentDirectory(), "Data", "ipa-dict"));
-        candidates.Add(Path.Combine(Directory.GetCurrentDirectory(), "src", "Data", "ipa-dict"));
+        candidates.Add(Path.Combine(Directory.GetCurrentDirectory(), "Data", "processed", "ipa-dict"));
+        candidates.Add(Path.Combine(Directory.GetCurrentDirectory(), "src", "Data", "processed", "ipa-dict"));
 
         foreach (var candidate in candidates)
         {

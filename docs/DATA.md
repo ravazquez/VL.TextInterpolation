@@ -8,7 +8,7 @@ The phonetic engine needs IPA (International Phonetic Alphabet) dictionaries. Th
 
 Place [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) `*.txt` files in:
 
-    src/Data/ipa-dict/
+    src/Data/processed/ipa-dict/
 
 The engine auto-loads every `*.txt` it finds there. These are the files the project was built against:
 
@@ -74,16 +74,16 @@ Then fetch its curation data (same sources as below): `wordlists/pt_50k.txt`,
 Never load raw Numberbatch text at runtime. Build a **`.sempack`** once with the PackBuilder tool — it curates the vocabulary (per-language frequency cut + lemma filtering, so inflected forms of another word never enter the data), builds the nearest-neighbour index, and saves everything as one binary file:
 
     dotnet run --project tools/PackBuilder -c Release -- \
-      --source src/Data/numberbatch/numberbatch-6lang.txt \
+      --source src/Data/processed/numberbatch/numberbatch-6lang.txt \
       --langs en,es,de,it,fr \
       --wordlists src/Data/sources/wordlists \
       --lemmas src/Data/sources/lemmas \
       --top 50000 \
-      --out src/Data/numberbatch/6lang-common.sempack
+      --out src/Data/processed/numberbatch/6lang-common.sempack
 
 At runtime (or in a patch) loading is then one call, ~1–2 s:
 
-    var space = SemanticSpace.Load(@"src/Data/numberbatch/6lang-common.sempack");
+    var space = SemanticSpace.Load(@"src/Data/processed/numberbatch/6lang-common.sempack");
 
 The pack defines the traversable vocabulary. **Packs are modular — build one per language** (`--langs en --out en.sempack`, `--langs ru --out ru.sempack`, …) and reference exactly the languages a piece engages:
 

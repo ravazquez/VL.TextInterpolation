@@ -15,7 +15,7 @@ namespace VL.TextInterpolation.Tests;
 public class RealPoemTests
 {
     private static readonly string DataDir = Path.Combine(
-        AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data");
+        AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "processed");
 
     private static string EnPack => Path.Combine(DataDir, "numberbatch", "en.sempack");
     private static string SixPack => Path.Combine(DataDir, "numberbatch", "6lang-common.sempack");
