@@ -14,11 +14,12 @@ public class RealPackTests
         AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "processed", "numberbatch");
 
     private static string EnPack => Path.Combine(PackDir, "en.sempack");
-    private static string MultiPack => Path.Combine(PackDir, "6lang-common.sempack");
+    private static string[] AllPacks => new[] { "en", "es", "de", "it", "fr", "ru" }
+        .Select(l => Path.Combine(PackDir, $"{l}.sempack")).ToArray();
 
     // Load each pack at most once for the whole class.
     private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack));
-    private static readonly Lazy<SemanticSpace> Multi = new(() => SemanticSpace.Load(MultiPack));
+    private static readonly Lazy<SemanticSpace> Multi = new(() => SemanticSpace.Load(AllPacks));
 
     [SkippableFact]
     public void English_pack_is_lemma_clean()
@@ -69,7 +70,7 @@ public class RealPackTests
     [SkippableFact]
     public void Multilingual_pack_bridges_across_languages()
     {
-        Skip.IfNot(File.Exists(MultiPack), "6lang-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         var space = Multi.Value;
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
 
@@ -90,7 +91,7 @@ public class RealPackTests
     [SkippableFact]
     public void All_five_languages_are_substantially_present_and_lemma_filtered()
     {
-        Skip.IfNot(File.Exists(MultiPack), "6lang-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         var vectors = Multi.Value.Vectors;
 
         // Every language contributes a real share of the vocabulary (same pipeline as English).
@@ -116,7 +117,7 @@ public class RealPackTests
     [SkippableFact]
     public void Multilingual_pack_tags_languages()
     {
-        Skip.IfNot(File.Exists(MultiPack), "6lang-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         var vectors = Multi.Value.Vectors;
 
         Assert.Equal("de", vectors.LanguageOf("hund"));

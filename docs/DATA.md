@@ -75,11 +75,11 @@ Never load raw Numberbatch text at runtime. Build a **`.sempack`** once with the
 
     dotnet run --project tools/PackBuilder -c Release -- \
       --source src/Data/processed/numberbatch/numberbatch-6lang.txt \
-      --langs en,es,de,it,fr \
+      --langs en \
       --wordlists src/Data/sources/wordlists \
       --lemmas src/Data/sources/lemmas \
       --top 50000 \
-      --out src/Data/processed/numberbatch/6lang-common.sempack
+      --out src/Data/processed/numberbatch/en.sempack
 
 At runtime (or in a patch) loading is then one call, ~1–2 s:
 

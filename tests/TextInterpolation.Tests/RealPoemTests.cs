@@ -18,11 +18,12 @@ public class RealPoemTests
         AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "processed");
 
     private static string EnPack => Path.Combine(DataDir, "numberbatch", "en.sempack");
-    private static string SixPack => Path.Combine(DataDir, "numberbatch", "6lang-common.sempack");
+    private static string[] AllPacks => new[] { "en", "es", "de", "it", "fr", "ru" }
+        .Select(l => Path.Combine(DataDir, "numberbatch", $"{l}.sempack")).ToArray();
     private static string IpaDir => Path.Combine(DataDir, "ipa-dict");
 
     private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack));
-    private static readonly Lazy<SemanticSpace> Six = new(() => SemanticSpace.Load(SixPack));
+    private static readonly Lazy<SemanticSpace> Six = new(() => SemanticSpace.Load(AllPacks));
 
     // Spanish+English semantic space: the 6-language pack restricted to exactly those languages.
     private static readonly Lazy<SemanticSpace> EsEn = new(() => Six.Value.ForLanguages("es", "en"));
@@ -68,7 +69,7 @@ public class RealPoemTests
     [SkippableFact]
     public void Spanish_poem_to_english_poem_by_meaning()
     {
-        Skip.IfNot(File.Exists(SixPack), "6lang-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
 
         var lerp = new TextLerp(EsSource, EnTarget, new Navigator(EsEn.Value, Meaning));
         var journeyWords = SweepAndCheck(lerp, EsSource, EnTarget);
@@ -82,7 +83,7 @@ public class RealPoemTests
     [SkippableFact]
     public void Spanish_poem_to_english_poem_by_sound()
     {
-        Skip.IfNot(File.Exists(SixPack), "6lang-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         Skip.IfNot(File.Exists(Path.Combine(IpaDir, "es_ES.txt")), "es_ES IPA data missing (see docs/DATA.md)");
 
         var phonetic = PhoneticSpace.Load(IpaDir, EsEn.Value.Vectors.Words,
