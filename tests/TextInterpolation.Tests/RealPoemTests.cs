@@ -92,7 +92,7 @@ public class RealPoemTests
         var lerp = new TextLerp(EsSource, EnTarget, new Navigator(phonetic, Sound));
         var journeyWords = SweepAndCheck(lerp, EsSource, EnTarget);
 
-        AssertLanguages(journeyWords, Six.Value.Vectors, "es", "en");
+        AssertLanguages(journeyWords, EsEn.Value.Vectors, "es", "en"); // judge against the space actually navigated
     }
 
     // ── helpers ──
