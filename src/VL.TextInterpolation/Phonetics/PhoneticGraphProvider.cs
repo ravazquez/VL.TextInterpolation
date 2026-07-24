@@ -3,7 +3,7 @@ namespace VL.TextInterpolation.Phonetics;
 /// <summary>
 /// Caches built <see cref="PhoneticGraph"/>s so the expensive build (IPA parse + vectors +
 /// bigram index) happens once per data set: one lazily-built <b>default</b> graph
-/// (auto-detected data, redirectable via <see cref="SetDefaultDataPath"/> before first use)
+/// (the path set via <see cref="SetDefaultDataPath"/>; no path = an empty graph — data locations are always explicit)
 /// plus one graph per explicitly loaded directory — so spaces over different data coexist.
 /// </summary>
 internal static class PhoneticGraphProvider
@@ -31,7 +31,7 @@ internal static class PhoneticGraphProvider
     }
 
     /// <summary>
-    /// The shared default graph: the configured path, else auto-detected data, else an empty
+    /// The shared default graph: the configured path, else an empty
     /// graph (distance still works via the fallback transcription; no proposals).
     /// </summary>
     public static PhoneticGraph Default
@@ -42,7 +42,7 @@ internal static class PhoneticGraphProvider
             lock (s_lock)
             {
                 if (s_default is not null) return s_default;
-                var dir = s_defaultDataPath ?? AutoDetectDataPath();
+                var dir = s_defaultDataPath;
                 s_default = dir is not null && Directory.Exists(dir)
                     ? BuildFromFiles(Directory.GetFiles(dir, "*.txt"), null)
                     : new PhoneticGraph(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
@@ -111,32 +111,4 @@ internal static class PhoneticGraphProvider
         return new PhoneticGraph(wordToIpa);
     }
 
-    // Walk up from the assembly (then the working directory) looking for Data/ipa-dict —
-    // the documented drop-in location (docs/DATA.md). Requires actual .txt files so an empty
-    // build-output Data/ folder doesn't shadow the real one further up.
-    private static string? AutoDetectDataPath()
-    {
-        var candidates = new List<string>();
-        var assemblyDir = Path.GetDirectoryName(typeof(PhoneticGraphProvider).Assembly.Location);
-        if (assemblyDir is not null)
-        {
-            var dir = assemblyDir;
-            for (int i = 0; i < 10 && dir is not null; i++)
-            {
-                candidates.Add(Path.Combine(dir, "Data", "processed", "ipa-dict"));
-                candidates.Add(Path.Combine(dir, "src", "Data", "processed", "ipa-dict"));
-                dir = Path.GetDirectoryName(dir);
-            }
-        }
-        candidates.Add(Path.Combine(Directory.GetCurrentDirectory(), "Data", "processed", "ipa-dict"));
-        candidates.Add(Path.Combine(Directory.GetCurrentDirectory(), "src", "Data", "processed", "ipa-dict"));
-
-        foreach (var candidate in candidates)
-        {
-            var full = Path.GetFullPath(candidate);
-            if (Directory.Exists(full) && Directory.EnumerateFiles(full, "*.txt").Any())
-                return full;
-        }
-        return null;
-    }
 }

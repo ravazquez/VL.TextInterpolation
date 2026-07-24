@@ -10,7 +10,7 @@ Place [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) `*.t
 
     src/Data/processed/ipa-dict/
 
-The engine auto-loads every `*.txt` it finds there. These are the files the project was built against:
+Point the engine at the directory explicitly (`PhoneticSpace.Load(dir, …)` or `PhoneticSpace.SetDataPath`); there is no auto-detection. These are the files the project was built against:
 
 | file      | language        | ~size |
 | --------- | --------------- | ----- |

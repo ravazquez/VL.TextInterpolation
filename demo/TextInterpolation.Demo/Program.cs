@@ -26,11 +26,13 @@ Show("Deep mix (spelling + sound)  the cat → the dog",
     new TextLerp("the cat", "the dog", mix));
 
 // Semantic (meaning) — only when ConceptNet Numberbatch data is present (see docs/DATA.md).
-var numberbatchDemo = Path.Combine("src", "Data", "processed", "numberbatch", "numberbatch-demo.txt");
-if (File.Exists(numberbatchDemo))
+var enPack = Path.Combine("src", "Data", "processed", "numberbatch", "en.sempack");
+var ipaDir = Path.Combine("src", "Data", "processed", "ipa-dict");
+if (Directory.Exists(ipaDir)) PhoneticSpace.SetDataPath(ipaDir);
+if (File.Exists(enPack))
 {
-    var vectors = NumberbatchLoader.Load(numberbatchDemo);
-    var semantic = new SemanticSpace(vectors);
+    var semantic = SemanticSpace.Load(enPack);
+    var vectors = semantic.Vectors;
     Console.WriteLine($"Semantic (word space) — nearest by meaning, across languages   [{vectors.Count} vectors]");
     foreach (var word in new[] { "love", "cat", "water", "night" })
         Console.WriteLine($"  {word,-6} → {string.Join(", ", semantic.Propose(word, 6))}");
