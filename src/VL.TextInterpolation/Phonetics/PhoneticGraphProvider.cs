@@ -44,7 +44,7 @@ internal static class PhoneticGraphProvider
                 if (s_default is not null) return s_default;
                 var dir = s_defaultDataPath ?? AutoDetectDataPath();
                 s_default = dir is not null && Directory.Exists(dir)
-                    ? BuildFromDirectory(dir, null)
+                    ? BuildFromFiles(Directory.GetFiles(dir, "*.txt"), null)
                     : new PhoneticGraph(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
                 return s_default;
             }
@@ -52,31 +52,50 @@ internal static class PhoneticGraphProvider
     }
 
     /// <summary>
-    /// A graph over a specific ipa-dict directory (cached per full path). Unlike the default,
-    /// an explicit request fails loudly when the directory is missing. An optional
+    /// A graph over a specific ipa-dict directory (cached per full path + file selection).
+    /// Unlike the default, an explicit request fails loudly when the directory or a named
+    /// file is missing. An optional <paramref name="files"/> selection restricts WHICH
+    /// language files load (the files are per-language; null = every *.txt); an optional
     /// <paramref name="vocabulary"/> restricts the graph to those words — the curation seam
     /// (raw ipa-dict files are full of names and fragments; word quality is a DATA decision,
     /// same rule as the semantic pack pipeline). Curated graphs are not cached.
     /// </summary>
-    public static PhoneticGraph LoadDirectory(string path, IReadOnlyCollection<string>? vocabulary = null)
+    public static PhoneticGraph LoadDirectory(string path,
+        IReadOnlyCollection<string>? vocabulary = null,
+        IReadOnlyList<string>? files = null)
     {
         string full = Path.GetFullPath(path);
         if (!Directory.Exists(full))
             throw new DirectoryNotFoundException($"IPA data directory not found: {full} (see docs/DATA.md).");
 
+        string[] selected;
+        if (files is { Count: > 0 })
+        {
+            selected = files.Select(f => Path.Combine(full, f)).ToArray();
+            foreach (var file in selected)
+                if (!File.Exists(file))
+                    throw new FileNotFoundException($"IPA data file not found: {file} (see docs/DATA.md).");
+        }
+        else
+        {
+            selected = Directory.GetFiles(full, "*.txt");
+        }
+
         if (vocabulary is not null)
         {
             var allow = vocabulary as ISet<string>
                 ?? new HashSet<string>(vocabulary, StringComparer.OrdinalIgnoreCase);
-            return BuildFromDirectory(full, allow);
+            return BuildFromFiles(selected, allow);
         }
-        return s_byPath.GetOrAdd(full, dir => BuildFromDirectory(dir, null));
+
+        string cacheKey = files is { Count: > 0 } ? $"{full}|{string.Join(";", files)}" : full;
+        return s_byPath.GetOrAdd(cacheKey, _ => BuildFromFiles(selected, null));
     }
 
-    private static PhoneticGraph BuildFromDirectory(string dir, ISet<string>? allow)
+    private static PhoneticGraph BuildFromFiles(IReadOnlyList<string> files, ISet<string>? allow)
     {
         var wordToIpa = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in Directory.GetFiles(dir, "*.txt"))
+        foreach (var file in files)
         {
             try
             {
@@ -86,7 +105,7 @@ internal static class PhoneticGraphProvider
             }
             catch
             {
-                // Skip unreadable/malformed files; the rest of the directory still loads.
+                // Skip unreadable/malformed files; the rest of the selection still loads.
             }
         }
         return new PhoneticGraph(wordToIpa);

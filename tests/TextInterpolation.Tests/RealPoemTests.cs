@@ -24,8 +24,8 @@ public class RealPoemTests
     private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack));
     private static readonly Lazy<SemanticSpace> Six = new(() => SemanticSpace.Load(SixPack));
 
-    // Spanish+English semantic space: the 6-language pack filtered to exactly those languages.
-    private static readonly Lazy<SemanticSpace> EsEn = new(() => LanguageSubset(Six.Value, "es", "en"));
+    // Spanish+English semantic space: the 6-language pack restricted to exactly those languages.
+    private static readonly Lazy<SemanticSpace> EsEn = new(() => Six.Value.ForLanguages("es", "en"));
 
     private const string EnSource = "the cold moon\nthe long night";
     private const string EnTarget = "a warm sun,\nthe bright day";
@@ -56,7 +56,7 @@ public class RealPoemTests
         Skip.IfNot(File.Exists(EnPack), "en-common.sempack not built (see docs/DATA.md)");
         Skip.IfNot(File.Exists(Path.Combine(IpaDir, "en_US.txt")), "en_US IPA data missing (see docs/DATA.md)");
 
-        var phonetic = PhoneticSpace.Load(IpaSubdir("en_US.txt"), En.Value.Vectors.Words);
+        var phonetic = PhoneticSpace.Load(IpaDir, En.Value.Vectors.Words, files: new[] { "en_US.txt" });
         var lerp = new TextLerp(EnSource, EnTarget, new Navigator(phonetic, Sound));
         var journeyWords = SweepAndCheck(lerp, EnSource, EnTarget);
 
@@ -85,10 +85,8 @@ public class RealPoemTests
         Skip.IfNot(File.Exists(SixPack), "6lang-common.sempack not built (see docs/DATA.md)");
         Skip.IfNot(File.Exists(Path.Combine(IpaDir, "es_ES.txt")), "es_ES IPA data missing (see docs/DATA.md)");
 
-        var vocabulary = Six.Value.Vectors.Words
-            .Where(w => Six.Value.Vectors.LanguageOf(w) is "es" or "en")
-            .ToArray();
-        var phonetic = PhoneticSpace.Load(IpaSubdir("en_US.txt", "es_ES.txt"), vocabulary);
+        var phonetic = PhoneticSpace.Load(IpaDir, EsEn.Value.Vectors.Words,
+            files: new[] { "en_US.txt", "es_ES.txt" });
 
         var lerp = new TextLerp(EsSource, EnTarget, new Navigator(phonetic, Sound));
         var journeyWords = SweepAndCheck(lerp, EsSource, EnTarget);
@@ -143,28 +141,4 @@ public class RealPoemTests
             .Select(t => t.Trim().TrimStart('“', '"', '(', '¿', '¡').TrimEnd(',', '.', '!', '?', ')', '”', '"', '-'))
             .Where(t => t.Length > 0);
 
-    /// <summary>A stable scratch directory holding only the named IPA files — the language restriction.</summary>
-    private static string IpaSubdir(params string[] files)
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "vl-textinterp-tests-ipa-" +
-            string.Join("+", files.Select(f => Path.GetFileNameWithoutExtension(f))));
-        Directory.CreateDirectory(dir);
-        foreach (var file in files)
-            File.Copy(Path.Combine(IpaDir, file), Path.Combine(dir, file), overwrite: true);
-        return dir;
-    }
-
-    /// <summary>A semantic space containing only the given languages' words (vectors copied via the chart).</summary>
-    private static SemanticSpace LanguageSubset(SemanticSpace source, params string[] languages)
-    {
-        var subset = new WordVectors();
-        for (int i = 0; i < source.Elements.Count; i++)
-        {
-            string word = source.Elements[i];
-            string language = source.Vectors.LanguageOf(word);
-            if (languages.Contains(language))
-                subset.Add(word, language, (float[])source.CoordinateAt(i).Clone());
-        }
-        return new SemanticSpace(subset);
-    }
 }

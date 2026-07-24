@@ -36,6 +36,17 @@ Without these files the phonetic engine falls back to a letter-to-sound approxim
     // curated vocabulary (e.g. a semantic pack's words) gives performance-grade journeys:
     var curated = PhoneticSpace.Load(@"C:\path\to\ipa-dict", semantic.Vectors.Words);
 
+**Selecting languages is first-class** — the data files are per-language, and every space can
+engage exactly the languages a piece calls for, from the same full-quality data in place:
+
+    // Sound space over English+Spanish only (files are per-language):
+    var sound = PhoneticSpace.Load(dataDir, vocabulary, files: new[] { "en_US.txt", "es_ES.txt" });
+
+    // Meaning space restricted to Spanish+English, from one multilingual pack:
+    var meaning = SemanticSpace.Load(pack).ForLanguages("es", "en");
+
+Unselected languages cannot leak into a journey — their words are simply not in the space.
+
     // Or redirect where the default `new PhoneticSpace()` looks, before first use:
     PhoneticSpace.SetDataPath(@"C:\path\to\ipa-dict");
 

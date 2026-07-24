@@ -50,6 +50,29 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     /// <summary>The underlying embedding store. Its <see cref="WordVectors.Words"/> feed the orthographic/glyph spaces when blending senses.</summary>
     public WordVectors Vectors => _vectors;
 
+    /// <summary>
+    /// The same meaning-space restricted to the given languages: a new space whose store
+    /// contains only those languages' words (same vectors, same quality — a selection, not a
+    /// different dictionary). Selecting which languages a journey engages with is fundamental:
+    /// an ["en"] selection gives monolingual journeys, ["es","en"] a two-language crossing —
+    /// from one multilingual pack. Journeys cannot leak into unselected languages, because
+    /// their words are simply not in the space.
+    /// </summary>
+    public SemanticSpace ForLanguages(params string[] languages)
+    {
+        ArgumentNullException.ThrowIfNull(languages);
+        var allowed = new HashSet<string>(languages, StringComparer.OrdinalIgnoreCase);
+
+        var subset = new WordVectors();
+        for (int row = 0; row < _vectors.Count; row++)
+        {
+            string language = _vectors.LanguageAt(row);
+            if (allowed.Contains(language))
+                subset.Add(_vectors.WordAt(row), language, (float[])_vectors.RawVector(row).Clone());
+        }
+        return new SemanticSpace(subset);
+    }
+
     /// <inheritdoc />
     public string Name => "Semantic";
 

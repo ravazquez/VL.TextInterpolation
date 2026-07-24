@@ -128,6 +128,32 @@ public class SemanticSpaceTests
     }
 
     [Fact]
+    public void ForLanguages_restricts_the_space_to_the_selection()
+    {
+        var store = new WordVectors();
+        store.Add("cat", "en", new[] { 1f, 0f });
+        store.Add("dog", "en", new[] { 0.9f, 0.1f });
+        store.Add("gato", "es", new[] { 0.95f, 0.05f });
+        store.Add("hund", "de", new[] { 0.85f, 0.15f });
+        var space = new SemanticSpace(store, buildIndex: false);
+
+        var enOnly = space.ForLanguages("en");
+        Assert.Equal(2, enOnly.Elements.Count);
+        Assert.True(enOnly.Vectors.Contains("cat"));
+        Assert.False(enOnly.Vectors.Contains("gato"));
+        Assert.False(enOnly.Vectors.Contains("hund"));
+
+        var esEn = space.ForLanguages("es", "en");
+        Assert.Equal(3, esEn.Elements.Count);
+        Assert.True(esEn.Vectors.Contains("gato"));
+        Assert.False(esEn.Vectors.Contains("hund")); // German cannot leak: it is not in the space
+
+        // Same vectors, same quality — a selection, not a different dictionary.
+        Assert.Equal(space.Distance("cat", "gato"), esEn.Distance("cat", "gato"));
+        Assert.All(esEn.Propose("cat", 5), w => Assert.True(esEn.Vectors.Contains(w)));
+    }
+
+    [Fact]
     public void Loader_keeps_pos_tagged_terms_instead_of_dropping_them()
     {
         // POS-tagged ConceptNet exports use "/c/<lang>/<term>/<pos>"; the term must survive

@@ -27,14 +27,19 @@ public sealed class PhoneticSpace : ISpace, ICoordinateSpace
 
     /// <summary>
     /// Creates the space over a specific ipa-dict data directory — the phonetic sibling of
-    /// <see cref="SemanticSpace.Load"/>. Graphs are cached per directory, so loading the same
-    /// data twice is free; loading different directories gives independent spaces.
+    /// <see cref="SemanticSpace.Load"/>. Graphs are cached per directory + file selection, so
+    /// loading the same data twice is free; different selections give independent spaces.
     /// An optional <paramref name="vocabulary"/> restricts the space to those words — the
     /// curation seam: raw ipa-dict files carry names/fragments, so pass a curated wordlist
     /// (e.g. a semantic pack's <c>Vectors.Words</c>) for performance-grade journeys.
+    /// An optional <paramref name="files"/> selection restricts WHICH language files load
+    /// (they are per-language: <c>["en_US.txt", "es_ES.txt"]</c> = an English+Spanish sound
+    /// space); null = every file in the directory.
     /// </summary>
-    public static PhoneticSpace Load(string dataDirectory, IReadOnlyCollection<string>? vocabulary = null)
-        => new(PhoneticGraphProvider.LoadDirectory(dataDirectory, vocabulary));
+    public static PhoneticSpace Load(string dataDirectory,
+        IReadOnlyCollection<string>? vocabulary = null,
+        IReadOnlyList<string>? files = null)
+        => new(PhoneticGraphProvider.LoadDirectory(dataDirectory, vocabulary, files));
 
     /// <summary>
     /// Points the DEFAULT data set (used by the parameterless constructor) at an ipa-dict
