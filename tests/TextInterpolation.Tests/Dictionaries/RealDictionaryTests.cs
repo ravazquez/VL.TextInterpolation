@@ -153,7 +153,7 @@ public class RealDictionaryTests
     [SkippableFact]
     public void CanLoad_EnglishIpaDictionary()
     {
-        var path = Path.Combine(IpaPath, "en_US.txt");
+        var path = Path.Combine(IpaPath, "en.txt");
         Skip.IfNot(File.Exists(path), "IPA dictionary not found");
 
         var provider = new PhoneticDictionaryProvider();
@@ -184,7 +184,7 @@ public class RealDictionaryTests
     [SkippableFact]
     public void CanLoad_SpanishIpaDictionary()
     {
-        var path = Path.Combine(IpaPath, "es_ES.txt");
+        var path = Path.Combine(IpaPath, "es.txt");
         Skip.IfNot(File.Exists(path), "IPA dictionary not found");
 
         var provider = new PhoneticDictionaryProvider();
@@ -198,7 +198,7 @@ public class RealDictionaryTests
     [SkippableFact]
     public void CanLoad_FrenchIpaDictionary()
     {
-        var path = Path.Combine(IpaPath, "fr_FR.txt");
+        var path = Path.Combine(IpaPath, "fr.txt");
         Skip.IfNot(File.Exists(path), "IPA dictionary not found");
 
         var provider = new PhoneticDictionaryProvider();
@@ -282,7 +282,7 @@ public class RealDictionaryTests
     public void Registry_AutoDetectsFormat()
     {
         var txtPath = Path.Combine(DictPath, "english-words.txt");
-        var ipaPath = Path.Combine(IpaPath, "en_US.txt");
+        var ipaPath = Path.Combine(IpaPath, "en.txt");
         Skip.IfNot(File.Exists(txtPath) && File.Exists(ipaPath), "Dictionary files not found");
 
         var registry = DictionaryRegistry.Default;

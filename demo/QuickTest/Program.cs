@@ -149,7 +149,7 @@ else
     sw.Restart();
     var scratch = Path.Combine(Path.GetTempPath(), "vl-textinterp-ipa-en");
     Directory.CreateDirectory(scratch);
-    File.Copy(enIpa, Path.Combine(scratch, "en_US.txt"), overwrite: true);
+    File.Copy(enIpa, Path.Combine(scratch, "en.txt"), overwrite: true);
     // The curation seam: restrict the sound chart to the semantic pack's curated vocabulary
     // (frequency-cut, lemma-filtered, blocklisted) instead of raw ipa-dict names/fragments.
     var phonetic = PhoneticSpace.Load(scratch, raw.Vectors.Words);
@@ -179,7 +179,7 @@ else
     }
 }
 
-static string? FindEnIpa() => FindFile(Path.Combine("src", "Data", "processed", "ipa-dict", "en_US.txt"));
+static string? FindEnIpa() => FindFile(Path.Combine("src", "Data", "processed", "ipa-dict", "en.txt"));
 
 static string? FindFile(string relative)
 {

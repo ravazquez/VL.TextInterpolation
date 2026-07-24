@@ -12,15 +12,20 @@ Place [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) `*.t
 
 Point the engine at the directory explicitly (`PhoneticSpace.Load(dir, …)` or `PhoneticSpace.SetDataPath`); there is no auto-detection. These are the files the project was built against:
 
-| file      | language        | ~size |
-| --------- | --------------- | ----- |
-| en_US.txt | English (US)    | 3 MB  |
-| de.txt    | German          | 29 MB |
-| es_ES.txt | Spanish (Spain) | 16 MB |
-| fr_FR.txt | French          | 6 MB  |
-| nl.txt    | Dutch           | 4 MB  |
-| pt_BR.txt | Portuguese (BR) | 3 MB  |
-| ru.txt    | Russian         | 15 MB |
+Runtime files in `src/Data/processed/ipa-dict/` are named by plain language code —
+one file per language, every language equal:
+
+| file   | language   | origin |
+| ------ | ---------- | ------ |
+| en.txt | English    | ipa-dict en_US |
+| de.txt | German     | ipa-dict de |
+| es.txt | Spanish    | ipa-dict es_ES |
+| fr.txt | French     | ipa-dict fr_FR |
+| it.txt | Italian    | WikiPron ita_latn (converted) |
+| ru.txt | Russian    | WikiPron rus_cyrl (converted) |
+| pt.txt | Portuguese | ipa-dict pt_BR |
+
+Each `sources/` directory carries a `SOURCES.txt` with the exact upstream links and licenses.
 
 Format is the ipa-dict TSV: `word` then a tab then `/ipa/, /ipa2/`.
 

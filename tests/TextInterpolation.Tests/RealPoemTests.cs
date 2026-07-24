@@ -55,9 +55,9 @@ public class RealPoemTests
     public void English_poem_to_english_poem_by_sound()
     {
         Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
-        Skip.IfNot(File.Exists(Path.Combine(IpaDir, "en_US.txt")), "en_US IPA data missing (see docs/DATA.md)");
+        Skip.IfNot(File.Exists(Path.Combine(IpaDir, "en.txt")), "en_US IPA data missing (see docs/DATA.md)");
 
-        var phonetic = PhoneticSpace.Load(IpaDir, En.Value.Vectors.Words, files: new[] { "en_US.txt" });
+        var phonetic = PhoneticSpace.Load(IpaDir, En.Value.Vectors.Words, files: new[] { "en.txt" });
         var lerp = new TextLerp(EnSource, EnTarget, new Navigator(phonetic, Sound));
         var journeyWords = SweepAndCheck(lerp, EnSource, EnTarget);
 
@@ -84,10 +84,10 @@ public class RealPoemTests
     public void Spanish_poem_to_english_poem_by_sound()
     {
         Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
-        Skip.IfNot(File.Exists(Path.Combine(IpaDir, "es_ES.txt")), "es_ES IPA data missing (see docs/DATA.md)");
+        Skip.IfNot(File.Exists(Path.Combine(IpaDir, "es.txt")), "es_ES IPA data missing (see docs/DATA.md)");
 
         var phonetic = PhoneticSpace.Load(IpaDir, EsEn.Value.Vectors.Words,
-            files: new[] { "en_US.txt", "es_ES.txt" });
+            files: new[] { "en.txt", "es.txt" });
 
         var lerp = new TextLerp(EsSource, EnTarget, new Navigator(phonetic, Sound));
         var journeyWords = SweepAndCheck(lerp, EsSource, EnTarget);
