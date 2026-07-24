@@ -122,7 +122,7 @@ public class CombinationTests
         // Typewriter: at 0.5 the FIRST word finished its journey, the second hasn't started.
         Assert.Equal("caliente", langs.Words[0].Word);
         Assert.Equal("hot", langs.Words[1].Word);
-        Assert.Equal("es", langs.Words[0].Language);
-        Assert.Equal("en", langs.Words[1].Language);
+        Assert.Equal("es", Assert.Single(langs.Words[0].Languages));
+        Assert.Equal("en", Assert.Single(langs.Words[1].Languages));
     }
 }

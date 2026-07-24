@@ -76,7 +76,7 @@ public class SemanticSpaceTests
         var langs = start.Get<Results.LanguageResult>();
         Assert.NotNull(langs);
         Assert.Equal("cat", langs!.Words[0].Word);
-        Assert.Equal("en", langs.Words[0].Language);
+        Assert.Equal("en", Assert.Single(langs.Words[0].Languages));
 
         // Whatever word is rendered mid-journey, its language rides along.
         var mid = lerp.Sample(0.5f).Get<Results.LanguageResult>();
@@ -99,7 +99,7 @@ public class SemanticSpaceTests
         Assert.Equal(2, en.Count);
         Assert.True(en.Contains("cat"));
         Assert.False(en.Contains("gato"));   // filtered out (es)
-        Assert.Equal("en", en.LanguageOf("cat"));
+        Assert.Equal("en", Assert.Single(en.LanguagesOf("cat")));
     }
 
     [Fact]
@@ -226,7 +226,8 @@ public class SemanticSpaceTests
         var store = NumberbatchLoader.LoadFrom(reader, languages: new[] { "en", "de" });
 
         // The spelling belongs to multiple languages — tagged honestly as such.
-        Assert.Equal("mul", store.LanguageOf("gift"));
+        // The spelling belongs to BOTH languages — the full set, nothing stripped.
+        Assert.Equal(new[] { "de", "en" }, store.LanguagesOf("gift").OrderBy(l => l).ToArray());
 
         // BOTH readings are engaged, each by the neighbourhood that fits it.
         Assert.True(store.Distance("gift", "present") < 0.2f,

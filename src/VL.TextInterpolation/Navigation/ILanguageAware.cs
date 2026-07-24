@@ -9,5 +9,5 @@ namespace VL.TextInterpolation.Navigation;
 public interface ILanguageAware
 {
     /// <summary>ISO code of the element's language, or "" when unknown.</summary>
-    string LanguageOf(string element);
+    IReadOnlyList<string> LanguagesOf(string element);
 }

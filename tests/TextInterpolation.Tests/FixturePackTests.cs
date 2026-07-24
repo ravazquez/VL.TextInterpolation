@@ -49,8 +49,8 @@ public class FixturePackTests : IDisposable
 
         var space = SemanticSpace.Load(_path);
         Assert.Equal(16, space.Elements.Count);
-        Assert.Equal("en", space.LanguageOf("one"));
-        Assert.Equal("es", space.LanguageOf("uno"));
+        Assert.Equal("en", Assert.Single(space.LanguagesOf("one")));
+        Assert.Equal("es", Assert.Single(space.LanguagesOf("uno")));
 
         // A gradient journey across the arc advances through real fixture words.
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 6));
@@ -85,8 +85,8 @@ public class FixturePackTests : IDisposable
             var ba = SemanticSpace.Load(new[] { esPath, enPath });
 
             Assert.Equal(16, ab.Elements.Count);
-            Assert.Equal("en", ab.LanguageOf("one"));
-            Assert.Equal("es", ab.LanguageOf("uno"));
+            Assert.Equal("en", Assert.Single(ab.LanguagesOf("one")));
+            Assert.Equal("es", Assert.Single(ab.LanguagesOf("uno")));
             Assert.Equal(ab.Distance("one", "ocho"), ba.Distance("one", "ocho")); // order means nothing
             Assert.Equal(ab.Distance("uno", "eight"), ba.Distance("uno", "eight"));
 
@@ -116,7 +116,7 @@ public class FixturePackTests : IDisposable
             var languages = result.Get<LanguageResult>();
             Assert.NotNull(languages); // language-aware space in the mix → component present
             foreach (var word in languages!.Words)
-                Assert.True(word.Language is null or "en" or "es", $"unexpected language tag for '{word.Word}'");
+                Assert.All(word.Languages, l => Assert.True(l is "en" or "es", $"unexpected language '{l}' for '{word.Word}'"));
         }
         Assert.Equal("one two", lerp.Sample(0f).Text);
         Assert.Equal("ocho siete", lerp.Sample(1f).Text);

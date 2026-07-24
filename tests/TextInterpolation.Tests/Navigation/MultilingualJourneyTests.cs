@@ -46,7 +46,7 @@ public class MultilingualJourneyTests
         Assert.Equal("cold", path[0]);
         Assert.Equal("caliente", path[^1]);
 
-        var languages = path.Select(space.LanguageOf).Distinct().ToList();
+        var languages = path.SelectMany(space.LanguagesOf).Distinct().ToList();
         Assert.Contains("en", languages);
         Assert.Contains("es", languages);
 
@@ -66,8 +66,8 @@ public class MultilingualJourneyTests
             var langs = lerp.Sample(s / 20f).Get<LanguageResult>();
             Assert.NotNull(langs);
             foreach (var w in langs!.Words)
-                if (w.Language is not null)
-                    seen.Add(w.Language);
+                foreach (var language in w.Languages)
+                    seen.Add(language);
         }
 
         // Scrubbing the whole lerp passes through both languages.

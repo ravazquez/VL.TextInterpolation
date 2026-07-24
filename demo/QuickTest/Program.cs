@@ -29,7 +29,7 @@ var centeredVectors = new WordVectors();
 for (int i = 0; i < raw.Vectors.Words.Count; i++)
 {
     string word = raw.Vectors.Words[i];
-    centeredVectors.Add(word, raw.Vectors.LanguageOf(word), (float[])rowView.CoordinateAt(i).Clone());
+    centeredVectors.Add(word, raw.Vectors.LanguagesOf(word).FirstOrDefault(string.Empty), (float[])rowView.CoordinateAt(i).Clone());
 }
 EmbeddingPostProcess.AllButTheTop(centeredVectors, components: 3);
 var centeredIndex = new IvfIndex(centeredVectors);

@@ -124,6 +124,6 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     public float[] CoordinateAt(int index) => _vectors.RawVector(index);
 
     /// <inheritdoc />
-    public string LanguageOf(string element)
-        => _vectors.LanguageOf((element ?? string.Empty).Trim());
+    public IReadOnlyList<string> LanguagesOf(string element)
+        => _vectors.LanguagesOf((element ?? string.Empty).Trim());
 }

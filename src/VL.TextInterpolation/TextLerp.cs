@@ -232,10 +232,7 @@ public sealed class TextLerp
         }
 
         if (wordLanguages is not null && core.Length > 0)
-        {
-            string lang = _languages!.LanguageOf(core);
-            wordLanguages.Add(new WordLanguage(piece, lang.Length == 0 ? null : lang, text.Length, piece.Length));
-        }
+            wordLanguages.Add(new WordLanguage(piece, _languages!.LanguagesOf(core), text.Length, piece.Length));
 
         foreach (char c in piece)
             cells.Add(new CharacterCell(c, origin, local, plan.SourcePosition, plan.TargetPosition));

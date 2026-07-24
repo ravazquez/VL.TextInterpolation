@@ -41,19 +41,16 @@ public sealed class WordVectors
     internal string WordAt(int row) => _words[row];
 
     /// <summary>
-    /// The word's ISO language code; "" when unknown / not stored; "mul" (ISO 639: multiple
-    /// languages) when the spelling holds readings in several languages — all readings are
-    /// equal citizens, no language owns a spelling.
+    /// The languages this spelling has readings in — always the full set, never collapsed
+    /// or substituted (a spelling shared by Spanish and English reports both). Empty when
+    /// the word is not stored. Language is a property of a READING; a spelling simply has
+    /// as many languages as it has readings.
     /// </summary>
-    public string LanguageOf(string word)
+    public IReadOnlyList<string> LanguagesOf(string word)
     {
-        if (!_index.TryGetValue(word, out var rows)) return string.Empty;
-        if (rows.Count == 1) return _langs[rows[0]];
-        string first = _langs[rows[0]];
-        for (int i = 1; i < rows.Count; i++)
-            if (!string.Equals(_langs[rows[i]], first, StringComparison.OrdinalIgnoreCase))
-                return "mul";
-        return first;
+        if (!_index.TryGetValue(word, out var rows)) return Array.Empty<string>();
+        return rows.Select(r => _langs[r]).Where(l => l.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     /// <summary>Language at a row index ("" = unknown).</summary>

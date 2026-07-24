@@ -83,7 +83,7 @@ public class RealPackTests
 
         // …and roam through several languages on the way.
         var journey = nav.Travel(Route.Between("love", "amour"));
-        var languages = journey.Select(space.LanguageOf).Where(l => l.Length > 0).Distinct().ToList();
+        var languages = journey.SelectMany(space.LanguagesOf).Distinct().ToList();
         Assert.True(languages.Count >= 2,
             $"expected a multilingual bridge, got [{string.Join(",", languages)}]: {string.Join(" → ", journey)}");
     }
@@ -98,7 +98,7 @@ public class RealPackTests
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var word in vectors.Words)
         {
-            var lang = vectors.LanguageOf(word);
+            var lang = vectors.LanguagesOf(word).FirstOrDefault(string.Empty);
             counts[lang] = counts.GetValueOrDefault(lang) + 1;
         }
         foreach (var lang in new[] { "en", "es", "de", "it", "fr" })
@@ -122,9 +122,9 @@ public class RealPackTests
 
         // A spelling used by several languages honestly reports "mul" — languages are
         // symmetric, no one owns a spelling. Unambiguous spellings report their language.
-        Assert.Contains(vectors.LanguageOf("hund"), new[] { "de", "mul" });
-        Assert.Contains(vectors.LanguageOf("gatto"), new[] { "it", "mul" });
-        Assert.Contains(vectors.LanguageOf("dog"), new[] { "en", "mul" });
-        Assert.Equal("ru", vectors.LanguageOf("собака")); // Cyrillic cannot collide
+        Assert.Contains("de", vectors.LanguagesOf("hund"));
+        Assert.Contains("it", vectors.LanguagesOf("gatto"));
+        Assert.Contains("en", vectors.LanguagesOf("dog"));
+        Assert.Equal("ru", Assert.Single(vectors.LanguagesOf("собака"))); // Cyrillic cannot collide
     }
 }

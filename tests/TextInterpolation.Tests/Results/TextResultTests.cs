@@ -45,10 +45,10 @@ public class TextResultTests
     {
         var r = Sample();
         var withLanguages = r.With(new LanguageResult(
-            new[] { new WordLanguage("hi", "en", 0, 2) }));
+            new[] { new WordLanguage("hi", new[] { "en" }, 0, 2) }));
 
         Assert.False(r.Has<LanguageResult>());             // original unchanged
         Assert.True(withLanguages.Has<LanguageResult>());
-        Assert.Equal("en", withLanguages.Get<LanguageResult>()!.Words[0].Language);
+        Assert.Equal("en", Assert.Single(withLanguages.Get<LanguageResult>()!.Words[0].Languages));
     }
 }
