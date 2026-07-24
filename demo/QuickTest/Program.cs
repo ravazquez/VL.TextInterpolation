@@ -77,7 +77,7 @@ foreach (var probe in new[] { "night", "music", "king", "ocean" })
 }
 
 // ── The register dial: FrequencyAffinity slides journeys between plain and arcane ──
-var wordlist = FindFile(Path.Combine("src", "Data", "wordlists", "en_50k.txt"));
+var wordlist = FindFile(Path.Combine("src", "Data", "sources", "wordlists", "en_50k.txt"));
 if (wordlist is not null)
 {
     Console.WriteLine();

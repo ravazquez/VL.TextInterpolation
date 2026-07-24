@@ -76,8 +76,8 @@ Never load raw Numberbatch text at runtime. Build a **`.sempack`** once with the
     dotnet run --project tools/PackBuilder -c Release -- \
       --source src/Data/numberbatch/numberbatch-6lang.txt \
       --langs en,es,de,it,fr \
-      --wordlists src/Data/wordlists \
-      --lemmas src/Data/lemmas \
+      --wordlists src/Data/sources/wordlists \
+      --lemmas src/Data/sources/lemmas \
       --top 50000 \
       --out src/Data/numberbatch/6lang-common.sempack
 
@@ -95,8 +95,8 @@ Languages combine **symmetrically**: order means nothing, and a spelling that ex
 
 PackBuilder expects, per language:
 
-- `src/Data/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`.
-- `src/Data/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).
+- `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`.
+- `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).
 
 Both are optional per language — a missing wordlist keeps all of that language's words; a missing lemma list keeps inflected forms.
 

@@ -10,8 +10,8 @@ using VL.TextInterpolation.Semantic;
 //   dotnet run --project tools/PackBuilder -c Release -- \
 //     --source src/Data/numberbatch/numberbatch-6lang.txt \
 //     --langs en,es,de,it,fr \
-//     --wordlists src/Data/wordlists \
-//     --lemmas src/Data/lemmas \
+//     --wordlists src/Data/sources/wordlists \
+//     --lemmas src/Data/sources/lemmas \
 //     --top 50000 \
 //     --out src/Data/numberbatch/6lang-common.sempack
 //
@@ -204,8 +204,8 @@ static void PrintUsage()
           dotnet run --project tools/PackBuilder -c Release -- \
             --source src/Data/numberbatch/numberbatch-6lang.txt \
             --langs en,es,de,it,fr \
-            --wordlists src/Data/wordlists \
-            --lemmas src/Data/lemmas \
+            --wordlists src/Data/sources/wordlists \
+            --lemmas src/Data/sources/lemmas \
             --top 50000 \
             --out src/Data/numberbatch/6lang-common.sempack
 
