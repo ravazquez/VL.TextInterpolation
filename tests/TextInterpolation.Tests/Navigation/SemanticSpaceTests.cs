@@ -211,21 +211,38 @@ public class SemanticSpaceTests
     }
 
     [Fact]
-    public void Same_spelling_across_languages_keeps_the_higher_priority_language()
+    public void Same_spelling_across_languages_keeps_every_reading()
     {
-        // "gift" exists in English (present) and German (poison) — a false friend. The file
-        // lists German first, but English is first in the priority order, so English must win.
+        // "gift" exists in English (present) and German (poison) — a false friend. Languages
+        // combine symmetrically: BOTH readings live in the space, no priority, no owner, and
+        // the journey engages whichever reading fits by proximity.
         const string data =
             "/c/de/gift 0 1\n" +
             "/c/en/gift 1 0\n" +
-            "/c/en/present 0.9 0.1\n";
+            "/c/en/present 0.9 0.1\n" +
+            "/c/de/poison 0.05 0.95\n";
 
         using var reader = new StringReader(data);
         var store = NumberbatchLoader.LoadFrom(reader, languages: new[] { "en", "de" });
 
-        Assert.Equal("en", store.LanguageOf("gift"));
-        // The English vector won: gift is near present, not orthogonal to it.
+        // The spelling belongs to multiple languages — tagged honestly as such.
+        Assert.Equal("mul", store.LanguageOf("gift"));
+
+        // BOTH readings are engaged, each by the neighbourhood that fits it.
         Assert.True(store.Distance("gift", "present") < 0.2f,
-            $"expected the English gift vector, got distance {store.Distance("gift", "present")}");
+            $"the English reading should be near present, got {store.Distance("gift", "present")}");
+        Assert.True(store.Distance("gift", "poison") < 0.2f,
+            $"the German reading should be near poison, got {store.Distance("gift", "poison")}");
+
+        // Load order means nothing: the reversed file gives identical distances.
+        const string reversed =
+            "/c/en/gift 1 0\n" +
+            "/c/de/gift 0 1\n" +
+            "/c/en/present 0.9 0.1\n" +
+            "/c/de/poison 0.05 0.95\n";
+        using var reader2 = new StringReader(reversed);
+        var store2 = NumberbatchLoader.LoadFrom(reader2, languages: new[] { "de", "en" });
+        Assert.Equal(store.Distance("gift", "present"), store2.Distance("gift", "present"));
+        Assert.Equal(store.Distance("gift", "poison"), store2.Distance("gift", "poison"));
     }
 }

@@ -67,37 +67,37 @@ public sealed class IvfIndex
     public IReadOnlyList<Neighbor> Nearest(string word, int count)
     {
         if (count <= 0) return Array.Empty<Neighbor>();
-        int queryRow = _store.Row(word);
-        if (queryRow < 0) return Array.Empty<Neighbor>();
-        var query = _store.RawVector(queryRow);
+        var queryRows = _store.Rows(word);
+        if (queryRows is null || _centroids.Length == 0) return Array.Empty<Neighbor>();
 
-        // Rank clusters, keep the closest `probes`.
+        // A homograph queries with ALL its readings; each candidate keeps its best score.
+        var best = new Dictionary<int, float>();
         int k = _centroids.Length;
-        var ranked = new (int Cluster, float Sim)[k];
-        for (int c = 0; c < k; c++) ranked[c] = (c, WordVectors.Dot(query, _centroids[c]));
-        Array.Sort(ranked, (a, b) => b.Sim.CompareTo(a.Sim));
-
-        // Exact-rank the candidates from the probed clusters.
-        var heap = new PriorityQueue<int, float>(count);
-        for (int p = 0; p < _probes; p++)
+        foreach (int queryRow in queryRows)
         {
-            foreach (int i in _members[ranked[p].Cluster])
+            var query = _store.RawVector(queryRow);
+
+            // Rank clusters, keep the closest `probes`.
+            var ranked = new (int Cluster, float Sim)[k];
+            for (int c = 0; c < k; c++) ranked[c] = (c, WordVectors.Dot(query, _centroids[c]));
+            Array.Sort(ranked, (a, b) => b.Sim.CompareTo(a.Sim));
+
+            for (int p = 0; p < _probes; p++)
             {
-                if (i == queryRow) continue;
-                float s = WordVectors.Dot(query, _store.RawVector(i));
-                if (heap.Count < count) heap.Enqueue(i, s);
-                else if (heap.TryPeek(out _, out float min) && s > min) { heap.Dequeue(); heap.Enqueue(i, s); }
+                foreach (int i in _members[ranked[p].Cluster])
+                {
+                    if (string.Equals(_store.WordAt(i), word, StringComparison.OrdinalIgnoreCase)) continue;
+                    float s = WordVectors.Dot(query, _store.RawVector(i));
+                    if (!best.TryGetValue(i, out float prev) || s > prev) best[i] = s;
+                }
             }
         }
 
-        var top = new List<Neighbor>(heap.Count);
-        while (heap.Count > 0)
-        {
-            int i = heap.Dequeue();
-            top.Add(new Neighbor(_store.WordAt(i), WordVectors.CosineToDistance(WordVectors.Dot(query, _store.RawVector(i)))));
-        }
-        top.Reverse(); // heap drains lowest-similarity first → reverse to best-first
-        return top;
+        return best
+            .OrderByDescending(kv => kv.Value)
+            .Take(count)
+            .Select(kv => new Neighbor(_store.WordAt(kv.Key), WordVectors.CosineToDistance(kv.Value)))
+            .ToList();
     }
 
     // Deserialisation constructor (built state restored from disk).

@@ -85,7 +85,11 @@ At runtime (or in a patch) loading is then one call, ~1–2 s:
 
     var space = SemanticSpace.Load(@"src/Data/numberbatch/5lang-common.sempack");
 
-The pack defines the traversable vocabulary: an English-only pack gives monolingual journeys; a multilingual pack lets journeys roam across languages (the cross-lingual bridges). Build one pack per vocabulary you want to perform with.
+The pack defines the traversable vocabulary. **Packs are modular — build one per language** (`--langs en --out en.sempack`, `--langs ru --out ru.sempack`, …) and reference exactly the languages a piece engages:
+
+    var space = SemanticSpace.Load(new[] { "en.sempack", "es.sempack" });
+
+Languages combine **symmetrically**: order means nothing, and a spelling that exists in several languages (en *gift* / de *Gift*) keeps every reading — no priority, no owner; a journey engages whichever reading fits, by proximity (such spellings report language `mul`). Adding a language to your library = adding one file; nothing else grows or gets rebuilt. Multi-language packs still work (they are just pre-merged modules); loading several packs rebuilds the combined neighbour index at load (~1–2 s per 100k words).
 
 ### Curation data (wordlists + lemma lists)
 

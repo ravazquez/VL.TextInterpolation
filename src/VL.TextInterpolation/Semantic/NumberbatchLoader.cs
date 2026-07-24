@@ -5,10 +5,10 @@ namespace VL.TextInterpolation.Semantic;
 /// <summary>
 /// Loads ConceptNet Numberbatch embeddings (CC BY-SA 4.0) into <see cref="WordVectors"/>.
 /// The multilingual file uses keys like <c>/c/en/cat</c>; the per-language files use bare terms.
-/// Both are handled. Words keep their language code, and when the same spelling exists in several
-/// languages (false friends: en <i>gift</i> vs de <i>Gift</i>) the collision resolves
-/// deterministically to the language listed FIRST in <c>languages</c> — the elements of a space
-/// are bare words, so one spelling holds one vector, and the priority order decides which.
+/// Both are handled. Words keep their language code, and languages combine SYMMETRICALLY: a
+/// spelling that exists in several languages (en <i>gift</i> vs de <i>Gift</i>) keeps every
+/// reading — no priority, no owner, load order means nothing. The journey engages whichever
+/// reading fits, by proximity.
 /// Prefer building a pack once with the PackBuilder tool over loading raw text at runtime
 /// (docs/DESIGN.md §11, §13).
 /// </summary>
@@ -16,10 +16,7 @@ public static class NumberbatchLoader
 {
     /// <summary>Loads embeddings from a Numberbatch text file.</summary>
     /// <param name="path">Path to the Numberbatch .txt (or per-language .txt) file.</param>
-    /// <param name="languages">
-    /// Languages to keep, in PRIORITY order (e.g. ["en","es"]): same-spelling collisions keep the
-    /// earlier language's vector. Null = all languages, first occurrence wins.
-    /// </param>
+    /// <param name="languages">Languages to keep (an unordered selection). Null = all languages.</param>
     /// <param name="maxWords">If given, stop after loading this many words (a simple top-of-file subset).</param>
     /// <param name="wordsByLanguage">
     /// Optional per-language allowlists: a word is kept only if its language's set contains it
@@ -54,10 +51,10 @@ public static class NumberbatchLoader
         bool singleWordsOnly = true,
         IReadOnlySet<string>? exclude = null)
     {
-        var priority = BuildPriority(languages);
+        var allowed = languages is null or { Count: 0 }
+            ? null
+            : new HashSet<string>(languages, StringComparer.OrdinalIgnoreCase);
         var vectors = new WordVectors();
-        // Which language priority currently owns each spelling (lower = stronger claim).
-        var claimed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         string? line;
         bool first = true;
@@ -80,10 +77,7 @@ public static class NumberbatchLoader
 
             ParseKey(parts[0], out string lang, out string word);
 
-            int langRank;
-            if (priority is null)
-                langRank = 0; // all languages accepted; first occurrence keeps a spelling
-            else if (!priority.TryGetValue(lang, out langRank))
+            if (allowed is not null && !allowed.Contains(lang))
                 continue; // language not requested
 
             if (singleWordsOnly && !IsSingleWord(word))
@@ -95,10 +89,6 @@ public static class NumberbatchLoader
             if (wordsByLanguage is not null &&
                 wordsByLanguage.TryGetValue(lang, out var allow) &&
                 !allow.Contains(word))
-                continue;
-
-            // Same-spelling collision across languages: the higher-priority language keeps it.
-            if (claimed.TryGetValue(word, out int owner) && owner <= langRank)
                 continue;
 
             var vector = new float[parts.Length - 1];
@@ -113,24 +103,13 @@ public static class NumberbatchLoader
             }
             if (!ok) continue;
 
-            bool isNew = !claimed.ContainsKey(word);
             vectors.Add(word, lang, vector);
-            claimed[word] = langRank;
 
-            if (isNew && maxWords is { } limit && vectors.Count >= limit)
+            if (maxWords is { } limit && vectors.Count >= limit)
                 break;
         }
 
         return vectors;
-    }
-
-    private static Dictionary<string, int>? BuildPriority(IReadOnlyList<string>? languages)
-    {
-        if (languages is null) return null;
-        var priority = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < languages.Count; i++)
-            priority.TryAdd(languages[i], i);
-        return priority;
     }
 
     // A usable lerp step: a single all-letter word — no underscores (compounds), digits, or

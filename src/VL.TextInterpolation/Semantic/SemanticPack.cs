@@ -28,6 +28,28 @@ public static class SemanticPack
         index.WriteTo(writer);
     }
 
+    /// <summary>
+    /// Reads several packs into ONE combined store — the modular form: one pack per language,
+    /// you load exactly the languages you reference, and they combine symmetrically (order
+    /// means nothing; a spelling present in several languages keeps every reading). The
+    /// combined nearest-neighbour index is rebuilt over the union (seconds per 100k words).
+    /// </summary>
+    public static SemanticData Load(IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        if (paths.Count == 0) throw new ArgumentException("At least one pack path is required.", nameof(paths));
+        if (paths.Count == 1) return Load(paths[0]);
+
+        var merged = new WordVectors();
+        foreach (var path in paths)
+        {
+            var data = Load(path);
+            for (int row = 0; row < data.Vectors.Count; row++)
+                merged.Add(data.Vectors.WordAt(row), data.Vectors.LanguageAt(row), data.Vectors.RawVector(row));
+        }
+        return new SemanticData(merged, new IvfIndex(merged));
+    }
+
     /// <summary>Reads a pack written by <see cref="Save"/>. The index is bound to the loaded vectors.</summary>
     public static SemanticData Load(string path)
     {

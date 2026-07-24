@@ -46,8 +46,17 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     /// in the pack.
     /// </summary>
     public static SemanticSpace Load(string path, IReadOnlyList<string>? languages = null)
+        => Load(new[] { path }, languages);
+
+    /// <summary>
+    /// Loads one or more packs into ONE combined space — the modular form: one pack per
+    /// language, you reference exactly the languages you want, they combine symmetrically
+    /// (order means nothing, homograph spellings keep every language's reading), and an
+    /// optional <paramref name="languages"/> selection narrows further.
+    /// </summary>
+    public static SemanticSpace Load(IReadOnlyList<string> paths, IReadOnlyList<string>? languages = null)
     {
-        var data = SemanticPack.Load(path);
+        var data = SemanticPack.Load(paths);
         var space = new SemanticSpace(data.Vectors, data.Index);
         return languages is { Count: > 0 } ? space.ForLanguages(languages.ToArray()) : space;
     }

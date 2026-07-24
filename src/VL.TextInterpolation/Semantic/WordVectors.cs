@@ -13,7 +13,7 @@ namespace VL.TextInterpolation.Semantic;
 /// </summary>
 public sealed class WordVectors
 {
-    private readonly Dictionary<string, int> _index = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<int>> _index = new(StringComparer.OrdinalIgnoreCase); // spelling -> rows (one per language)
     private readonly List<string> _words = new();
     private readonly List<string> _langs = new();    // ISO code per word ("" = unknown), parallel to _words
     private readonly List<float[]> _vectors = new(); // unit-normalised, parallel to _words
@@ -31,15 +31,30 @@ public sealed class WordVectors
     /// <summary>Normalised vector at a row index (parallel to <see cref="Words"/>).</summary>
     internal float[] RawVector(int row) => _vectors[row];
 
-    /// <summary>Row index of a word, or -1 if absent.</summary>
-    internal int Row(string word) => _index.TryGetValue(word, out int i) ? i : -1;
+    /// <summary>First row of a spelling, or -1 if absent. Homographs have several rows — see <see cref="Rows"/>.</summary>
+    internal int Row(string word) => _index.TryGetValue(word, out var rows) ? rows[0] : -1;
+
+    /// <summary>All rows of a spelling (one per language holding it), or null if absent.</summary>
+    internal IReadOnlyList<int>? Rows(string word) => _index.TryGetValue(word, out var rows) ? rows : null;
 
     /// <summary>Word at a row index.</summary>
     internal string WordAt(int row) => _words[row];
 
-    /// <summary>The word's ISO language code, or "" when unknown / not stored.</summary>
+    /// <summary>
+    /// The word's ISO language code; "" when unknown / not stored; "mul" (ISO 639: multiple
+    /// languages) when the spelling holds readings in several languages — all readings are
+    /// equal citizens, no language owns a spelling.
+    /// </summary>
     public string LanguageOf(string word)
-        => _index.TryGetValue(word, out int row) ? _langs[row] : string.Empty;
+    {
+        if (!_index.TryGetValue(word, out var rows)) return string.Empty;
+        if (rows.Count == 1) return _langs[rows[0]];
+        string first = _langs[rows[0]];
+        for (int i = 1; i < rows.Count; i++)
+            if (!string.Equals(_langs[rows[i]], first, StringComparison.OrdinalIgnoreCase))
+                return "mul";
+        return first;
+    }
 
     /// <summary>Language at a row index ("" = unknown).</summary>
     internal string LanguageAt(int row) => _langs[row];
@@ -48,9 +63,10 @@ public sealed class WordVectors
     public void Add(string word, float[] vector) => Add(word, string.Empty, vector);
 
     /// <summary>
-    /// Adds a word, its language, and its vector (stored normalised). Re-adding an existing word
-    /// replaces its vector and language — the caller (e.g. the loader's language-priority rule)
-    /// decides which entry wins a same-spelling collision across languages. No-op for empty/zero
+    /// Adds a word, its language, and its vector (stored normalised). A word is a
+    /// (spelling, language) pair: the same spelling in several languages keeps EVERY
+    /// reading — languages combine symmetrically, load order means nothing. Re-adding the
+    /// same (spelling, language) replaces that reading's vector. No-op for empty/zero
     /// input or a dimension mismatch.
     /// </summary>
     public void Add(string word, string language, float[] vector)
@@ -62,18 +78,27 @@ public sealed class WordVectors
         if (_dim < 0) _dim = unit.Length;
         else if (unit.Length != _dim) return;
 
-        if (_index.TryGetValue(word, out int existing))
+        language ??= string.Empty;
+        if (_index.TryGetValue(word, out var rows))
         {
-            _vectors[existing] = unit;
-            _langs[existing] = language ?? string.Empty;
+            foreach (int row in rows)
+            {
+                if (string.Equals(_langs[row], language, StringComparison.OrdinalIgnoreCase))
+                {
+                    _vectors[row] = unit; // same reading re-added: refresh its vector
+                    return;
+                }
+            }
+            rows.Add(_words.Count); // a new language's reading of an existing spelling
         }
         else
         {
-            _index[word] = _words.Count;
-            _words.Add(word);
-            _langs.Add(language ?? string.Empty);
-            _vectors.Add(unit);
+            _index[word] = new List<int>(1) { _words.Count };
         }
+
+        _words.Add(word);
+        _langs.Add(language);
+        _vectors.Add(unit);
     }
 
     /// <summary>Whether the store has a vector for <paramref name="word"/>.</summary>
@@ -86,29 +111,42 @@ public sealed class WordVectors
     public float Distance(string a, string b)
     {
         if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return 0f;
-        if (!_index.TryGetValue(a, out int ia) || !_index.TryGetValue(b, out int ib)) return 1f;
-        return CosineToDistance(Dot(_vectors[ia], _vectors[ib]));
+        if (!_index.TryGetValue(a, out var rowsA) || !_index.TryGetValue(b, out var rowsB)) return 1f;
+
+        // Homographs: the closest pair of readings decides — the journey engages whichever
+        // reading fits, by pure proximity.
+        float best = float.NegativeInfinity;
+        foreach (int ia in rowsA)
+            foreach (int ib in rowsB)
+                best = Math.Max(best, Dot(_vectors[ia], _vectors[ib]));
+        return CosineToDistance(best);
     }
 
     /// <summary>Nearest words to <paramref name="word"/> by cosine distance, ascending. Empty if unknown.</summary>
     public IReadOnlyList<Neighbor> Nearest(string word, int count)
     {
-        if (count <= 0 || !_index.TryGetValue(word, out int queryIndex))
+        if (count <= 0 || !_index.TryGetValue(word, out var queryRows))
             return Array.Empty<Neighbor>();
 
-        var query = _vectors[queryIndex];
         var vectors = _vectors;
         int n = vectors.Count;
 
-        // Similarity to every word, in parallel (the heavy part).
+        // Similarity to every word, in parallel (the heavy part). A homograph queries with
+        // ALL its readings; each candidate scores by its best-matching reading.
+        var queries = queryRows.Select(r => vectors[r]).ToArray();
         var sims = new float[n];
-        Parallel.For(0, n, i => sims[i] = Dot(query, vectors[i]));
+        Parallel.For(0, n, i =>
+        {
+            float best = float.NegativeInfinity;
+            foreach (var q in queries) best = Math.Max(best, Dot(q, vectors[i]));
+            sims[i] = best;
+        });
 
         // Keep the `count` highest similarities (excluding self) via a bounded min-heap.
         var heap = new PriorityQueue<int, float>(count);
         for (int i = 0; i < n; i++)
         {
-            if (i == queryIndex) continue;
+            if (string.Equals(_words[i], word, StringComparison.OrdinalIgnoreCase)) continue;
             float s = sims[i];
             if (heap.Count < count)
                 heap.Enqueue(i, s);
@@ -196,7 +234,9 @@ public sealed class WordVectors
                 throw new EndOfStreamException($"Vector data ends mid-row ({i + 1} of {count}).");
             var vector = new float[dim];
             Buffer.BlockCopy(bytes, 0, vector, 0, byteCount);
-            store._index[word] = store._words.Count;
+            if (!store._index.TryGetValue(word, out var rows))
+                store._index[word] = rows = new List<int>(1);
+            rows.Add(store._words.Count);
             store._words.Add(word);
             store._langs.Add(lang);
             store._vectors.Add(vector);

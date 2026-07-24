@@ -62,6 +62,45 @@ public class FixturePackTests : IDisposable
     }
 
     [Fact]
+    public void Modular_packs_combine_symmetrically_in_any_order()
+    {
+        // One pack per language; loading [en, es] and [es, en] must give identical spaces.
+        var store = FixtureStore();
+        var en = new WordVectors();
+        var es = new WordVectors();
+        for (int row = 0; row < store.Count; row++)
+        {
+            var target = store.LanguageAt(row) == "en" ? en : es;
+            target.Add(store.WordAt(row), store.LanguageAt(row), (float[])store.RawVector(row).Clone());
+        }
+
+        string enPath = _path + ".en";
+        string esPath = _path + ".es";
+        try
+        {
+            SemanticPack.Save(enPath, en, new IvfIndex(en));
+            SemanticPack.Save(esPath, es, new IvfIndex(es));
+
+            var ab = SemanticSpace.Load(new[] { enPath, esPath });
+            var ba = SemanticSpace.Load(new[] { esPath, enPath });
+
+            Assert.Equal(16, ab.Elements.Count);
+            Assert.Equal("en", ab.LanguageOf("one"));
+            Assert.Equal("es", ab.LanguageOf("uno"));
+            Assert.Equal(ab.Distance("one", "ocho"), ba.Distance("one", "ocho")); // order means nothing
+            Assert.Equal(ab.Distance("uno", "eight"), ba.Distance("uno", "eight"));
+
+            // And the languages selection narrows the combination.
+            Assert.Equal(8, SemanticSpace.Load(new[] { enPath, esPath }, new[] { "es" }).Elements.Count);
+        }
+        finally
+        {
+            if (File.Exists(enPath)) File.Delete(enPath);
+            if (File.Exists(esPath)) File.Delete(esPath);
+        }
+    }
+
+    [Fact]
     public void TextLerp_over_a_loaded_pack_attaches_language_results()
     {
         var vectors = FixtureStore();
