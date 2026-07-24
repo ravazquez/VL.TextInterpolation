@@ -1,4 +1,5 @@
 using VL.TextInterpolation.Phonetics;
+using VLPath = VL.Lib.IO.Path;
 
 namespace VL.TextInterpolation.Navigation;
 
@@ -36,17 +37,17 @@ public sealed class PhoneticSpace : ISpace, ICoordinateSpace
     /// (they are per-language: <c>["en_US.txt", "es_ES.txt"]</c> = an English+Spanish sound
     /// space); null = every file in the directory.
     /// </summary>
-    public static PhoneticSpace Load(string dataDirectory,
+    public static PhoneticSpace Load(VLPath dataDirectory,
         IReadOnlyCollection<string>? vocabulary = null,
         IReadOnlyList<string>? files = null)
-        => new(PhoneticGraphProvider.LoadDirectory(dataDirectory, vocabulary, files));
+        => new(PhoneticGraphProvider.LoadDirectory(dataDirectory.ToString(), vocabulary, files));
 
     /// <summary>
     /// Points the DEFAULT data set (used by the parameterless constructor) at an ipa-dict
     /// directory. Must run before the first default space is used. For instance-specific
     /// data prefer <see cref="Load"/>.
     /// </summary>
-    public static void SetDataPath(string path) => PhoneticGraphProvider.SetDefaultDataPath(path);
+    public static void SetDataPath(VLPath path) => PhoneticGraphProvider.SetDefaultDataPath(path.ToString());
 
     private PhoneticGraph Graph => _graph ??= PhoneticGraphProvider.Default;
 

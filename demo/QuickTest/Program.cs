@@ -152,7 +152,7 @@ else
     File.Copy(enIpa, Path.Combine(scratch, "en.txt"), overwrite: true);
     // The curation seam: restrict the sound chart to the semantic pack's curated vocabulary
     // (frequency-cut, lemma-filtered, blocklisted) instead of raw ipa-dict names/fragments.
-    var phonetic = PhoneticSpace.Load(scratch, raw.Vectors.Words);
+    var phonetic = PhoneticSpace.Load(new VL.Lib.IO.Path(scratch), raw.Vectors.Words);
     Console.WriteLine($"phonetic chart (en, curated): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
 
     // Walk is the sound-MORPH tool: the alignment-based phonetic distance makes each step a

@@ -1,4 +1,5 @@
 using VL.TextInterpolation.Semantic;
+using VLPath = VL.Lib.IO.Path;
 
 namespace VL.TextInterpolation.Navigation;
 
@@ -38,25 +39,14 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     }
 
     /// <summary>
-    /// Loads a preprocessed pack and builds the space in one step — the common case for a patch
-    /// (no need to touch <see cref="WordVectors"/> or <see cref="IvfIndex"/> directly).
-    /// An optional <paramref name="languages"/> selection restricts the space to those
-    /// languages (see <see cref="ForLanguages"/>) — the semantic mirror of
-    /// <see cref="PhoneticSpace.Load"/>'s per-language file selection; null = every language
-    /// in the pack.
+    /// THE one Load: one or more pack files into ONE combined space — one pack per language,
+    /// you reference exactly the languages you want, they combine symmetrically (order means
+    /// nothing, shared spellings keep every language's reading). The optional
+    /// <paramref name="languages"/> selection narrows the loaded set further; null = all.
     /// </summary>
-    public static SemanticSpace Load(string path, IReadOnlyList<string>? languages = null)
-        => Load(new[] { path }, languages);
-
-    /// <summary>
-    /// Loads one or more packs into ONE combined space — the modular form: one pack per
-    /// language, you reference exactly the languages you want, they combine symmetrically
-    /// (order means nothing, homograph spellings keep every language's reading), and an
-    /// optional <paramref name="languages"/> selection narrows further.
-    /// </summary>
-    public static SemanticSpace Load(IReadOnlyList<string> paths, IReadOnlyList<string>? languages = null)
+    public static SemanticSpace Load(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages = null)
     {
-        var data = SemanticPack.Load(paths);
+        var data = SemanticPack.Load(paths.Select(p => p.ToString()).ToArray());
         var space = new SemanticSpace(data.Vectors, data.Index);
         return languages is { Count: > 0 } ? space.ForLanguages(languages.ToArray()) : space;
     }

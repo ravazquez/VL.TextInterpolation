@@ -18,8 +18,8 @@ public class RealPackTests
         .Select(l => Path.Combine(PackDir, $"{l}.sempack")).ToArray();
 
     // Load each pack at most once for the whole class.
-    private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack));
-    private static readonly Lazy<SemanticSpace> Multi = new(() => SemanticSpace.Load(AllPacks));
+    private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack.P1()));
+    private static readonly Lazy<SemanticSpace> Multi = new(() => SemanticSpace.Load(AllPacks.Ps()));
 
     [SkippableFact]
     public void English_pack_is_lemma_clean()

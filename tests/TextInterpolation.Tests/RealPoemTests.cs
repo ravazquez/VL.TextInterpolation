@@ -22,8 +22,8 @@ public class RealPoemTests
         .Select(l => Path.Combine(DataDir, "numberbatch", $"{l}.sempack")).ToArray();
     private static string IpaDir => Path.Combine(DataDir, "ipa-dict");
 
-    private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack));
-    private static readonly Lazy<SemanticSpace> Six = new(() => SemanticSpace.Load(AllPacks));
+    private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack.P1()));
+    private static readonly Lazy<SemanticSpace> Six = new(() => SemanticSpace.Load(AllPacks.Ps()));
 
     // Spanish+English semantic space: the 6-language pack restricted to exactly those languages.
     private static readonly Lazy<SemanticSpace> EsEn = new(() => Six.Value.ForLanguages("es", "en"));
@@ -57,7 +57,7 @@ public class RealPoemTests
         Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
         Skip.IfNot(File.Exists(Path.Combine(IpaDir, "en.txt")), "en_US IPA data missing (see docs/DATA.md)");
 
-        var phonetic = PhoneticSpace.Load(IpaDir, En.Value.Vectors.Words, files: new[] { "en.txt" });
+        var phonetic = PhoneticSpace.Load(IpaDir.P(), En.Value.Vectors.Words, files: new[] { "en.txt" });
         var lerp = new TextLerp(EnSource, EnTarget, new Navigator(phonetic, Sound));
         var journeyWords = SweepAndCheck(lerp, EnSource, EnTarget);
 
@@ -86,7 +86,7 @@ public class RealPoemTests
         Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         Skip.IfNot(File.Exists(Path.Combine(IpaDir, "es.txt")), "es_ES IPA data missing (see docs/DATA.md)");
 
-        var phonetic = PhoneticSpace.Load(IpaDir, EsEn.Value.Vectors.Words,
+        var phonetic = PhoneticSpace.Load(IpaDir.P(), EsEn.Value.Vectors.Words,
             files: new[] { "en.txt", "es.txt" });
 
         var lerp = new TextLerp(EsSource, EnTarget, new Navigator(phonetic, Sound));

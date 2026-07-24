@@ -28,10 +28,10 @@ Show("Deep mix (spelling + sound)  the cat → the dog",
 // Semantic (meaning) — only when ConceptNet Numberbatch data is present (see docs/DATA.md).
 var enPack = Path.Combine("src", "Data", "processed", "numberbatch", "en.sempack");
 var ipaDir = Path.Combine("src", "Data", "processed", "ipa-dict");
-if (Directory.Exists(ipaDir)) PhoneticSpace.SetDataPath(ipaDir);
+if (Directory.Exists(ipaDir)) PhoneticSpace.SetDataPath(new VL.Lib.IO.Path(ipaDir));
 if (File.Exists(enPack))
 {
-    var semantic = SemanticSpace.Load(enPack);
+    var semantic = SemanticSpace.Load(new[] { new VL.Lib.IO.Path(enPack) });
     var vectors = semantic.Vectors;
     Console.WriteLine($"Semantic (word space) — nearest by meaning, across languages   [{vectors.Count} vectors]");
     foreach (var word in new[] { "love", "cat", "water", "night" })

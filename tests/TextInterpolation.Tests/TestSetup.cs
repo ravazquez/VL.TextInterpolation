@@ -16,6 +16,6 @@ internal static class TestSetup
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "Resources", "ipa-mini");
         if (Directory.Exists(dir))
-            PhoneticSpace.SetDataPath(dir);
+            PhoneticSpace.SetDataPath(dir.P());
     }
 }

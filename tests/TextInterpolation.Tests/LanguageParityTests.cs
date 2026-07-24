@@ -24,7 +24,7 @@ public class LanguageParityTests
     public void Semantic_module_is_complete(string lang)
     {
         Skip.IfNot(File.Exists(Pack(lang)), $"{lang}.sempack not built (see docs/DATA.md)");
-        var space = SemanticSpace.Load(Pack(lang));
+        var space = SemanticSpace.Load(Pack(lang).P1());
 
         // Substantial curated vocabulary…
         Assert.True(space.Elements.Count >= 5000,
@@ -53,8 +53,8 @@ public class LanguageParityTests
         Skip.IfNot(File.Exists(Pack(lang)), $"{lang}.sempack not built (see docs/DATA.md)");
         Skip.IfNot(File.Exists(Path.Combine(IpaDir, $"{lang}.txt")), $"{lang}.txt IPA data missing (see docs/DATA.md)");
 
-        var pack = SemanticSpace.Load(Pack(lang));
-        var sound = PhoneticSpace.Load(IpaDir, pack.Vectors.Words, files: new[] { $"{lang}.txt" });
+        var pack = SemanticSpace.Load(Pack(lang).P1());
+        var sound = PhoneticSpace.Load(IpaDir.P(), pack.Vectors.Words, files: new[] { $"{lang}.txt" });
 
         // The curated sound vocabulary is substantial (pack ∩ pronunciations)…
         Assert.True(sound.Elements.Count >= 1000,

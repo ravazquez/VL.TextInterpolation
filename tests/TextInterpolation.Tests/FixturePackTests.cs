@@ -47,7 +47,7 @@ public class FixturePackTests : IDisposable
         var vectors = FixtureStore();
         SemanticPack.Save(_path, vectors, new IvfIndex(vectors));
 
-        var space = SemanticSpace.Load(_path);
+        var space = SemanticSpace.Load(_path.P1());
         Assert.Equal(16, space.Elements.Count);
         Assert.Equal("en", Assert.Single(space.LanguagesOf("one")));
         Assert.Equal("es", Assert.Single(space.LanguagesOf("uno")));
@@ -81,8 +81,8 @@ public class FixturePackTests : IDisposable
             SemanticPack.Save(enPath, en, new IvfIndex(en));
             SemanticPack.Save(esPath, es, new IvfIndex(es));
 
-            var ab = SemanticSpace.Load(new[] { enPath, esPath });
-            var ba = SemanticSpace.Load(new[] { esPath, enPath });
+            var ab = SemanticSpace.Load(new[] { enPath, esPath }.Ps());
+            var ba = SemanticSpace.Load(new[] { esPath, enPath }.Ps());
 
             Assert.Equal(16, ab.Elements.Count);
             Assert.Equal("en", Assert.Single(ab.LanguagesOf("one")));
@@ -91,7 +91,7 @@ public class FixturePackTests : IDisposable
             Assert.Equal(ab.Distance("uno", "eight"), ba.Distance("uno", "eight"));
 
             // And the languages selection narrows the combination.
-            Assert.Equal(8, SemanticSpace.Load(new[] { enPath, esPath }, new[] { "es" }).Elements.Count);
+            Assert.Equal(8, SemanticSpace.Load(new[] { enPath, esPath }.Ps(), new[] { "es" }).Elements.Count);
         }
         finally
         {
@@ -105,7 +105,7 @@ public class FixturePackTests : IDisposable
     {
         var vectors = FixtureStore();
         SemanticPack.Save(_path, vectors, new IvfIndex(vectors));
-        var space = SemanticSpace.Load(_path);
+        var space = SemanticSpace.Load(_path.P1());
 
         var lerp = new TextLerp("one two", "ocho siete",
             new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 4)));

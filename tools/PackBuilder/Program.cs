@@ -171,7 +171,7 @@ static int CountLang(WordVectors v, string lang)
 {
     int n = 0;
     for (int i = 0; i < v.Count; i++)
-        if (v.LanguageOf(v.Words[i]).Equals(lang, StringComparison.OrdinalIgnoreCase)) n++;
+        if (v.LanguagesOf(v.Words[i]).Contains(lang, StringComparer.OrdinalIgnoreCase)) n++;
     return n;
 }
 

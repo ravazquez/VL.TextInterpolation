@@ -160,7 +160,7 @@ public class ParameterEffectTests
         var pack = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
             "src", "Data", "processed", "numberbatch", "en.sempack");
         Skip.IfNot(File.Exists(pack), "en.sempack not built (see docs/DATA.md)");
-        var space = SemanticSpace.Load(pack);
+        var space = SemanticSpace.Load(pack.P1());
 
         var greedy = Travel(space, new NavigatorOptions(BeamWidth: 1, MinStep: 0.15f), "cat", "moon");
         var wide = Travel(space, new NavigatorOptions(BeamWidth: 32, MinStep: 0.15f), "cat", "moon");

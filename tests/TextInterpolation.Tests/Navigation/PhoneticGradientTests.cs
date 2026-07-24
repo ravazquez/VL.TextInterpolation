@@ -121,7 +121,7 @@ public class PhoneticGradientTests
         var fixture = Path.Combine(AppContext.BaseDirectory, "Resources", "ipa-mini");
         Skip.IfNot(Directory.Exists(fixture), "mini IPA fixture not present");
 
-        var curated = PhoneticSpace.Load(fixture, new[] { "cat", "dog", "cot", "cog" });
+        var curated = PhoneticSpace.Load(fixture.P(), new[] { "cat", "dog", "cot", "cog" });
 
         Assert.Equal(4, curated.Elements.Count);
         Assert.Contains("cat", curated.Elements);
