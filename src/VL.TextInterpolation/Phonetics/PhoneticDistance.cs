@@ -80,6 +80,8 @@ internal class PhoneticDistance
         { 'z', new(Place.Alveolar, Manner.Fricative, Voice.Voiced) },
         { 'ʃ', new(Place.Postalveolar, Manner.Fricative, Voice.Voiceless) },
         { 'ʒ', new(Place.Postalveolar, Manner.Fricative, Voice.Voiced) },
+        { 'ɕ', new(Place.Postalveolar, Manner.Fricative, Voice.Voiceless) }, // alveolo-palatal (ru щ)
+        { 'ʑ', new(Place.Postalveolar, Manner.Fricative, Voice.Voiced) },    // alveolo-palatal
         { 'ʂ', new(Place.Retroflex, Manner.Fricative, Voice.Voiceless) },
         { 'ʐ', new(Place.Retroflex, Manner.Fricative, Voice.Voiced) },
         { 'ç', new(Place.Palatal, Manner.Fricative, Voice.Voiceless) },
@@ -107,6 +109,7 @@ internal class PhoneticDistance
         
         // Lateral Approximants
         { 'l', new(Place.Alveolar, Manner.LateralApproximant, Voice.Voiced) },
+        { 'ɫ', new(Place.Alveolar, Manner.LateralApproximant, Voice.Voiced) }, // velarized l (ru л)
         { 'ɭ', new(Place.Retroflex, Manner.LateralApproximant, Voice.Voiced) },
         { 'ʎ', new(Place.Palatal, Manner.LateralApproximant, Voice.Voiced) },
         { 'ʟ', new(Place.Velar, Manner.LateralApproximant, Voice.Voiced) },
@@ -309,7 +312,11 @@ internal class PhoneticDistance
         // Common IPA diacritics
         return c == 'ː' || c == 'ˑ' || c == '̃' || c == '̩' || c == '̯' || 
                c == '̥' || c == '̬' || c == '̤' || c == '̰' ||
-               (c >= '\u0300' && c <= '\u036F'); // Unicode combining diacritical marks
+               (c >= '\u0300' && c <= '\u036F') || // Unicode combining diacritical marks
+               // Spacing modifier letters attach to the preceding phone: \u02B2 palatalization
+               // (every soft consonant in Russian), \u02B7 labialization, \u02B0 aspiration, \u2026
+               // Stress marks \u02C8 \u02CC stay excluded \u2014 they are skipped by the tokenizer.
+               (c >= '\u02B0' && c <= '\u02FF' && c != '\u02C8' && c != '\u02CC');
     }
     
     /// <summary>
@@ -350,6 +357,11 @@ internal class PhoneticDistance
     
     private static float ConsonantSubstitutionCost(string phone1, char c1, string phone2, char c2)
     {
+        // Same base consonant, different secondary articulation (s vs sʲ): a real but small
+        // difference — palatalization is how Russian minimal pairs work.
+        if (c1 == c2)
+            return 0.1f;
+
         // Get features
         ConsonantFeatures? f1 = null;
         ConsonantFeatures? f2 = null;

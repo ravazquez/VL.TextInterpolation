@@ -20,8 +20,11 @@ The engine auto-loads every `*.txt` it finds there. These are the files the proj
 | fr_FR.txt | French          | 6 MB  |
 | nl.txt    | Dutch           | 4 MB  |
 | pt_BR.txt | Portuguese (BR) | 3 MB  |
+| ru.txt    | Russian         | 15 MB |
 
 Format is the ipa-dict TSV: `word` then a tab then `/ipa/, /ipa2/`.
+
+**Russian is not in ipa-dict** — `ru.txt` is converted from [WikiPron](https://github.com/CUNY-CL/wikipron)'s Wiktionary scrape (`data/scrape/tsv/rus_cyrl_narrow.tsv`, CC BY-SA like all Wiktionary-derived data): join the space-separated phones, strip tie bars and superscript parens, keep the first pronunciation per word, emit `word<TAB>/ipa/`. (~403k words. The phonetic engine understands the Russian inventory: alveolo-palatals ɕ ʑ, retroflexes ʂ ʐ, ɨ, velarized ɫ, and ʲ palatalization as a small-step diacritic.)
 
 Without these files the phonetic engine falls back to a letter-to-sound approximation (distance still works, lower quality; no proposals). To use data from another location:
 
@@ -43,6 +46,17 @@ Without these files the phonetic engine falls back to a letter-to-sound approxim
 - Source: [commonsense/conceptnet-numberbatch](https://github.com/commonsense/conceptnet-numberbatch) — the multilingual `numberbatch-<version>.txt` puts ~78 languages in one shared vector space.
 - **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it — a `.sempack` counts), keep CC BY-SA and credit Luminoso Technologies. The data ships as a separately-licensed asset; the code stays MIT.
 - Unlike the phonetic engine, `SemanticSpace` has **no fallback**: without data it's inert (no proposals, max distance).
+
+### Adding a language to the source file
+
+The multilingual Numberbatch (`numberbatch-19.08.txt.gz`) has ~78 languages; the working
+source files here are pre-filtered subsets. To add a language (Russian shown):
+
+    gzip -dc numberbatch-19.08.txt.gz | grep -a '^/c/ru/' > numberbatch-ru.txt
+    cat numberbatch-5lang.txt numberbatch-ru.txt > numberbatch-6lang.txt
+
+Then fetch its curation data (same sources as below): `wordlists/ru_50k.txt`,
+`lemmas/lemmatization-ru.txt`, and build the pack with `--langs en,es,de,it,fr,ru`.
 
 ### The pack workflow: preprocess once, load fast
 

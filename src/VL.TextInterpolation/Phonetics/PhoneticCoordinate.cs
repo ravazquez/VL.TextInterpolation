@@ -74,7 +74,7 @@ internal static class PhoneticCoordinate
             if (i < clean.Length - 1)
             {
                 var digraph = clean.Substring(i, 2);
-                if (digraph is "tʃ" or "dʒ" or "ts" or "dz")
+                if (digraph is "tʃ" or "dʒ" or "ts" or "dz" or "tɕ" or "dʑ")
                 {
                     var affricate = new float[F];
                     affricate[5] = 1f;
@@ -87,21 +87,21 @@ internal static class PhoneticCoordinate
             char c = clean[i];
             var features = new float[F];
 
-            if ("pbtdkgʔ".Contains(c)) features[0] = 1f;
-            else if ("fvszʃʒθðxhçʁχ".Contains(c)) features[1] = 1f;
+            if ("pbtdkgɡʔ".Contains(c)) features[0] = 1f;
+            else if ("fvszʃʒɕʑʂʐθðxhçʁχβɣ".Contains(c)) features[1] = 1f;
             else if ("mnŋɲ".Contains(c)) features[2] = 1f;
             else if ("lrɹɾʎɫ".Contains(c)) features[3] = 1f;
             else if ("wjɥ".Contains(c)) features[4] = 1f;
-            else if ("iuɪʊyʉeoəɛɔœøɘaæɑʌɐ".Contains(c))
+            else if ("iuɪʊyʉɨɯeoəɛɔœøɘɵɤaæɑʌɐ".Contains(c))
             {
                 features[6] = 1f;
                 vowels++;
-                if ("iuɪʊyʉ".Contains(c)) features[7] = 1f;
-                else if ("eoəɛɔœøɘ".Contains(c)) features[8] = 1f;
+                if ("iuɪʊyʉɨɯ".Contains(c)) features[7] = 1f;
+                else if ("eoəɛɔœøɘɵɤ".Contains(c)) features[8] = 1f;
                 else features[9] = 1f;                    // aæɑʌɐ
                 if ("iɪyeɛæœø".Contains(c)) features[10] = 1f;
-                if ("uʊoɔɑ".Contains(c)) features[11] = 1f;
-                if ("uoʊɔyøœ".Contains(c)) features[12] = 1f;
+                if ("uʊoɔɑɯɤ".Contains(c)) features[11] = 1f;
+                if ("uoʊɔyøœɵʉ".Contains(c)) features[12] = 1f;
             }
             else
             {

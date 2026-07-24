@@ -80,7 +80,7 @@ internal readonly struct PhoneticVector
             if (i < clean.Length - 1)
             {
                 var digraph = clean.Substring(i, 2);
-                if (digraph is "tʃ" or "dʒ" or "ts" or "dz")
+                if (digraph is "tʃ" or "dʒ" or "ts" or "dz" or "tɕ" or "dʑ")
                 {
                     affricates++;
                     totalConsonants++;
@@ -92,7 +92,7 @@ internal readonly struct PhoneticVector
             }
             
             // Plosives
-            if ("pbtdkgʔ".Contains(c))
+            if ("pbtdkgɡʔ".Contains(c))
             {
                 plosives++;
                 totalConsonants++;
@@ -104,7 +104,7 @@ internal readonly struct PhoneticVector
                 lastSound = c switch { 'p' or 'b' => 0.1f, 't' or 'd' => 0.3f, 'k' or 'g' => 0.7f, _ => 0.5f };
             }
             // Fricatives  
-            else if ("fvszʃʒθðxhçʁχ".Contains(c))
+            else if ("fvszʃʒɕʑʂʐθðxhçʁχβɣ".Contains(c))
             {
                 fricatives++;
                 totalConsonants++;
@@ -136,7 +136,7 @@ internal readonly struct PhoneticVector
                 lastSound = 0.15f;
             }
             // High vowels
-            else if ("iuɪʊyʉ".Contains(c))
+            else if ("iuɪʊyʉɨɯ".Contains(c))
             {
                 highV++;
                 totalVowels++;
@@ -146,7 +146,7 @@ internal readonly struct PhoneticVector
                 lastSound = 0.9f;
             }
             // Mid vowels
-            else if ("eoəɛɔœøɘ".Contains(c))
+            else if ("eoəɛɔœøɘɵɤ".Contains(c))
             {
                 midV++;
                 totalVowels++;
