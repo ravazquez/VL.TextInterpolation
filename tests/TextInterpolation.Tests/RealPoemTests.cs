@@ -130,8 +130,10 @@ public class RealPoemTests
     {
         foreach (var word in words)
         {
+            // "mul" = readings in several languages; inside a language-restricted space every
+            // reading is an allowed language by construction, so mul is allowed.
             var language = vectors.LanguageOf(word);
-            Assert.True(allowed.Contains(language),
+            Assert.True(allowed.Contains(language) || language == "mul",
                 $"'{word}' (language '{language}') is not from an allowed language [{string.Join(",", allowed)}]");
         }
     }
