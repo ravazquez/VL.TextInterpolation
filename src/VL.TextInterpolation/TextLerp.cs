@@ -343,14 +343,16 @@ public sealed class TextLerp
             {
                 origin = CellOrigin.Target;
                 core = _track.Target!;
-                return Reveal(_track.Target!, Math.Clamp((progress - 0.5f) * 2f, 0f, 1f));
+                // A partially revealed multi-line unit must not end in a bare newline —
+                // it would collide with the structural separator outside (\n\n\n).
+                return Reveal(_track.Target!, Math.Clamp((progress - 0.5f) * 2f, 0f, 1f)).TrimEnd('\n');
             }
 
             if (_track.IsDisappearing)
             {
                 origin = CellOrigin.Source;
                 core = _track.Source!;
-                return Reveal(_track.Source!, Math.Clamp(1f - progress * 2f, 0f, 1f));
+                return Reveal(_track.Source!, Math.Clamp(1f - progress * 2f, 0f, 1f)).TrimEnd('\n');
             }
 
             string current = WalkPath(progress);

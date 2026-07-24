@@ -145,6 +145,25 @@ public class StructureTests
         Assert.Equal(("(", "café", ")"), VL.TextInterpolation.Alignment.TextStructure.SplitDecoration("(café)")); // combining mark stays
     }
 
+    [Fact]
+    public void A_disappearing_multiline_block_never_leaves_a_bare_newline()
+    {
+        // The source's second block (two lines!) must vanish; while it hides char by char,
+        // its reveal can land exactly on the internal newline — which must never stack with
+        // the structural block separator into \n\n\n.
+        var lerp = new TextLerp("aa bb\n\ncc dd\nthe cat", "xx yy", WordNav());
+
+        for (int i = 0; i <= 200; i++)
+        {
+            var r = lerp.Sample(i / 200f);
+            Assert.DoesNotContain("\n\n\n", r.Text);
+            Assert.Equal(r.Text.Length, r.Core!.Cells.Count);
+            Assert.False(r.Text.EndsWith('\n'), $"trailing newline at {i / 200f:F3}: '{r.Text}'");
+        }
+        Assert.Equal("aa bb\n\ncc dd\nthe cat", lerp.Sample(0f).Text);
+        Assert.Equal("xx yy", lerp.Sample(1f).Text);
+    }
+
     // ── whole-text sanity ──
 
     [Fact]
