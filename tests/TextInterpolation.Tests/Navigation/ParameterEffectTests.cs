@@ -158,8 +158,8 @@ public class ParameterEffectTests
     public void Beam_width_changes_walks_on_a_real_vocabulary()
     {
         var pack = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-            "src", "Data", "numberbatch", "en-common.sempack");
-        Skip.IfNot(File.Exists(pack), "en-common.sempack not built (see docs/DATA.md)");
+            "src", "Data", "numberbatch", "en.sempack");
+        Skip.IfNot(File.Exists(pack), "en.sempack not built (see docs/DATA.md)");
         var space = SemanticSpace.Load(pack);
 
         var greedy = Travel(space, new NavigatorOptions(BeamWidth: 1, MinStep: 0.15f), "cat", "moon");

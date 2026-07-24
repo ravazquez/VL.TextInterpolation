@@ -17,7 +17,7 @@ public class RealPoemTests
     private static readonly string DataDir = Path.Combine(
         AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data");
 
-    private static string EnPack => Path.Combine(DataDir, "numberbatch", "en-common.sempack");
+    private static string EnPack => Path.Combine(DataDir, "numberbatch", "en.sempack");
     private static string SixPack => Path.Combine(DataDir, "numberbatch", "6lang-common.sempack");
     private static string IpaDir => Path.Combine(DataDir, "ipa-dict");
 
@@ -41,7 +41,7 @@ public class RealPoemTests
     [SkippableFact]
     public void English_poem_to_english_poem_by_meaning()
     {
-        Skip.IfNot(File.Exists(EnPack), "en-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
 
         var lerp = new TextLerp(EnSource, EnTarget, new Navigator(En.Value, Meaning));
         var journeyWords = SweepAndCheck(lerp, EnSource, EnTarget);
@@ -53,7 +53,7 @@ public class RealPoemTests
     [SkippableFact]
     public void English_poem_to_english_poem_by_sound()
     {
-        Skip.IfNot(File.Exists(EnPack), "en-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
         Skip.IfNot(File.Exists(Path.Combine(IpaDir, "en_US.txt")), "en_US IPA data missing (see docs/DATA.md)");
 
         var phonetic = PhoneticSpace.Load(IpaDir, En.Value.Vectors.Words, files: new[] { "en_US.txt" });

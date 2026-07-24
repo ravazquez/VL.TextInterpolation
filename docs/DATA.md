@@ -63,27 +63,27 @@ Unselected languages cannot leak into a journey — their words are simply not i
 The multilingual Numberbatch (`numberbatch-19.08.txt.gz`) has ~78 languages; the working
 source files here are pre-filtered subsets. To add a language (Russian shown):
 
-    gzip -dc numberbatch-19.08.txt.gz | grep -a '^/c/ru/' > numberbatch-ru.txt
-    cat numberbatch-5lang.txt numberbatch-ru.txt > numberbatch-6lang.txt
+    gzip -dc numberbatch-19.08.txt.gz | grep -a '^/c/pt/' > numberbatch-pt.txt
+    cat numberbatch-6lang.txt numberbatch-pt.txt > numberbatch-7lang.txt
 
-Then fetch its curation data (same sources as below): `wordlists/ru_50k.txt`,
-`lemmas/lemmatization-ru.txt`, and build the pack with `--langs en,es,de,it,fr,ru`.
+Then fetch its curation data (same sources as below): `wordlists/pt_50k.txt`,
+`lemmas/lemmatization-pt.txt`, and build its per-language pack with `--langs pt --out pt.sempack`.
 
 ### The pack workflow: preprocess once, load fast
 
-Never load raw Numberbatch text at runtime. Build a **`.sempack`** once with the PackBuilder tool — it curates the vocabulary (per-language frequency cut + lemma filtering, so inflected forms of another word never enter the data), resolves same-spelling collisions by language priority, builds the nearest-neighbour index, and saves everything as one binary file:
+Never load raw Numberbatch text at runtime. Build a **`.sempack`** once with the PackBuilder tool — it curates the vocabulary (per-language frequency cut + lemma filtering, so inflected forms of another word never enter the data), builds the nearest-neighbour index, and saves everything as one binary file:
 
     dotnet run --project tools/PackBuilder -c Release -- \
-      --source src/Data/numberbatch/numberbatch-5lang.txt \
+      --source src/Data/numberbatch/numberbatch-6lang.txt \
       --langs en,es,de,it,fr \
       --wordlists src/Data/wordlists \
       --lemmas src/Data/lemmas \
       --top 50000 \
-      --out src/Data/numberbatch/5lang-common.sempack
+      --out src/Data/numberbatch/6lang-common.sempack
 
 At runtime (or in a patch) loading is then one call, ~1–2 s:
 
-    var space = SemanticSpace.Load(@"src/Data/numberbatch/5lang-common.sempack");
+    var space = SemanticSpace.Load(@"src/Data/numberbatch/6lang-common.sempack");
 
 The pack defines the traversable vocabulary. **Packs are modular — build one per language** (`--langs en --out en.sempack`, `--langs ru --out ru.sempack`, …) and reference exactly the languages a piece engages:
 

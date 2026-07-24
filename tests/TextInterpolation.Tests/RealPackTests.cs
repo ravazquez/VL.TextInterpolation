@@ -13,8 +13,8 @@ public class RealPackTests
     private static readonly string PackDir = Path.Combine(
         AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "numberbatch");
 
-    private static string EnPack => Path.Combine(PackDir, "en-common.sempack");
-    private static string MultiPack => Path.Combine(PackDir, "5lang-common.sempack");
+    private static string EnPack => Path.Combine(PackDir, "en.sempack");
+    private static string MultiPack => Path.Combine(PackDir, "6lang-common.sempack");
 
     // Load each pack at most once for the whole class.
     private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack));
@@ -23,7 +23,7 @@ public class RealPackTests
     [SkippableFact]
     public void English_pack_is_lemma_clean()
     {
-        Skip.IfNot(File.Exists(EnPack), "en-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
         var vectors = En.Value.Vectors;
 
         // Lemmas present…
@@ -43,7 +43,7 @@ public class RealPackTests
     [SkippableFact]
     public void English_gradient_journeys_are_structurally_sound()
     {
-        Skip.IfNot(File.Exists(EnPack), "en-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
         var space = En.Value;
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
 
@@ -69,7 +69,7 @@ public class RealPackTests
     [SkippableFact]
     public void Multilingual_pack_bridges_across_languages()
     {
-        Skip.IfNot(File.Exists(MultiPack), "5lang-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(File.Exists(MultiPack), "6lang-common.sempack not built (see docs/DATA.md)");
         var space = Multi.Value;
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
 
@@ -90,7 +90,7 @@ public class RealPackTests
     [SkippableFact]
     public void All_five_languages_are_substantially_present_and_lemma_filtered()
     {
-        Skip.IfNot(File.Exists(MultiPack), "5lang-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(File.Exists(MultiPack), "6lang-common.sempack not built (see docs/DATA.md)");
         var vectors = Multi.Value.Vectors;
 
         // Every language contributes a real share of the vocabulary (same pipeline as English).
@@ -116,7 +116,7 @@ public class RealPackTests
     [SkippableFact]
     public void Multilingual_pack_tags_languages()
     {
-        Skip.IfNot(File.Exists(MultiPack), "5lang-common.sempack not built (see docs/DATA.md)");
+        Skip.IfNot(File.Exists(MultiPack), "6lang-common.sempack not built (see docs/DATA.md)");
         var vectors = Multi.Value.Vectors;
 
         Assert.Equal("de", vectors.LanguageOf("hund"));

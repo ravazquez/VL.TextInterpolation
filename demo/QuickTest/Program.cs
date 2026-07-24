@@ -10,7 +10,7 @@ using VL.TextInterpolation.Semantic;
 var packPath = FindPack();
 if (packPath is null)
 {
-    Console.WriteLine("No en-common.sempack found — running the alphabet smoke test instead.");
+    Console.WriteLine("No en.sempack found — running the alphabet smoke test instead.");
     var lerp = new VL.TextInterpolation.TextLerp("hello", "world", new Navigator(new AlphabetSpace()));
     for (int i = 0; i <= 8; i++)
         Console.WriteLine($"{i / 8f:F2}: {lerp.Sample(i / 8f).Text}");
@@ -220,7 +220,7 @@ static string? FindPack()
     var dir = AppContext.BaseDirectory;
     for (int i = 0; i < 10 && dir is not null; i++)
     {
-        var candidate = Path.Combine(dir, "src", "Data", "numberbatch", "en-common.sempack");
+        var candidate = Path.Combine(dir, "src", "Data", "numberbatch", "en.sempack");
         if (File.Exists(candidate)) return candidate;
         dir = Path.GetDirectoryName(dir);
     }

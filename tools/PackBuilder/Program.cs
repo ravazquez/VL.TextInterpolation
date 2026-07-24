@@ -8,12 +8,12 @@ using VL.TextInterpolation.Semantic;
 //
 // Usage:
 //   dotnet run --project tools/PackBuilder -c Release -- \
-//     --source src/Data/numberbatch/numberbatch-5lang.txt \
+//     --source src/Data/numberbatch/numberbatch-6lang.txt \
 //     --langs en,es,de,it,fr \
 //     --wordlists src/Data/wordlists \
 //     --lemmas src/Data/lemmas \
 //     --top 50000 \
-//     --out src/Data/numberbatch/5lang-common.sempack
+//     --out src/Data/numberbatch/6lang-common.sempack
 //
 // Expected data files (all optional except --source/--langs/--out):
 //   wordlists/<lang>_50k.txt        frequency-ranked "word count" lines (hermitdave/FrequencyWords)
@@ -202,12 +202,12 @@ static void PrintUsage()
 
         Usage:
           dotnet run --project tools/PackBuilder -c Release -- \
-            --source src/Data/numberbatch/numberbatch-5lang.txt \
+            --source src/Data/numberbatch/numberbatch-6lang.txt \
             --langs en,es,de,it,fr \
             --wordlists src/Data/wordlists \
             --lemmas src/Data/lemmas \
             --top 50000 \
-            --out src/Data/numberbatch/5lang-common.sempack
+            --out src/Data/numberbatch/6lang-common.sempack
 
         Required:
           --source <file>     Numberbatch text file (raw or pre-filtered)
