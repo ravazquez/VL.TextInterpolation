@@ -40,11 +40,16 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     /// <summary>
     /// Loads a preprocessed pack and builds the space in one step — the common case for a patch
     /// (no need to touch <see cref="WordVectors"/> or <see cref="IvfIndex"/> directly).
+    /// An optional <paramref name="languages"/> selection restricts the space to those
+    /// languages (see <see cref="ForLanguages"/>) — the semantic mirror of
+    /// <see cref="PhoneticSpace.Load"/>'s per-language file selection; null = every language
+    /// in the pack.
     /// </summary>
-    public static SemanticSpace Load(string path)
+    public static SemanticSpace Load(string path, IReadOnlyList<string>? languages = null)
     {
         var data = SemanticPack.Load(path);
-        return new SemanticSpace(data.Vectors, data.Index);
+        var space = new SemanticSpace(data.Vectors, data.Index);
+        return languages is { Count: > 0 } ? space.ForLanguages(languages.ToArray()) : space;
     }
 
     /// <summary>The underlying embedding store. Its <see cref="WordVectors.Words"/> feed the orthographic/glyph spaces when blending senses.</summary>
