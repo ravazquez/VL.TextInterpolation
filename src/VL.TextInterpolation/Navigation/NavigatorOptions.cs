@@ -9,9 +9,10 @@ namespace VL.TextInterpolation.Navigation;
 /// "smooth, efficient crawl" cell (short stride, low drift).
 /// </summary>
 /// <param name="Stride">
-/// Weight on step cost. <b>Higher = the navigator avoids big jumps = smaller, smoother
-/// steps</b> ("shorter stride"). This is the §6 step-size mechanism; the user-facing
-/// dial direction can be presented inverted in UI. (Exact default is open — §13.)
+/// Walk only: how long a comfortable step is, in the space's own distance (0 = same … 1 = far).
+/// Steps longer than the stride cost more and more (quadratically), so a <b>short stride</b>
+/// gives many small, smooth steps and a <b>long stride</b> allows big leaps. Set it relative to
+/// how far apart the words of your space are (a tight cluster wants a short stride).
 /// </param>
 /// <param name="Drift">
 /// Permission to stray from the direct path — one idea, read per mode. <b>Walk:</b> how much a
@@ -43,7 +44,7 @@ namespace VL.TextInterpolation.Navigation;
 /// character spaces. The goal itself is always allowed even if it is closer than this.
 /// </param>
 public sealed record NavigatorOptions(
-    float Stride = 3.0f,
+    float Stride = 0.6f,
     float Drift = 0.1f,
     int BeamWidth = 8,
     int StepBudget = 24,

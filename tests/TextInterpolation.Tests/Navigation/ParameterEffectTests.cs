@@ -27,14 +27,32 @@ public class ParameterEffectTests
     private static IReadOnlyList<string> Travel(ISpace space, NavigatorOptions options, string from, string to)
         => new Navigator(space, options).Travel(Route.Between(from, to));
 
+    // ── Stride ──────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void A_short_stride_takes_small_steps_and_a_long_stride_leaps()
+    {
+        var space = EvenArc(out var w);
+        var shortStride = Travel(space, new NavigatorOptions(Stride: 0.05f), w[0], w[^1]);
+        var longStride = Travel(space, new NavigatorOptions(Stride: 2f), w[0], w[^1]);
+
+        Assert.True(shortStride.Count > longStride.Count,
+            $"short: {string.Join(" → ", shortStride)}; long: {string.Join(" → ", longStride)}");
+        Assert.Equal(w, shortStride); // every word along the arc, one step at a time
+        Assert.True(LongestStep(space, longStride) > LongestStep(space, shortStride));
+    }
+
+    private static float LongestStep(ISpace space, IReadOnlyList<string> path)
+        => path.Zip(path.Skip(1), space.Distance).Max();
+
     // ── StepBudget ──────────────────────────────────────────────────────────────
 
     [Fact]
     public void StepBudget_caps_the_walk()
     {
         var space = EvenArc(out var w);
-        var tight = Travel(space, new NavigatorOptions(Stride: 60f, StepBudget: 1), w[0], w[^1]);
-        var roomy = Travel(space, new NavigatorOptions(Stride: 60f, StepBudget: 24), w[0], w[^1]);
+        var tight = Travel(space, new NavigatorOptions(Stride: 0.13f, StepBudget: 1), w[0], w[^1]);
+        var roomy = Travel(space, new NavigatorOptions(Stride: 0.13f, StepBudget: 24), w[0], w[^1]);
 
         Assert.Equal(2, tight.Count);            // one step is only enough to jump/arrive directly
         Assert.True(roomy.Count >= 6, $"expected a long crawl, got {string.Join(" → ", roomy)}");
@@ -57,8 +75,8 @@ public class ParameterEffectTests
     public void MinStep_skips_tiny_walk_steps()
     {
         var space = EvenArc(out var w);
-        var dense = Travel(space, new NavigatorOptions(Stride: 60f), w[0], w[^1]);
-        var sparse = Travel(space, new NavigatorOptions(Stride: 60f, MinStep: 0.02f), w[0], w[^1]);
+        var dense = Travel(space, new NavigatorOptions(Stride: 0.13f), w[0], w[^1]);
+        var sparse = Travel(space, new NavigatorOptions(Stride: 0.13f, MinStep: 0.02f), w[0], w[^1]);
 
         Assert.True(sparse.Count < dense.Count,
             $"MinStep should thin the path: {dense.Count} vs {sparse.Count}");
@@ -131,8 +149,8 @@ public class ParameterEffectTests
         }
         var space = new Semantic(v, buildIndex: false);
 
-        var starved = Travel(space, new NavigatorOptions(Stride: 60f, ProposalsPerStep: 1), "w0", "w8");
-        var connected = Travel(space, new NavigatorOptions(Stride: 60f, ProposalsPerStep: 8), "w0", "w8");
+        var starved = Travel(space, new NavigatorOptions(Stride: 0.13f, ProposalsPerStep: 1), "w0", "w8");
+        var connected = Travel(space, new NavigatorOptions(Stride: 0.13f, ProposalsPerStep: 8), "w0", "w8");
 
         Assert.True(starved.Count <= 3, $"1 proposal should starve the walk, got {string.Join(" → ", starved)}");
         Assert.True(connected.Count >= 6, $"8 proposals should chain through, got {string.Join(" → ", connected)}");
@@ -147,7 +165,7 @@ public class ParameterEffectTests
     public void Any_beam_width_keeps_the_journey_valid(int beam)
     {
         var space = EvenArc(out var w);
-        var path = Travel(space, new NavigatorOptions(Stride: 60f, BeamWidth: beam), w[0], w[^1]);
+        var path = Travel(space, new NavigatorOptions(Stride: 0.13f, BeamWidth: beam), w[0], w[^1]);
 
         Assert.Equal(w[0], path[0]);
         Assert.Equal(w[^1], path[^1]);
@@ -175,9 +193,9 @@ public class ParameterEffectTests
     {
         var space = EvenArc(out var w);
         var a = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient,
-            Stride: 3f, BeamWidth: 1, ProposalsPerStep: 2), w[0], w[^1]);
+            Stride: 0.6f, BeamWidth: 1, ProposalsPerStep: 2), w[0], w[^1]);
         var b = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient,
-            Stride: 300f, BeamWidth: 64, ProposalsPerStep: 50), w[0], w[^1]);
+            Stride: 0.058f, BeamWidth: 64, ProposalsPerStep: 50), w[0], w[^1]);
 
         Assert.Equal(a, b);
     }

@@ -176,9 +176,10 @@ public sealed class Navigator
                     if (d < _options.MinStep && !goal.IsReached(candidate, Distance))
                         continue;
 
-                    // Step cost is superlinear in distance, so many small steps beat one big jump
-                    // — that's what keeps the journey a smooth crawl rather than a leap.
-                    float g = node.G + _options.Stride * d * d + AffinityPenalty(candidate);
+                    // Step cost grows with the square of the step measured in strides, so many
+                    // small steps beat one big jump — a short stride keeps the journey a smooth crawl.
+                    float strides = d / Math.Max(_options.Stride, 1e-3f);
+                    float g = node.G + strides * strides + AffinityPenalty(candidate);
 
                     var next = new Node(node, candidate, g, remaining);
 

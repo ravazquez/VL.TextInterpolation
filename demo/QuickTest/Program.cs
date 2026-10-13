@@ -157,7 +157,7 @@ else
     // near-single-sound edit (night → nice → knife → … → love). Gradient over the chart is a
     // different aesthetic — sound-texture DRIFT along the line.
     var soundMorph = new NavigatorOptions(Mode: TravelMode.Walk,
-        BeamWidth: 16, Stride: 3f, MinStep: 0.02f, ProposalsPerStep: 32, StepBudget: 16, Drift: 0.15f);
+        BeamWidth: 16, Stride: 0.6f, MinStep: 0.02f, ProposalsPerStep: 32, StepBudget: 16, Drift: 0.15f);
     var soundDrift = new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 8, MinStep: 0.05f, Drift: 0.5f);
 
     foreach (var (from, to) in new[]

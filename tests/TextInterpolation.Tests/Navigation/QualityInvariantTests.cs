@@ -31,9 +31,9 @@ public class QualityInvariantTests
     public void A_journey_reaches_endpoints_without_repeats_and_with_small_steps(TravelMode mode)
     {
         var space = ArcSpace(out var words);
-        // Stride is scale-relative: this arc's whole span is ~0.15, so the step-cost weight must
-        // be high for "prefer small steps" to bite — that's the dial doing exactly its job.
-        var nav = new Navigator(space, new NavigatorOptions(Mode: mode, Stride: 60f));
+        // Stride is scale-relative: this arc's whole span is ~0.15, so the stride must be short
+        // for "prefer small steps" to bite — that's the dial doing exactly its job.
+        var nav = new Navigator(space, new NavigatorOptions(Mode: mode, Stride: 0.13f));
 
         var path = nav.Travel(Route.Between(words[0], words[^1]));
 
