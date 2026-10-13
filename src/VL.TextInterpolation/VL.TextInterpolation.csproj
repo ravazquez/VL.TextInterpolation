@@ -19,7 +19,9 @@
     <PackageTags>vvvv;vl;text;interpolation;lerp;animation;generative;kinetic-typography;semantic</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <!-- TODO before publishing: set RepositoryUrl/PackageProjectUrl to the public repo. -->
+    <RepositoryUrl>https://github.com/ravazquez/VL.TextInterpolation</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/ravazquez/VL.TextInterpolation</PackageProjectUrl>
     
     <!-- Generate XML docs for VL tooltips -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
