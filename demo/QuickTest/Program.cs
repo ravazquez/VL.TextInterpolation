@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using VL.TextInterpolation;
 using VL.TextInterpolation.Affinities;
 using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
+using VL.TextInterpolation;
 
 // A/B: raw pack vs all-but-the-top (Mu & Viswanath 2018) on real semantic journeys.
 // Loads the local en-common pack, clones + centers it in memory, and prints Gradient
@@ -13,7 +13,7 @@ var packPath = FindPack();
 if (packPath is null)
 {
     Console.WriteLine("No en.sempack found — running the alphabet smoke test instead.");
-    var lerp = new TextLerp("hello", "world", new Navigator(new AlphabetSpace()));
+    var lerp = new TextLerp("hello", "world", new Navigator(Ordinal.Alphabet("en")));
     for (int i = 0; i <= 8; i++)
         Console.WriteLine($"{i / 8f:F2}: {lerp.Sample(i / 8f).Text}");
     return;

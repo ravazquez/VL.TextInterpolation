@@ -26,7 +26,7 @@ Five nouns (full design in [docs/DESIGN.md](docs/DESIGN.md)):
 | **Affinity**  | Biases *which* elements are chosen (e.g. brevity). Stackable. |
 | **Behavior**  | Shapes *how* the path plays over progress (stagger, wave, typewriter, shuffle). Stackable. |
 
-**Spaces built in:** `AlphabetSpace`, `AsciiSpace` (characters) · `Orthographic` (spelling), `Visual` (appearance), `Phonetic` (sound), `Semantic` (meaning — multilingual, charted). Spaces can be **deep-mixed**: a weighted blend votes together on each step.
+**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence) · `Orthographic` (spelling), `Visual` (appearance), `Phonetic` (sound), `Semantic` (meaning — multilingual, charted). Spaces can be **deep-mixed**: a weighted blend votes together on each step.
 
 **Travel modes:** `Walk` steps through neighbours (beam search; works in every space); `Gradient` follows the straight line through a charted space's coordinates (e.g. the meaning-line between two words) and picks the real words along it.
 
@@ -42,7 +42,7 @@ using Path = VL.Lib.IO.Path;
 string data = @"…\src\Data\processed";   // data lives outside the repo; paths are always explicit
 
 // Characters through the alphabet
-var letters = new TextLerp("cat", "dog", new Navigator(new AlphabetSpace()));
+var letters = new TextLerp("cat", "dog", new Navigator(Ordinal.Alphabet("en")));
 
 // Meaning: one pack per language, loaded together — order never matters
 var meaning = Semantic.Load(new[] {
@@ -64,7 +64,7 @@ var blended = new TextLerp("cat", "dog", mix);
 
 // Behaviors shape how the path performs over progress
 var typed = new TextLerp("hello", "world",
-    new Navigator(new AlphabetSpace()),
+    new Navigator(Ordinal.Alphabet("en")),
     behaviors: new IBehavior[] { new Stagger(0.5f), new Wave() });
 
 // Plan once (above), then sample every frame

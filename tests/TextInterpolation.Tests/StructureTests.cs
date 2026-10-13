@@ -19,7 +19,7 @@ public class StructureTests
     };
 
     private static Navigator WordNav() => new(new Orthographic(Ladder, maxEditDistance: 2));
-    private static Navigator CharNav() => new(new AlphabetSpace());
+    private static Navigator CharNav() => new(Ordinal.Alphabet("en"));
 
     // ── lines & blocks ──
 

@@ -11,7 +11,7 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class TextLerpEdgeTests
 {
-    private static Navigator CharNav() => new(new AlphabetSpace());
+    private static Navigator CharNav() => new(Ordinal.Alphabet("en"));
 
     // ── unicode ──
 
@@ -113,12 +113,12 @@ public class TextLerpEdgeTests
         Assert.Equal(1f, lerp.Sample(2f).Progress);
     }
 
-    // ── AsciiSpace out-of-range characters ──
+    // ── characters outside the ASCII order ──
 
     [Fact]
     public void Ascii_space_never_calls_distinct_out_of_range_chars_identical()
     {
-        var space = new AsciiSpace(); // printable ASCII: space..tilde
+        var space = Ordinal.Ascii(); // printable ASCII: space..tilde
         Assert.Equal(1f, space.Distance("🐱", "🐶"));
         Assert.Equal(0f, space.Distance("🐱", "🐱"));
         Assert.Equal(1f, space.Distance("é", "è"));

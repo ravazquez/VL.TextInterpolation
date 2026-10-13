@@ -1,0 +1,112 @@
+using System.Globalization;
+using System.Text;
+
+namespace VL.TextInterpolation.Spaces;
+
+/// <summary>
+/// Ordinal: closeness by position in an order of characters (docs/DESIGN.md §2) — how far apart
+/// two characters sit in a language's alphabet, the ASCII table, the Unicode table, or any
+/// sequence you give. A journey walks each character along its order (c → d → e …). Created by
+/// naming the order: <see cref="Alphabet"/>, <see cref="Ascii"/>, <see cref="Unicode"/>,
+/// <see cref="Sequence"/>. A character outside the order has no position: it stays put, and is
+/// only ever identical to itself or far from everything else.
+/// </summary>
+public sealed class Ordinal : ISpace
+{
+    private readonly string[] _order;                  // position → character
+    private readonly Dictionary<string, int> _positions; // character → position
+    private readonly bool _caseless;                   // alphabets: upper and lower case share a position
+
+    private Ordinal(string name, IReadOnlyList<string> order, bool caseless)
+    {
+        Name = name;
+        _caseless = caseless;
+        _order = order.ToArray();
+        _positions = new Dictionary<string, int>(_order.Length, StringComparer.Ordinal);
+        for (int i = 0; i < _order.Length; i++)
+            if (!_positions.TryAdd(_order[i], i))
+                throw new ArgumentException($"'{_order[i]}' appears twice in the order.");
+    }
+
+    /// <summary>
+    /// A language's alphabet (en, es, de, fr, it, ru, pt): its own letters in alphabetical order,
+    /// each marked letter right after the letter it marks (ñ after n, ä after a). Upper and lower
+    /// case share a position, and a journey keeps the case it starts with.
+    /// </summary>
+    public static Ordinal Alphabet(string language)
+        => new($"Ordinal (alphabet: {language})", TextElements(Alphabets.Of(language)), caseless: true);
+
+    /// <summary>The printable ASCII table, space to tilde — the classic character-cycling effect.</summary>
+    public static Ordinal Ascii() => new("Ordinal (ASCII)", Range(' ', '~'), caseless: false);
+
+    /// <summary>The Unicode table from <paramref name="from"/> to <paramref name="to"/> (inclusive), in code order.</summary>
+    public static Ordinal Unicode(char from, char to)
+    {
+        if (to < from) (from, to) = (to, from);
+        return new($"Ordinal (Unicode U+{(int)from:X4}–U+{(int)to:X4})", Range(from, to), caseless: false);
+    }
+
+    /// <summary>Any order you give, as the characters of one string (e.g. a split-flap drum: " ABC…XYZ0123456789").</summary>
+    public static Ordinal Sequence(string characters)
+    {
+        var order = TextElements(characters ?? string.Empty);
+        if (order.Count == 0)
+            throw new ArgumentException("A sequence needs at least one character.", nameof(characters));
+        return new("Ordinal (sequence)", order, caseless: false);
+    }
+
+    /// <inheritdoc />
+    public string Name { get; }
+
+    /// <inheritdoc />
+    public Granularity Granularity => Granularity.Character;
+
+    /// <inheritdoc />
+    public float Distance(string a, string b)
+    {
+        int positionA = PositionOf(a), positionB = PositionOf(b);
+        if (positionA < 0 || positionB < 0)
+            return string.Equals(a, b, _caseless ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? 0f : 1f;
+        return _order.Length < 2 ? 0f : Math.Abs(positionA - positionB) / (float)(_order.Length - 1);
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<string> Propose(string element, int count)
+    {
+        int position = PositionOf(element);
+        if (position < 0) yield break;
+
+        bool upper = _caseless && element != element.ToLowerInvariant();
+        int proposed = 0;
+        for (int step = 1; proposed < count && (position - step >= 0 || position + step < _order.Length); step++)
+        {
+            if (position + step < _order.Length) { yield return Cased(_order[position + step], upper); proposed++; }
+            if (proposed < count && position - step >= 0) { yield return Cased(_order[position - step], upper); proposed++; }
+        }
+    }
+
+    private int PositionOf(string element)
+    {
+        if (string.IsNullOrEmpty(element)) return -1;
+        var key = element.Normalize(NormalizationForm.FormC);
+        if (_caseless) key = key.ToLowerInvariant();
+        return _positions.TryGetValue(key, out var position) ? position : -1;
+    }
+
+    private static string Cased(string character, bool upper) => upper ? character.ToUpperInvariant() : character;
+
+    private static List<string> Range(char from, char to)
+        => Enumerable.Range(from, to - from + 1)
+            .Where(code => !char.IsSurrogate((char)code)) // half a character is not a character
+            .Select(code => ((char)code).ToString())
+            .ToList();
+
+    private static List<string> TextElements(string text)
+    {
+        var elements = new List<string>(text.Length);
+        var enumerator = StringInfo.GetTextElementEnumerator(text.Normalize(NormalizationForm.FormC));
+        while (enumerator.MoveNext())
+            elements.Add((string)enumerator.Current);
+        return elements;
+    }
+}

@@ -1,6 +1,6 @@
-using VL.TextInterpolation;
 using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
+using VL.TextInterpolation;
 
 Console.WriteLine("VL.TextInterpolation — navigation model demo");
 Console.WriteLine();
@@ -11,7 +11,7 @@ var enIpa = Path.Combine("src", "Data", "processed", "ipa-dict", "en.txt");
 
 // Character space: walk each letter through the alphabet.
 Show("Alphabet (character space)  cat → dog",
-    new TextLerp("cat", "dog", new Navigator(new AlphabetSpace())));
+    new TextLerp("cat", "dog", new Navigator(Ordinal.Alphabet("en"))));
 
 // Word space: lerp through real words by spelling (an orthographic ladder).
 string[] vocab =
