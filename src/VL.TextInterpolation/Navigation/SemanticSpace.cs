@@ -31,7 +31,7 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
         _index = buildIndex && vectors.Count >= IndexThreshold ? new IvfIndex(vectors) : null;
     }
 
-    /// <summary>Creates the space from a preprocessed pack (vectors + prebuilt index, e.g. from <see cref="SemanticPack.Load"/>).</summary>
+    /// <summary>Creates the space from a preprocessed pack (vectors + prebuilt index, e.g. from <see cref="SemanticPack.Load(string)"/>).</summary>
     public SemanticSpace(WordVectors vectors, IvfIndex index)
     {
         _vectors = vectors ?? throw new ArgumentNullException(nameof(vectors));

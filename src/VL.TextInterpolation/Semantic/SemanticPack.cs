@@ -6,7 +6,7 @@ public sealed record SemanticData(WordVectors Vectors, IvfIndex Index);
 /// <summary>
 /// Reads/writes a preprocessed semantic dataset — the word vectors plus a built <see cref="IvfIndex"/>
 /// — as a single binary file. The workflow (docs/DESIGN.md §13): preprocess ONCE (parse the
-/// Numberbatch text, build the index, <see cref="Save"/>), then at runtime <see cref="Load"/> the
+/// Numberbatch text, build the index, <see cref="Save"/>), then at runtime <see cref="Load(string)"/> the
 /// pack, which is a fast binary read instead of re-parsing megabytes of text and re-clustering.
 /// </summary>
 public static class SemanticPack
