@@ -4,12 +4,12 @@ A text-interpolation library for **vvvv gamma** — lerp between texts the way y
 
 ## The idea
 
-Interpolating two colors gives different in-betweens in RGB than in LAB, because each color space lays the same colors out differently. This library takes that literally for text: **elements** (characters or words) are laid out in **spaces** — by spelling, by sound, by meaning, by appearance — and a **navigator** moves between two elements *through* a space, passing through **real intermediate elements** along the way.
+Interpolating two colors gives different in-betweens in RGB than in LAB, because each color space lays the same colors out differently. This library takes that literally for text: **elements** (characters or words) are laid out in **spaces** — by spelling, by sound, by meaning, by look — and a **navigator** moves between two elements *through* a space, passing through **real intermediate elements** along the way.
 
 ```
 cat → dog   through spelling:   cat → cot → cog → dog
 cat → dog   through meaning:    cat → household_pet → pet_animal → dog
-cat → dog   blended 50/30/20:   cat → catfood → pet_food → dogfood → dog
+cat → dog   mixed 50/30/20:     cat → catfood → pet_food → dogfood → dog
 ```
 
 The path is planned once; a progress scalar from 0 to 1 performs it in real time.
@@ -21,14 +21,16 @@ Five nouns (full design in [docs/DESIGN.md](docs/DESIGN.md)):
 | Concept       | What it is |
 | ------------- | ---------- |
 | **Element**   | The thing being laid out: a character or a word. |
-| **Space**     | How elements are laid out in relation to each other — gives distance + neighbours (`ISpace`). |
-| **Navigator** | Moves between elements through one or more weighted spaces: plans the route (dials + affinities), performs it (behaviors). |
-| **Affinity**  | Biases *which* elements are chosen (e.g. brevity). Stackable. |
+| **Space**     | How elements are laid out in relation to each other — gives distance + neighbors (`ISpace`). |
+| **Navigator** | Moves between elements through one or more weighted spaces: plans the route (options + affinities), performs it (behaviors). |
+| **Affinity**  | Biases *which* elements are chosen (e.g. length, rarity). Stackable. |
 | **Behavior**  | Shapes *how* the path plays over progress (stagger, wave, typewriter, shuffle). Stackable. |
 
-**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence) · `Orthographic` (spelling), `Visual` (appearance), `Phonetic` (sound), `Semantic` (meaning — multilingual, charted). Spaces can be **deep-mixed**: a weighted blend votes together on each step.
+An image that helps: the navigator is a creature walking from A to B, and each space you give it is like a *sense* — of sound, of spelling, of look, of meaning; its weight is how much the creature trusts that sense.
 
-**Travel modes:** `Walk` steps through neighbours (beam search; works in every space); `Gradient` follows the straight line through a charted space's coordinates (e.g. the meaning-line between two words) and picks the real words along it.
+**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence) · `Orthographic` (spelling), `Visual` (look), `Phonetic` (sound), `Semantic` (meaning) — the last two multilingual, with coordinates. Spaces can be **deep-mixed**: a weighted mix votes together on each step.
+
+**Travel modes:** `Walk` steps through neighbors (beam search; works in every space); `Gradient` follows the straight line through a space's coordinates (e.g. the meaning-line between two words) and picks the real words along it.
 
 ## Quick start (C#)
 
@@ -58,7 +60,7 @@ var sound = Phonetic.Load(new[] {
     new Path(data + @"\phonetic\es.txt") });
 var spelling = new Orthographic(meaning.Elements);
 
-// Deep mix: the senses vote together on every step
+// Deep mix: the spaces vote together on every step
 var mix = new Navigator(new ISpace[] { meaning, spelling, sound }, new[] { 0.5f, 0.3f, 0.2f });
 var blended = new TextLerp("cat", "dog", mix);
 
@@ -78,20 +80,20 @@ royal     king → kingdom → reinar → royal → reina → queen
 crossing  night → atardecer → daytime → weekday → day → día
 ```
 
-`new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text`, plus per-character `CharacterCell`s (origin, local progress, source/target indexes) and, when a language-aware space is in the mix, a `LanguageResult` giving each word's full set of languages — ready-made per-glyph instance data for a renderer.
+`new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text`, its `Characters` (one per visible character: origin, local progress, source/target indices) and, when a language-aware space is in the mix, its `Languages` (each word's full set of languages) — ready-made per-character instance data for a renderer.
 
 ## In vvvv gamma
 
 Reference `src/VL.TextInterpolation/VL.TextInterpolation.csproj` (or the NuGet package once published) and patch:
 
-`Load (Semantic)` (a spread of pack Paths) / `Load (Phonetic)` (a spread of pronunciation-file Paths) → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built and tested against vvvv gamma 7.4 (VL.Core 2025.7.4, .NET 8); the same build also compiles and passes its tests against the gamma 8.0 previews' VL.Core on .NET 10.
+`Load (Semantic)` (a spread of semantic-pack Paths) / `Load (Phonetic)` (a spread of phonetic-pack Paths) / `Alphabet (Ordinal)` → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built and tested against vvvv gamma 7.4 (VL.Core 2025.7.4, .NET 8); the same build also compiles and passes its tests against the gamma 8.0 previews' VL.Core on .NET 10.
 
 ## Data
 
 The linguistic spaces are data-backed and the data is **not** in this repo (large, separately licensed). Seven languages are supported with identical features — en, es, de, fr, it, ru, pt:
 
-- **Semantic** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one `.sempack` per language by the `tools/PackBuilder` CLI.
-- **Phonetic** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one file per language by the same CLI with the same vocabulary curation.
+- **Semantic** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one semantic pack (`.sempack`) per language by the `tools/PackBuilder` CLI.
+- **Phonetic** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one phonetic pack per language by the same CLI with the same vocabulary curation.
 
 `src/Data/sources/` holds the downloads as published (each folder has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds what the tools build from them. See [docs/DATA.md](docs/DATA.md) for the full workflow.
 

@@ -1,8 +1,8 @@
 # External data
 
-The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus the **wordlists/lemma lists** that curate the vocabulary of both. `src/Data/sources/` holds the downloads exactly as published (each folder has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds what **PackBuilder** builds from them — the only files the runtime reads. Paths are always explicit; nothing is auto-detected.
+The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus the **frequency and lemma lists** that curate the vocabulary of both. `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space, in a folder named after the space (`processed/phonetic/`, `processed/semantic/`) — the only files the spaces read. Paths are always explicit; nothing is auto-detected.
 
-## Pronunciations (Phonetic)
+## Phonetic packs
 
 One pronunciation source per language, all equal:
 
@@ -18,7 +18,7 @@ One pronunciation source per language, all equal:
 
 [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) has no Italian or Russian, and its Brazilian Portuguese list lacks basic words (*noite*, *dia*, *tempo*), so those three come from [WikiPron](https://github.com/CUNY-CL/wikipron)'s Wiktionary scrape (`data/scrape/tsv/`, CC BY-SA).
 
-PackBuilder builds them with **the same curation as the semantic packs** (frequency cut + lemma filter + that language's blocklist — see below), so sound and meaning speak the same vocabulary:
+PackBuilder builds one phonetic pack per language with **the same curation as the semantic packs** (frequency cut + lemma filter + that language's blocklist — see below), so sound and meaning speak the same vocabulary:
 
     dotnet run --project tools/PackBuilder -c Release -- \
       --langs en,es,de,fr,it,ru,pt \
@@ -32,13 +32,13 @@ PackBuilder builds them with **the same curation as the semantic packs** (freque
 
 (Add `--numberbatch`/`--semantic-out` from the semantic workflow below to build both kinds of pack in one run.) Every source is cleaned the same way — WikiPron phones joined, tie bars and optional-sound parentheses dropped, so German /t͡s/ and Russian /ts/ are the same affricate. Each word keeps **one** pronunciation: of a source's variants, the one closest to all the others (WikiPron lists variants alphabetically, so "first" would often pick a regional one). Russian *ё* is optional in writing, so a pronunciation listed under *ребёнок* also serves the vocabulary's *ребенок*. `--phonetic-out` needs a source for every language in `--langs`; a language with no surviving words is an error and **nothing is written**.
 
-The processed format declares its language on every line — `word<TAB>/ipa/<TAB>lang` — so a file says what it contains (nothing is inferred from file names). The runtime refuses anything else, raw sources included.
+A phonetic pack is text that declares its language on every line — `word<TAB>/ipa/<TAB>lang` — so a pack says what it contains (nothing is inferred from file names). `Phonetic.Load` refuses anything else, raw sources included.
 
-At runtime you reference exactly the languages a piece engages — one `Load`, a spread of file Paths:
+At runtime you reference exactly the languages a piece engages — one `Load`, a spread of pack Paths:
 
     var sound = Phonetic.Load(new[] { new Path(".../phonetic/en.txt"), new Path(".../phonetic/fr.txt") });
 
-Languages combine **symmetrically**, exactly as in the semantic space: a spelling in several languages (en *pain* /peɪn/, fr *pain* /pɛ̃/) keeps every reading, a journey engages whichever reading fits (with French loaded, *pain* and *pin* are homophones), `LanguagesOf` reports the full set, load order changes nothing, and loading a language twice is refused. Words outside the loaded files are still scored and charted by a letter-to-sound fallback (Latin letters with Spanish-like values, Cyrillic with Russian values) but never proposed. The engine understands the Russian inventory: alveolo-palatals ɕ ʑ, retroflexes ʂ ʐ, ɨ, velarized ɫ, and ʲ palatalization as a small-step diacritic.
+Languages combine **symmetrically**, exactly as in the semantic space: a spelling in several languages (en *pain* /peɪn/, fr *pain* /pɛ̃/) keeps every reading, a journey engages whichever reading fits (with French loaded, *pain* and *pin* are homophones), `LanguagesOf` reports the full set, load order changes nothing, and loading a language twice is refused. Words outside the loaded packs are still scored and given coordinates by a letter-to-sound fallback (Latin letters with Spanish-like values, Cyrillic with Russian values) but never proposed. The engine understands the Russian inventory: alveolo-palatals ɕ ʑ, retroflexes ʂ ʐ, ɨ, velarized ɫ, and ʲ palatalization as a small-step diacritic.
 
 **Selecting languages is first-class** — every space engages exactly the languages a piece calls for, and both data-backed spaces take the same optional selection over what was loaded:
 
@@ -47,7 +47,7 @@ Languages combine **symmetrically**, exactly as in the semantic space: a spellin
 
 Unselected languages cannot leak into a journey — their words are simply not in the space.
 
-## Semantic embeddings (Semantic)
+## Semantic packs
 
 `Semantic` needs cross-lingual word embeddings — **ConceptNet Numberbatch**. Not committed; download once, then preprocess into a pack.
 
@@ -55,13 +55,13 @@ Unselected languages cannot leak into a journey — their words are simply not i
 - **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it — a `.sempack` counts), keep CC BY-SA and credit Luminoso Technologies. The data ships as a separately-licensed asset; the code stays MIT.
 - Unlike the phonetic space, `Semantic` has **no fallback**: a word outside the loaded packs has no meaning to it (no proposals, max distance).
 
-### The pack workflow: one pack per language, built in one pass
+### Building them: one pack per language, in one pass
 
 Never load raw Numberbatch text at runtime. **PackBuilder** reads the published archive
 directly (`sources/numberbatch/numberbatch-19.08.txt.gz` — no unpacking) and writes **one
 `.sempack` per language** in a single pass: per-language curation (frequency cut + lemma filter +
 that language's blocklist, so inflected forms and junk never enter the data), every (spelling,
-language) reading kept, a nearest-neighbour index per pack:
+language) reading kept, a nearest-neighbor index per pack:
 
     dotnet run --project tools/PackBuilder -c Release -- \
       --numberbatch src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
@@ -87,14 +87,14 @@ de *Gift*) keeps every reading — no priority, no owner. Distances, proposals a
 **identical whatever order the packs are listed in** (the combined store is assembled in one
 canonical order); a journey engages whichever reading fits — its endpoints included — by
 proximity. `LanguagesOf` reports a shared spelling's full set of languages. Loading the same
-language twice is refused. Loading several packs rebuilds the combined neighbour index (all
+language twice is refused. Loading several packs rebuilds the combined neighbor index (all
 seven languages: ~2 s).
 
-### Curation data (wordlists + lemma lists)
+### Curation data (frequency lists + lemma lists)
 
 PackBuilder expects, per language (each optional — a missing one is reported); the same curation feeds both the semantic and the phonetic packs:
 
-- `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`.
+- `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`. The `Rarity` affinity reads the same lists (`Rarity.Load`, one per language, combined symmetrically).
 - `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).
 
 - `tools/PackBuilder/blocklists/<lang>.txt` — ours, committed: one vetoed word per line (`#` comments) — slurs, subtitle fragments, junk that real journeys surfaced. A veto applies **to that language only**: vetoing English *sotto* leaves Italian *sotto* ("under") alone.
