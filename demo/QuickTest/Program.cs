@@ -78,17 +78,18 @@ foreach (var probe in new[] { "night", "music", "king", "ocean" })
     Console.WriteLine($"  {probe,-8} centered: {string.Join(", ", spaceCentered.Propose(probe, 6))}");
 }
 
-// ── The register dial: FrequencyAffinity slides journeys between plain and arcane ──
+// ── The register dial: Rarity's Value slides journeys between everyday and rare words ──
 var wordlist = FindFile(Path.Combine("src", "Data", "sources", "wordlists", "en_50k.txt"));
 if (wordlist is not null)
 {
     Console.WriteLine();
-    Console.WriteLine("register dial (semantic gradient + FrequencyAffinity, weight 1):");
+    Console.WriteLine("register dial (semantic gradient + Rarity, weight 1):");
     var registers = new (string Label, WeightedAffinity[] Affinities)[]
     {
-        ("plain ", new[] { new WeightedAffinity(FrequencyAffinity.Load(wordlist), 1f) }),
-        ("neutral", Array.Empty<WeightedAffinity>()),
-        ("arcane", new[] { new WeightedAffinity(FrequencyAffinity.Load(wordlist, preferRare: true), 1f) }),
+        ("rarity 0  ", new[] { new WeightedAffinity(Rarity.Load(new[] { new VL.Lib.IO.Path(wordlist) }, value: 0f), 1f) }),
+        ("no rarity ", Array.Empty<WeightedAffinity>()),
+        ("rarity 0.5", new[] { new WeightedAffinity(Rarity.Load(new[] { new VL.Lib.IO.Path(wordlist) }, value: 0.5f), 1f) }),
+        ("rarity 1  ", new[] { new WeightedAffinity(Rarity.Load(new[] { new VL.Lib.IO.Path(wordlist) }, value: 1f), 1f) }),
     };
     var registerOptions = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, Drift: 1.0f);
 
