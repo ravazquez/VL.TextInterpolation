@@ -104,10 +104,10 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     public IReadOnlyList<string> Elements => _vectors.Words;
 
     /// <inheritdoc />
-    public float[]? CoordinateOf(string element)
+    public IReadOnlyList<float[]> CoordinatesOf(string element)
     {
-        int row = _vectors.Row((element ?? string.Empty).Trim());
-        return row < 0 ? null : _vectors.RawVector(row);
+        var rows = _vectors.Rows((element ?? string.Empty).Trim());
+        return rows is null ? Array.Empty<float[]>() : rows.Select(_vectors.RawVector).ToArray();
     }
 
     /// <inheritdoc />

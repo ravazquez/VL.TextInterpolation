@@ -31,9 +31,6 @@ public sealed class WordVectors
     /// <summary>Normalised vector at a row index (parallel to <see cref="Words"/>).</summary>
     internal float[] RawVector(int row) => _vectors[row];
 
-    /// <summary>First row of a spelling, or -1 if absent. Homographs have several rows — see <see cref="Rows"/>.</summary>
-    internal int Row(string word) => _index.TryGetValue(word, out var rows) ? rows[0] : -1;
-
     /// <summary>All rows of a spelling (one per language holding it), or null if absent.</summary>
     internal IReadOnlyList<int>? Rows(string word) => _index.TryGetValue(word, out var rows) ? rows : null;
 
@@ -139,11 +136,19 @@ public sealed class WordVectors
             sims[i] = best;
         });
 
-        // Keep the `count` highest similarities (excluding self) via a bounded min-heap.
-        var heap = new PriorityQueue<int, float>(count);
+        // One candidate per SPELLING (a homograph is never proposed twice), scored by its
+        // best-matching reading; the query itself is excluded.
+        var bestRow = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < n; i++)
         {
             if (string.Equals(_words[i], word, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!bestRow.TryGetValue(_words[i], out int b) || sims[i] > sims[b]) bestRow[_words[i]] = i;
+        }
+
+        // Keep the `count` highest similarities via a bounded min-heap.
+        var heap = new PriorityQueue<int, float>(count);
+        foreach (int i in bestRow.Values)
+        {
             float s = sims[i];
             if (heap.Count < count)
                 heap.Enqueue(i, s);

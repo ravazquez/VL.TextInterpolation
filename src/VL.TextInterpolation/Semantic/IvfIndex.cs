@@ -70,8 +70,9 @@ public sealed class IvfIndex
         var queryRows = _store.Rows(word);
         if (queryRows is null || _centroids.Length == 0) return Array.Empty<Neighbor>();
 
-        // A homograph queries with ALL its readings; each candidate keeps its best score.
-        var best = new Dictionary<int, float>();
+        // A homograph queries with ALL its readings; each candidate SPELLING keeps its best
+        // score over all its readings — so a homograph is never proposed twice.
+        var best = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
         int k = _centroids.Length;
         foreach (int queryRow in queryRows)
         {
@@ -86,9 +87,10 @@ public sealed class IvfIndex
             {
                 foreach (int i in _members[ranked[p].Cluster])
                 {
-                    if (string.Equals(_store.WordAt(i), word, StringComparison.OrdinalIgnoreCase)) continue;
+                    string candidate = _store.WordAt(i);
+                    if (string.Equals(candidate, word, StringComparison.OrdinalIgnoreCase)) continue;
                     float s = WordVectors.Dot(query, _store.RawVector(i));
-                    if (!best.TryGetValue(i, out float prev) || s > prev) best[i] = s;
+                    if (!best.TryGetValue(candidate, out float prev) || s > prev) best[candidate] = s;
                 }
             }
         }
@@ -96,7 +98,7 @@ public sealed class IvfIndex
         return best
             .OrderByDescending(kv => kv.Value)
             .Take(count)
-            .Select(kv => new Neighbor(_store.WordAt(kv.Key), WordVectors.CosineToDistance(kv.Value)))
+            .Select(kv => new Neighbor(kv.Key, WordVectors.CosineToDistance(kv.Value)))
             .ToList();
     }
 

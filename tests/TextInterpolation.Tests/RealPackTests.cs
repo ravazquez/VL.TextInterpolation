@@ -14,12 +14,33 @@ public class RealPackTests
         AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "processed", "numberbatch");
 
     private static string EnPack => Path.Combine(PackDir, "en.sempack");
-    private static string[] AllPacks => new[] { "en", "es", "de", "it", "fr", "ru" }
+    private static string[] AllPacks => new[] { "en", "es", "de", "fr", "it", "ru", "pt" }
         .Select(l => Path.Combine(PackDir, $"{l}.sempack")).ToArray();
 
     // Load each pack at most once for the whole class.
     private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack.P1()));
     private static readonly Lazy<SemanticSpace> Multi = new(() => SemanticSpace.Load(AllPacks.Ps()));
+
+    [SkippableFact]
+    public void Pack_order_never_changes_real_journeys()
+    {
+        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
+        var forward = Multi.Value;
+        var reversed = SemanticSpace.Load(AllPacks.Reverse().ToArray().Ps());
+
+        Assert.Equal(forward.Elements, reversed.Elements);
+        foreach (var probe in new[] { "gift", "casa", "come", "night" })
+            Assert.Equal(forward.Propose(probe, 8), reversed.Propose(probe, 8));
+
+        foreach (var mode in new[] { TravelMode.Gradient, TravelMode.Walk })
+        {
+            var options = new NavigatorOptions(Mode: mode, MinStep: 0.15f);
+            foreach (var (from, to) in new[] { ("gift", "poison"), ("casa", "house"), ("night", "love") })
+                Assert.Equal(
+                    new Navigator(forward, options).Travel(Route.Between(from, to)),
+                    new Navigator(reversed, options).Travel(Route.Between(from, to)));
+        }
+    }
 
     [SkippableFact]
     public void English_pack_is_lemma_clean()

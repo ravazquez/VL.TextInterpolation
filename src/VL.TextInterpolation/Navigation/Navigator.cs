@@ -123,10 +123,16 @@ public sealed class Navigator
     {
         if (_options.Mode == TravelMode.Gradient && _chart is not null && goal.Anchor is { } destination)
         {
-            var vFrom = _chart.CoordinateOf(from);
-            var vTo = _chart.CoordinateOf(destination);
-            if (vFrom is not null && vTo is not null)
+            var fromReadings = _chart.CoordinatesOf(from);
+            var toReadings = _chart.CoordinatesOf(destination);
+            if (fromReadings.Count > 0 && toReadings.Count > 0)
+            {
+                // A spelling shared by several languages has one coordinate per reading. No
+                // reading is privileged: the line runs between the pair of readings that fit
+                // each other best (closest) — the same rule as the mixed Distance.
+                var (vFrom, vTo) = ClosestReadings(fromReadings, toReadings);
                 return GradientLeg(from, destination, vFrom, vTo, exclude);
+            }
             // Uncharted endpoint: fall through to the walk, which needs only distances.
         }
 
@@ -424,6 +430,21 @@ public sealed class Navigator
         path.AddRange(chain);
         path.Add(to);
         return path;
+    }
+
+    private static (float[] From, float[] To) ClosestReadings(IReadOnlyList<float[]> from, IReadOnlyList<float[]> to)
+    {
+        (float[] From, float[] To) best = (from[0], to[0]);
+        float bestD2 = float.PositiveInfinity;
+        foreach (var a in from)
+            foreach (var b in to)
+            {
+                float d2 = 0f;
+                int dim = Math.Min(a.Length, b.Length);
+                for (int d = 0; d < dim; d++) { float x = a[d] - b[d]; d2 += x * x; }
+                if (d2 < bestD2) { bestD2 = d2; best = (a, b); }
+            }
+        return best;
     }
 
     private IEnumerable<string> Candidates(string head)

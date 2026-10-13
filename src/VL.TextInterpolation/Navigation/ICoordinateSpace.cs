@@ -15,8 +15,12 @@ public interface ICoordinateSpace : ISpace
     /// <summary>All charted elements (index-aligned with <see cref="CoordinateAt"/>).</summary>
     IReadOnlyList<string> Elements { get; }
 
-    /// <summary>The element's coordinate, or null if this space has no data for it.</summary>
-    float[]? CoordinateOf(string element);
+    /// <summary>
+    /// The element's coordinates — one per reading (a spelling shared by several languages has
+    /// one coordinate per language); empty if this space has no data for it. No reading is
+    /// privileged: a journey engages whichever reading fits (see Navigator).
+    /// </summary>
+    IReadOnlyList<float[]> CoordinatesOf(string element);
 
     /// <summary>The coordinate of <see cref="Elements"/>[<paramref name="index"/>].</summary>
     float[] CoordinateAt(int index);

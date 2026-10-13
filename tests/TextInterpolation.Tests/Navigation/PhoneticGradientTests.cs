@@ -72,15 +72,13 @@ public class PhoneticGradientTests
     {
         var space = new PhoneticSpace();
 
-        var known = space.CoordinateOf("night");     // in the fixture
-        var unknown = space.CoordinateOf("zzyzx");   // certainly not — falls back to rules
+        var known = Assert.Single(space.CoordinatesOf("night"));     // in the fixture
+        var unknown = Assert.Single(space.CoordinatesOf("zzyzx"));   // certainly not — falls back to rules
 
-        Assert.NotNull(known);
-        Assert.NotNull(unknown);
-        Assert.Equal(space.Dimensions, known!.Length);
-        Assert.Equal(space.Dimensions, unknown!.Length);
-        Assert.Null(space.CoordinateOf(""));
-        Assert.Null(space.CoordinateOf("   "));
+        Assert.Equal(space.Dimensions, known.Length);
+        Assert.Equal(space.Dimensions, unknown.Length);
+        Assert.Empty(space.CoordinatesOf(""));
+        Assert.Empty(space.CoordinatesOf("   "));
     }
 
     [Fact]
@@ -90,7 +88,7 @@ public class PhoneticGradientTests
         for (int i = 0; i < space.Elements.Count; i += 7)
         {
             var byIndex = space.CoordinateAt(i);
-            var byWord = space.CoordinateOf(space.Elements[i]);
+            var byWord = Assert.Single(space.CoordinatesOf(space.Elements[i]));
             Assert.Equal(byIndex, byWord);
         }
     }

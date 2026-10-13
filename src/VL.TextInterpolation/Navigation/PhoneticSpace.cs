@@ -73,7 +73,8 @@ public sealed class PhoneticSpace : ISpace, ICoordinateSpace
     public IReadOnlyList<string> Elements => Graph.Words;
 
     /// <inheritdoc />
-    public float[]? CoordinateOf(string element) => Graph.CoordinateOf(element);
+    public IReadOnlyList<float[]> CoordinatesOf(string element)
+        => Graph.CoordinateOf(element) is { } coordinate ? new[] { coordinate } : Array.Empty<float[]>();
 
     /// <inheritdoc />
     public float[] CoordinateAt(int index) => Graph.CoordinateAt(index);

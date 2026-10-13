@@ -40,12 +40,34 @@ public static class SemanticPack
         if (paths.Count == 0) throw new ArgumentException("At least one pack path is required.", nameof(paths));
         if (paths.Count == 1) return Load(paths[0]);
 
-        var merged = new WordVectors();
+        // Combine symmetrically: gather every reading from every pack, then add them in ONE
+        // canonical order (spelling, then language). The combined store, its rows, and its
+        // index are then identical whatever order the packs were listed in.
+        var readings = new List<(string Word, string Language, float[] Vector)>();
         foreach (var path in paths)
         {
             var data = Load(path);
             for (int row = 0; row < data.Vectors.Count; row++)
-                merged.Add(data.Vectors.WordAt(row), data.Vectors.LanguageAt(row), data.Vectors.RawVector(row));
+                readings.Add((data.Vectors.WordAt(row), data.Vectors.LanguageAt(row), data.Vectors.RawVector(row)));
+        }
+        readings.Sort((a, b) =>
+        {
+            int c = StringComparer.OrdinalIgnoreCase.Compare(a.Word, b.Word);
+            if (c == 0) c = string.CompareOrdinal(a.Language, b.Language);
+            if (c == 0) c = string.CompareOrdinal(a.Word, b.Word);
+            return c;
+        });
+
+        var merged = new WordVectors();
+        for (int i = 0; i < readings.Count; i++)
+        {
+            var r = readings[i];
+            if (i > 0 &&
+                StringComparer.OrdinalIgnoreCase.Equals(readings[i - 1].Word, r.Word) &&
+                string.Equals(readings[i - 1].Language, r.Language, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(
+                    $"'{r.Word}' ({r.Language}) is in more than one of the loaded packs — load each language once.");
+            merged.Add(r.Word, r.Language, r.Vector);
         }
         return new SemanticData(merged, new IvfIndex(merged));
     }

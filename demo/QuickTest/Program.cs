@@ -195,7 +195,7 @@ static string? FindFile(string relative)
 
 static string Journey(ICoordinateSpace space, string from, string to, NavigatorOptions options)
 {
-    if (space.CoordinateOf(from) is null || space.CoordinateOf(to) is null)
+    if (space.CoordinatesOf(from).Count == 0 || space.CoordinatesOf(to).Count == 0)
         return "(word not charted)";
     var navigator = new Navigator(space, options);
     return string.Join(" → ", navigator.Travel(Route.Between(from, to)));
