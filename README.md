@@ -26,7 +26,7 @@ Five nouns (full design in [docs/DESIGN.md](docs/DESIGN.md)):
 | **Affinity**  | Biases *which* elements are chosen (e.g. brevity). Stackable. |
 | **Behavior**  | Shapes *how* the path plays over progress (stagger, wave, typewriter, shuffle). Stackable. |
 
-**Spaces built in:** `AlphabetSpace`, `AsciiSpace` (characters) · `OrthographicSpace` (spelling), `GlyphSpace` (appearance), `PhoneticSpace` (sound), `SemanticSpace` (meaning — multilingual, charted). Spaces can be **deep-mixed**: a weighted blend votes together on each step.
+**Spaces built in:** `AlphabetSpace`, `AsciiSpace` (characters) · `Orthographic` (spelling), `Visual` (appearance), `Phonetic` (sound), `Semantic` (meaning — multilingual, charted). Spaces can be **deep-mixed**: a weighted blend votes together on each step.
 
 **Travel modes:** `Walk` steps through neighbours (beam search; works in every space); `Gradient` follows the straight line through a charted space's coordinates (e.g. the meaning-line between two words) and picks the real words along it.
 
@@ -34,7 +34,9 @@ Five nouns (full design in [docs/DESIGN.md](docs/DESIGN.md)):
 
 ```csharp
 using VL.TextInterpolation;
+using VL.TextInterpolation.Behaviors;
 using VL.TextInterpolation.Navigation;
+using VL.TextInterpolation.Spaces;
 using Path = VL.Lib.IO.Path;
 
 string data = @"…\src\Data\processed";   // data lives outside the repo; paths are always explicit
@@ -43,7 +45,7 @@ string data = @"…\src\Data\processed";   // data lives outside the repo; paths
 var letters = new TextLerp("cat", "dog", new Navigator(new AlphabetSpace()));
 
 // Meaning: one pack per language, loaded together — order never matters
-var meaning = SemanticSpace.Load(new[] {
+var meaning = Semantic.Load(new[] {
     new Path(data + @"\numberbatch\en.sempack"),
     new Path(data + @"\numberbatch\es.sempack") });
 var gradient = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 8);
@@ -51,10 +53,10 @@ var royal = new TextLerp("king", "queen", new Navigator(meaning, gradient));
 var crossing = new TextLerp("night", "día", new Navigator(meaning, gradient));
 
 // Sound: one pronunciation file per language, the same symmetric loading; spelling over the vocabulary
-var sound = PhoneticSpace.Load(new[] {
+var sound = Phonetic.Load(new[] {
     new Path(data + @"\ipa-dict\en.txt"),
     new Path(data + @"\ipa-dict\es.txt") });
-var spelling = new OrthographicSpace(meaning.Elements);
+var spelling = new Orthographic(meaning.Elements);
 
 // Deep mix: the senses vote together on every step
 var mix = new Navigator(new ISpace[] { meaning, spelling, sound }, new[] { 0.5f, 0.3f, 0.2f });
@@ -82,14 +84,14 @@ crossing  night → atardecer → daytime → weekday → day → día
 
 Reference `src/VL.TextInterpolation/VL.TextInterpolation.csproj` (or the NuGet package once published) and patch:
 
-`Load (SemanticSpace)` (a spread of pack Paths) / `Load (PhoneticSpace)` (a spread of pronunciation-file Paths) → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built and tested against vvvv gamma 7.4 (VL.Core 2025.7.4, .NET 8); the same build also compiles and passes its tests against the gamma 8.0 previews' VL.Core on .NET 10.
+`Load (Semantic)` (a spread of pack Paths) / `Load (Phonetic)` (a spread of pronunciation-file Paths) → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built and tested against vvvv gamma 7.4 (VL.Core 2025.7.4, .NET 8); the same build also compiles and passes its tests against the gamma 8.0 previews' VL.Core on .NET 10.
 
 ## Data
 
 The linguistic spaces are data-backed and the data is **not** in this repo (large, separately licensed). Seven languages are supported with identical features — en, es, de, fr, it, ru, pt:
 
-- **SemanticSpace** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one `.sempack` per language by the `tools/PackBuilder` CLI.
-- **PhoneticSpace** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one file per language by the same CLI with the same vocabulary curation.
+- **Semantic** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one `.sempack` per language by the `tools/PackBuilder` CLI.
+- **Phonetic** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one file per language by the same CLI with the same vocabulary curation.
 
 `src/Data/sources/` holds the downloads as published (each folder has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds what the tools build from them. See [docs/DATA.md](docs/DATA.md) for the full workflow.
 

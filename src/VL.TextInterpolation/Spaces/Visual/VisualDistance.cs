@@ -1,17 +1,17 @@
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Visual similarity between characters — how alike two glyphs <i>look</i> (docs/DESIGN.md §2).
-/// v1 is a curated confusables/homoglyph table (inspired by Unicode confusables); a
-/// font-rendering-based measure is a future upgrade. Distance is 0 (identical) … 1 (unrelated),
+/// How alike two characters LOOK — the letter-level rule behind <see cref="Visual"/>. v1 is a
+/// curated table of look-alikes (inspired by Unicode's confusables list); comparing letters
+/// rendered in a font is a possible later upgrade. 0 = look identical … 1 = unrelated shapes;
 /// case-insensitive and symmetric.
 /// </summary>
-public static class GlyphSimilarity
+internal static class VisualDistance
 {
     private static readonly Dictionary<(char, char), float> Pairs = Build();
 
     /// <summary>Visual distance between two characters: 0 = look identical, 1 = unrelated shapes.</summary>
-    public static float Distance(char a, char b)
+    public static float Between(char a, char b)
     {
         char la = char.ToLowerInvariant(a);
         char lb = char.ToLowerInvariant(b);

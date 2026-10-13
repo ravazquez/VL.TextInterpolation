@@ -15,13 +15,13 @@ namespace VL.TextInterpolation.Pairings;
 /// </summary>
 /// <param name="Source">The source unit, or null if this unit is appearing.</param>
 /// <param name="Target">The target unit, or null if this unit is disappearing.</param>
-/// <param name="SourcePosition">Index in the source sequence, or -1.</param>
-/// <param name="TargetPosition">Index in the target sequence, or -1.</param>
+/// <param name="SourceIndex">Index in the source sequence, or -1.</param>
+/// <param name="TargetIndex">Index in the target sequence, or -1.</param>
 public readonly record struct Track(
     string? Source,
     string? Target,
-    int SourcePosition,
-    int TargetPosition)
+    int SourceIndex,
+    int TargetIndex)
 {
     /// <summary>Both endpoints present: this unit lerps from source to target.</summary>
     public bool IsPaired => Source is not null && Target is not null;

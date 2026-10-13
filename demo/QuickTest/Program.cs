@@ -26,7 +26,7 @@ Console.WriteLine($"loaded {raw.Vectors.Count:N0} words in {sw.Elapsed.TotalSeco
 
 // Clone the store, center the clone, index it.
 sw.Restart();
-var rowView = new SemanticSpace(raw.Vectors, buildIndex: false); // coordinate view over the raw rows
+var rowView = new Semantic(raw.Vectors, buildIndex: false); // coordinate view over the raw rows
 var centeredVectors = new WordVectors();
 for (int i = 0; i < raw.Vectors.Words.Count; i++)
 {
@@ -38,8 +38,8 @@ var centeredIndex = new IvfIndex(centeredVectors);
 Console.WriteLine($"cloned + centered (3 components) + indexed in {sw.Elapsed.TotalSeconds:F1}s");
 Console.WriteLine();
 
-var spaceRaw = new SemanticSpace(raw.Vectors, raw.Index);
-var spaceCentered = new SemanticSpace(centeredVectors, centeredIndex);
+var spaceRaw = new Semantic(raw.Vectors, raw.Index);
+var spaceCentered = new Semantic(centeredVectors, centeredIndex);
 
 // Isotropy diagnostic: mean cosine of random pairs (near 0 = spread out, near 1 = cone).
 Console.WriteLine($"mean random-pair cosine   raw: {MeanCos(raw.Vectors):F3}   centered: {MeanCos(centeredVectors):F3}");
@@ -137,7 +137,7 @@ Console.WriteLine("a small poem, two blocks → one block (semantic gradient):")
     }
 }
 
-// ── Sound gradients: PhoneticSpace is now charted, so Gradient travels through SOUND ──
+// ── Sound gradients: Phonetic is now charted, so Gradient travels through SOUND ──
 // English-only chart: the processed en.txt (curated by PackBuilder like the packs).
 // Drift lets the TRUE phonetic distance re-rank the on-line pool.
 Console.WriteLine();
@@ -149,7 +149,7 @@ if (enIpa is null)
 else
 {
     sw.Restart();
-    var phonetic = PhoneticSpace.Load(new[] { new VL.Lib.IO.Path(enIpa) });
+    var phonetic = Phonetic.Load(new[] { new VL.Lib.IO.Path(enIpa) });
     Console.WriteLine($"phonetic chart (en): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
 
     // Walk is the sound-MORPH tool: the alignment-based phonetic distance makes each step a

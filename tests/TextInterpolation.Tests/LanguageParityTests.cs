@@ -22,7 +22,7 @@ public class LanguageParityTests
     public void Semantic_module_is_complete(string lang)
     {
         RealData.Require(File.Exists(Pack(lang)), $"{lang}.sempack not built (see docs/DATA.md)");
-        var space = SemanticSpace.Load(Pack(lang).P1());
+        var space = Semantic.Load(Pack(lang).P1());
 
         // Substantial curated vocabulary…
         Assert.True(space.Elements.Count >= 5000,

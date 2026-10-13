@@ -15,7 +15,7 @@ public class MultilingualJourneyTests
 {
     // A temperature arc from cold (0°) to hot (90°) with English and Spanish words interleaved —
     // each Spanish word sits right next to its concept, slightly offset, like aligned embeddings.
-    private static SemanticSpace TwoLanguageSpace()
+    private static Semantic TwoLanguageSpace()
     {
         var v = new WordVectors();
         void Add(string word, string lang, double degrees)
@@ -29,7 +29,7 @@ public class MultilingualJourneyTests
         Add("cálido", "es", 66);
         Add("hot", "en", 90);
         Add("caliente", "es", 96);
-        return new SemanticSpace(v, buildIndex: false);
+        return new Semantic(v, buildIndex: false);
     }
 
     private static readonly NavigatorOptions Gradient = new(Mode: TravelMode.Gradient);
@@ -87,14 +87,14 @@ public class MultilingualJourneyTests
             Assert.NotNull(langs);
 
             foreach (var w in langs!.Words)
-                Assert.Equal(w.Word, result.Text.Substring(w.CharStart, w.CharLength));
+                Assert.Equal(w.Word, result.Text.Substring(w.Start, w.Length));
         }
     }
 
     [Fact]
     public void Language_result_is_honestly_absent_without_a_language_aware_space()
     {
-        var ortho = new OrthographicSpace(new[] { "cat", "cot", "dog" });
+        var ortho = new Orthographic(new[] { "cat", "cot", "dog" });
         var lerp = new TextLerp("cat", "dog", new Navigator(ortho));
 
         Assert.Null(lerp.Sample(0.5f).Get<LanguageResult>());

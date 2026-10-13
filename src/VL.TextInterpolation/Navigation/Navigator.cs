@@ -48,7 +48,7 @@ public sealed class Navigator
 
         if (_options.Mode == TravelMode.Gradient && _chart is null)
             throw new ArgumentException(
-                "Gradient mode needs at least one space with coordinates (an ICoordinateSpace, e.g. SemanticSpace). " +
+                "Gradient mode needs at least one space with coordinates (an ICoordinateSpace, e.g. Semantic). " +
                 "Use TravelMode.Walk for distance-only spaces.", nameof(options));
     }
 
@@ -103,7 +103,7 @@ public sealed class Navigator
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { route.Anchors[0] };
         for (int i = 0; i < route.Anchors.Count - 1; i++)
         {
-            var leg = Leg(route.Anchors[i], new WordGoal(route.Anchors[i + 1]), visited);
+            var leg = TravelLeg(route.Anchors[i], new Fixed(route.Anchors[i + 1]), visited);
             for (int j = 1; j < leg.Count; j++)
             {
                 full.Add(leg[j]);
@@ -116,15 +116,15 @@ public sealed class Navigator
     /// <summary>
     /// Travels a single leg from <paramref name="from"/> toward <paramref name="goal"/>, using
     /// the configured <see cref="TravelMode"/>. Gradient handles targeted legs whose endpoints are
-    /// charted; everything else (uncharted endpoints, an open-ended <see cref="WandererGoal"/>)
+    /// charted; everything else (uncharted endpoints, an open-ended <see cref="Open"/>)
     /// walks: a beam search keeping the <see cref="NavigatorOptions.BeamWidth"/> most promising
     /// partial paths alive so it can route around dead-ends (docs/DESIGN.md §6, §8).
     /// </summary>
-    public IReadOnlyList<string> Leg(string from, IGoal goal) => Leg(from, goal, exclude: null);
+    public IReadOnlyList<string> TravelLeg(string from, IGoal goal) => TravelLeg(from, goal, exclude: null);
 
-    private IReadOnlyList<string> Leg(string from, IGoal goal, ISet<string>? exclude)
+    private IReadOnlyList<string> TravelLeg(string from, IGoal goal, ISet<string>? exclude)
     {
-        if (_options.Mode == TravelMode.Gradient && _chart is not null && goal.Anchor is { } destination)
+        if (_options.Mode == TravelMode.Gradient && _chart is not null && goal.Target is { } destination)
         {
             var fromReadings = _chart.CoordinatesOf(from);
             var toReadings = _chart.CoordinatesOf(destination);
@@ -213,10 +213,10 @@ public sealed class Navigator
         // Reached the goal → take the cheapest arrival. Otherwise, for a targeted goal, take the
         // closest attempt and jump to the anchor (graceful arrival); for a wanderer, the best walk.
         Node chosen = bestArrival
-                   ?? (goal.Anchor is not null ? bestEffort : beam.Count > 0 ? beam[0] : start);
+                   ?? (goal.Target is not null ? bestEffort : beam.Count > 0 ? beam[0] : start);
 
         var result = PathOf(chosen);
-        if (goal.Anchor is { } target && !result[^1].Equals(target, StringComparison.OrdinalIgnoreCase))
+        if (goal.Target is { } target && !result[^1].Equals(target, StringComparison.OrdinalIgnoreCase))
             result.Add(target);
 
         return result;

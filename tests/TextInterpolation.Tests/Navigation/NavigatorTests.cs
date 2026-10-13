@@ -20,7 +20,7 @@ public class NavigatorTests
     };
 
     private static Navigator LadderNavigator(NavigatorOptions? options = null)
-        => new(new OrthographicSpace(Ladder), options);
+        => new(new Orthographic(Ladder), options);
 
     [Fact]
     public void Travels_from_source_to_target_through_real_words()
@@ -37,7 +37,7 @@ public class NavigatorTests
             Assert.Contains(w, Ladder);
 
         // ...and every step is small (a single-letter edit on these short words).
-        var space = new OrthographicSpace(Ladder);
+        var space = new Orthographic(Ladder);
         for (int i = 0; i < path.Count - 1; i++)
             Assert.True(space.Distance(path[i], path[i + 1]) <= 0.4f,
                 $"unexpected big jump: {path[i]} -> {path[i + 1]}");
@@ -54,7 +54,7 @@ public class NavigatorTests
         Assert.Equal("dog", path[^1]);
         Assert.True(path.Count >= 3, $"expected intermediate steps, got: {string.Join(" -> ", path)}");
 
-        var space = new OrthographicSpace(Ladder);
+        var space = new Orthographic(Ladder);
         for (int i = 0; i < path.Count - 1; i++)
             Assert.True(space.Distance(path[i], path[i + 1]) <= 0.4f,
                 $"unexpected big jump: {path[i]} -> {path[i + 1]}");
@@ -65,8 +65,8 @@ public class NavigatorTests
     {
         var nav = LadderNavigator();
 
-        var exact = nav.Leg("cat", new WordGoal("dog"));
-        var loose = nav.Leg("cat", new WordGoal("dog", epsilon: 0.7f)); // "cot" already counts as arrived
+        var exact = nav.TravelLeg("cat", new Fixed("dog"));
+        var loose = nav.TravelLeg("cat", new Fixed("dog", epsilon: 0.7f)); // "cot" already counts as arrived
 
         // A loose goal is reached from a near-miss word, so the leg ends sooner (the anchor is
         // still appended for graceful arrival).
@@ -79,7 +79,7 @@ public class NavigatorTests
     public void Wanderer_walks_without_a_target()
     {
         var nav = LadderNavigator(new NavigatorOptions(StepBudget: 6));
-        var path = nav.Leg("cat", new WandererGoal());
+        var path = nav.TravelLeg("cat", new Open());
 
         Assert.Equal("cat", path[0]);
         Assert.True(path.Count > 1);

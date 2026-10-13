@@ -19,15 +19,15 @@ public class RealPackTests
         .Select(l => Path.Combine(PackDir, $"{l}.sempack")).ToArray();
 
     // Load each pack at most once for the whole class.
-    private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack.P1()));
-    private static readonly Lazy<SemanticSpace> Multi = new(() => SemanticSpace.Load(AllPacks.Ps()));
+    private static readonly Lazy<Semantic> En = new(() => Semantic.Load(EnPack.P1()));
+    private static readonly Lazy<Semantic> Multi = new(() => Semantic.Load(AllPacks.Ps()));
 
     [Fact]
     public void Pack_order_never_changes_real_journeys()
     {
         RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         var forward = Multi.Value;
-        var reversed = SemanticSpace.Load(AllPacks.Reverse().ToArray().Ps());
+        var reversed = Semantic.Load(AllPacks.Reverse().ToArray().Ps());
 
         Assert.Equal(forward.Elements, reversed.Elements);
         foreach (var probe in new[] { "gift", "casa", "come", "night" })

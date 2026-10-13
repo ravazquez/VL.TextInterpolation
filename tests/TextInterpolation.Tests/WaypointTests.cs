@@ -16,7 +16,7 @@ public class WaypointTests
         "the", "fog", "log", "dot", "bad", "dad",
     };
 
-    private static Navigator Nav() => new(new OrthographicSpace(Ladder));
+    private static Navigator Nav() => new(new Orthographic(Ladder));
 
     [Fact]
     public void The_journey_passes_through_the_waypoint_in_order()

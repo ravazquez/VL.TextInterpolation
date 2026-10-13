@@ -5,7 +5,7 @@ namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// The sound sense: closeness is phonetic similarity via IPA (docs/DESIGN.md §2). The exact
-/// mirror of <see cref="SemanticSpace"/>: one <see cref="Load"/> over a spread of per-language
+/// mirror of <see cref="Semantic"/>: one <see cref="Load"/> over a spread of per-language
 /// pronunciation files (built by PackBuilder with the same curation as the semantic packs),
 /// combined symmetrically — a spelling shared by several languages keeps every reading, load
 /// order means nothing, and <see cref="LanguagesOf"/> reports each word's full set of
@@ -16,11 +16,11 @@ namespace VL.TextInterpolation.Spaces;
 /// data lacks are scored and charted by a letter-to-sound fallback (the chart is total), but
 /// only loaded words are ever proposed. Sibling to Orthographic, Glyph and Semantic.
 /// </summary>
-public sealed class PhoneticSpace : ICoordinateSpace, ILanguageAware
+public sealed class Phonetic : ICoordinateSpace, ILanguageAware
 {
     private readonly PhoneticGraph _graph;
 
-    private PhoneticSpace(PhoneticGraph graph) => _graph = graph;
+    private Phonetic(PhoneticGraph graph) => _graph = graph;
 
     /// <summary>
     /// THE one Load: one or more processed pronunciation files (one per language — e.g.
@@ -28,7 +28,7 @@ public sealed class PhoneticSpace : ICoordinateSpace, ILanguageAware
     /// languages you want, order never matters. The optional <paramref name="languages"/>
     /// selection narrows what was loaded; null = all.
     /// </summary>
-    public static PhoneticSpace Load(IReadOnlyList<VLPath> files, IReadOnlyList<string>? languages = null)
+    public static Phonetic Load(IReadOnlyList<VLPath> files, IReadOnlyList<string>? languages = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         if (files.Count == 0)
@@ -48,7 +48,7 @@ public sealed class PhoneticSpace : ICoordinateSpace, ILanguageAware
                 if (allowed is null || allowed.Contains(reading.Language))
                     readings.Add(reading);
         }
-        return new PhoneticSpace(new PhoneticGraph(readings));
+        return new Phonetic(new PhoneticGraph(readings));
     }
 
     /// <inheritdoc />
@@ -61,8 +61,8 @@ public sealed class PhoneticSpace : ICoordinateSpace, ILanguageAware
     public float Distance(string a, string b) => _graph.Distance(a, b);
 
     /// <inheritdoc />
-    public IEnumerable<string> Propose(string word, int count)
-        => _graph.FindNeighbors(word, count).Select(n => n.Word);
+    public IEnumerable<string> Propose(string element, int count)
+        => _graph.FindNeighbors(element, count).Select(n => n.Word);
 
     /// <inheritdoc />
     public IReadOnlyList<string> LanguagesOf(string element) => _graph.LanguagesOf((element ?? string.Empty).Trim());

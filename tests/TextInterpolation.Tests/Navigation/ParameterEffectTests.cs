@@ -12,7 +12,7 @@ namespace VL.TextInterpolation.Tests;
 public class ParameterEffectTests
 {
     // Ten words evenly along the unit arc 0°..90°.
-    private static SemanticSpace EvenArc(out string[] words)
+    private static Semantic EvenArc(out string[] words)
     {
         words = Enumerable.Range(0, 10).Select(i => $"a{i}").ToArray();
         var v = new WordVectors();
@@ -21,7 +21,7 @@ public class ParameterEffectTests
             double angle = i * 10 * Math.PI / 180;
             v.Add($"a{i}", new[] { (float)Math.Cos(angle), (float)Math.Sin(angle), 0f });
         }
-        return new SemanticSpace(v, buildIndex: false);
+        return new Semantic(v, buildIndex: false);
     }
 
     private static IReadOnlyList<string> Travel(ISpace space, NavigatorOptions options, string from, string to)
@@ -82,7 +82,7 @@ public class ParameterEffectTests
         v.Add("valley", new[] { 0.55f, -0.1f, 0.83f });
         v.Add("rise", new[] { -0.05f, 0.6f, 0.798f });
         v.Add("goal", new[] { 0f, 1f, 0f });
-        var space = new SemanticSpace(v, buildIndex: false);
+        var space = new Semantic(v, buildIndex: false);
 
         var strict = Travel(space, new NavigatorOptions(Drift: 0.02f, ProposalsPerStep: 2), "start", "goal");
         var loose = Travel(space, new NavigatorOptions(Drift: 0.30f, ProposalsPerStep: 2), "start", "goal");
@@ -106,7 +106,7 @@ public class ParameterEffectTests
         v.Add("online", new[] { 0.75f, 0.25f, 0f });
         v.Add("smooth", new[] { 0.75f, 0.75f, 0.2f });
         v.Add("b", new[] { 0f, 1f, 0f });
-        var space = new SemanticSpace(v, buildIndex: false);
+        var space = new Semantic(v, buildIndex: false);
 
         var strict = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 1, Drift: 0f), "a", "b");
         var wide = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 1, Drift: 1.0f), "a", "b");
@@ -129,7 +129,7 @@ public class ParameterEffectTests
             double a = angles[i] * Math.PI / 180;
             v.Add($"w{i}", new[] { (float)Math.Cos(a), (float)Math.Sin(a), 0f });
         }
-        var space = new SemanticSpace(v, buildIndex: false);
+        var space = new Semantic(v, buildIndex: false);
 
         var starved = Travel(space, new NavigatorOptions(Stride: 60f, ProposalsPerStep: 1), "w0", "w8");
         var connected = Travel(space, new NavigatorOptions(Stride: 60f, ProposalsPerStep: 8), "w0", "w8");
@@ -160,7 +160,7 @@ public class ParameterEffectTests
         var pack = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
             "src", "Data", "processed", "numberbatch", "en.sempack");
         RealData.Require(File.Exists(pack), "en.sempack not built (see docs/DATA.md)");
-        var space = SemanticSpace.Load(pack.P1());
+        var space = Semantic.Load(pack.P1());
 
         var greedy = Travel(space, new NavigatorOptions(BeamWidth: 1, MinStep: 0.15f), "cat", "moon");
         var wide = Travel(space, new NavigatorOptions(BeamWidth: 32, MinStep: 0.15f), "cat", "moon");

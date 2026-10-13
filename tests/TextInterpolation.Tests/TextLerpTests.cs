@@ -17,7 +17,7 @@ public class TextLerpTests
         "big", "dig", "bug", "bag", "bad", "dad",
     };
 
-    private static Navigator Nav() => new(new OrthographicSpace(Ladder));
+    private static Navigator Nav() => new(new Orthographic(Ladder));
 
     [Fact]
     public void Endpoints_render_source_and_target()

@@ -14,7 +14,7 @@ public class AffinityTests
 {
     // A fork: start → (mid) → goal, where the midpoint exists as a short word AND a long word
     // with IDENTICAL vectors. Distance cannot tell them apart; brevity can.
-    private static SemanticSpace ForkSpace()
+    private static Semantic ForkSpace()
     {
         var mid = new[] { 0.7071f, 0.7071f };
         var v = new WordVectors();
@@ -22,7 +22,7 @@ public class AffinityTests
         v.Add("go", (float[])mid.Clone());
         v.Add("gooooooooo", (float[])mid.Clone());
         v.Add("goal", new[] { 0f, 1f });
-        return new SemanticSpace(v, buildIndex: false);
+        return new Semantic(v, buildIndex: false);
     }
 
     private static Navigator WithBrevity(TravelMode mode) => new(
@@ -69,7 +69,7 @@ public class AffinityTests
     // ── FrequencyAffinity: the register dial ──
 
     // A fork where the two identical-vector midpoints differ only in frequency rank.
-    private static SemanticSpace RegisterForkSpace()
+    private static Semantic RegisterForkSpace()
     {
         var mid = new[] { 0.7071f, 0.7071f };
         var v = new WordVectors();
@@ -77,7 +77,7 @@ public class AffinityTests
         v.Add("plain", (float[])mid.Clone());
         v.Add("arcane", (float[])mid.Clone());
         v.Add("goal", new[] { 0f, 1f });
-        return new SemanticSpace(v, buildIndex: false);
+        return new Semantic(v, buildIndex: false);
     }
 
     private static readonly string[] RankedWords = { "plain", "start", "goal", "arcane" };

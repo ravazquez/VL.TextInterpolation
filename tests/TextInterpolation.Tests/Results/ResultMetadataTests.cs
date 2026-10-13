@@ -16,7 +16,7 @@ public class ResultMetadataTests
     private static readonly string[] Ladder = { "cat", "cot", "cog", "dog", "the" };
 
     private static TextLerp CatDog(IBehavior[]? behaviors = null)
-        => new("cat", "dog", new Navigator(new OrthographicSpace(Ladder)), behaviors: behaviors);
+        => new("cat", "dog", new Navigator(new Orthographic(Ladder)), behaviors: behaviors);
 
     [Fact]
     public void At_the_endpoints_no_cell_comes_from_the_other_side()
@@ -50,7 +50,7 @@ public class ResultMetadataTests
     public void Behaviors_write_local_progress_into_the_cells()
     {
         var vocab = new[] { "aa", "bb", "xx", "yy" };
-        var nav = new Navigator(new OrthographicSpace(vocab, maxEditDistance: 2));
+        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
         var lerp = new TextLerp("aa bb", "xx yy", nav, behaviors: new IBehavior[] { new Typewriter() });
 
         // At 0.5 with a typewriter: the first word's cells are DONE (local 1), the second's
@@ -67,7 +67,7 @@ public class ResultMetadataTests
     public void Cells_link_back_to_their_source_and_target_units()
     {
         var vocab = new[] { "aa", "bb", "xx", "yy" };
-        var nav = new Navigator(new OrthographicSpace(vocab, maxEditDistance: 2));
+        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
         var lerp = new TextLerp("aa bb", "xx yy", nav);
 
         var cells = lerp.Sample(0.5f).Core!.Cells;
@@ -90,7 +90,7 @@ public class ResultMetadataTests
     public void The_space_between_words_is_an_invented_cell()
     {
         var vocab = new[] { "aa", "bb", "xx", "yy" };
-        var nav = new Navigator(new OrthographicSpace(vocab, maxEditDistance: 2));
+        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
         var lerp = new TextLerp("aa bb", "xx yy", nav);
 
         var space = lerp.Sample(0.5f).Core!.Cells.Single(c => c.Character == ' ');

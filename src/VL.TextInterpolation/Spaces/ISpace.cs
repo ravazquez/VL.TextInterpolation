@@ -23,16 +23,16 @@ public interface ISpace
     Granularity Granularity { get; }
 
     /// <summary>
-    /// Normalised distance between any two words: 0 = identical, 1 = maximally
+    /// Normalised distance between any two elements: 0 = identical, 1 = maximally
     /// different. Must work for <i>any</i> pair, including candidates this space did
-    /// not propose — in a mix, every space scores every candidate (docs/DESIGN.md §3).
+    /// not propose — in a mix, every space scores every candidate (docs/DESIGN.md §6).
     /// </summary>
     float Distance(string a, string b);
 
     /// <summary>
-    /// Candidate next-words near <paramref name="word"/>, best-first, up to
+    /// Candidate next elements near <paramref name="element"/>, best-first, up to
     /// <paramref name="count"/>. May return empty if this space only scores and does
     /// not propose; at least one space in a navigation must propose.
     /// </summary>
-    IEnumerable<string> Propose(string word, int count);
+    IEnumerable<string> Propose(string element, int count);
 }

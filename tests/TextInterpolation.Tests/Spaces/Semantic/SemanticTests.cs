@@ -5,10 +5,10 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// SemanticSpace (docs/DESIGN.md §11): closeness by meaning via word embeddings. Uses a tiny
+/// Semantic (docs/DESIGN.md §11): closeness by meaning via word embeddings. Uses a tiny
 /// synthetic 2-D "meaning space" (animals vs vehicles) so the tests need no real embedding data.
 /// </summary>
-public class SemanticSpaceTests
+public class SemanticTests
 {
     private static WordVectors Sample()
     {
@@ -25,7 +25,7 @@ public class SemanticSpaceTests
     [Fact]
     public void Closer_in_meaning_is_smaller_distance()
     {
-        var space = new SemanticSpace(Sample());
+        var space = new Semantic(Sample());
         Assert.Equal(0f, space.Distance("cat", "cat"));
         Assert.True(space.Distance("cat", "dog") < space.Distance("cat", "car"));
     }
@@ -33,7 +33,7 @@ public class SemanticSpaceTests
     [Fact]
     public void Proposes_nearest_by_meaning()
     {
-        var space = new SemanticSpace(Sample());
+        var space = new Semantic(Sample());
         var nearest = space.Propose("cat", 2).ToList();
 
         Assert.Contains("kitten", nearest);   // closest in meaning to cat
@@ -43,7 +43,7 @@ public class SemanticSpaceTests
     [Fact]
     public void Unknown_word_has_no_data()
     {
-        var space = new SemanticSpace(Sample());
+        var space = new Semantic(Sample());
         Assert.Empty(space.Propose("airplane", 5));   // no vector → can't propose
         Assert.Equal(1f, space.Distance("airplane", "cat"));
     }
@@ -55,7 +55,7 @@ public class SemanticSpaceTests
         v.Add("pet", new[] { 0.7f, 0.3f });       // bridge words between the clusters
         v.Add("vehicle", new[] { 0.3f, 0.7f });
 
-        var lerp = new TextLerp("cat", "car", new Navigator(new SemanticSpace(v)));
+        var lerp = new TextLerp("cat", "car", new Navigator(new Semantic(v)));
         Assert.Equal("cat", lerp.Sample(0f).Text);
         Assert.Equal("car", lerp.Sample(1f).Text);
     }
@@ -69,7 +69,7 @@ public class SemanticSpaceTests
         v.Add("perro", "es", new[] { 0.6f, 0.4f });
         v.Add("dog", "en", new[] { 0.5f, 0.5f });
 
-        var lerp = new TextLerp("cat", "dog", new Navigator(new SemanticSpace(v)));
+        var lerp = new TextLerp("cat", "dog", new Navigator(new Semantic(v)));
 
         var start = lerp.Sample(0f);
         var langs = start.Get<Results.LanguageResult>();
@@ -134,7 +134,7 @@ public class SemanticSpaceTests
         store.Add("dog", "en", new[] { 0.9f, 0.1f });
         store.Add("gato", "es", new[] { 0.95f, 0.05f });
         store.Add("hund", "de", new[] { 0.85f, 0.15f });
-        var space = new SemanticSpace(store, buildIndex: false);
+        var space = new Semantic(store, buildIndex: false);
 
         var enOnly = space.ForLanguages("en");
         Assert.Equal(2, enOnly.Elements.Count);

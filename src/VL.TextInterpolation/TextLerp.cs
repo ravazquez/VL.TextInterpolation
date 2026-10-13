@@ -38,7 +38,7 @@ public sealed class TextLerp
     /// <param name="source">Source text.</param>
     /// <param name="target">Target text.</param>
     /// <param name="navigator">The configured navigator (its space-mix, affinities, dials).</param>
-    /// <param name="aligner">How to pair elements; defaults to ordered alignment using the navigator's distance.</param>
+    /// <param name="pairing">How to pair elements; defaults to ordered alignment using the navigator's distance.</param>
     /// <param name="behaviors">
     /// Optional stack of behaviors shaping each element's local progress (stagger, wave, shuffle,
     /// typewriter — docs/DESIGN.md §5). Applied in order; null = all elements move together.
@@ -50,7 +50,7 @@ public sealed class TextLerp
     /// that don't travel (identical source and target) stay put; appear/disappear tracks are
     /// unaffected. Null/empty = direct A→B.
     /// </param>
-    public TextLerp(string source, string target, Navigator navigator, IAligner? aligner = null,
+    public TextLerp(string source, string target, Navigator navigator, IPairing? pairing = null,
         IReadOnlyList<IBehavior>? behaviors = null, IReadOnlyList<string>? waypoints = null)
     {
         Source = source ?? string.Empty;
@@ -60,14 +60,14 @@ public sealed class TextLerp
         _languages = navigator.Spaces.Select(s => s.Space).OfType<ILanguageAware>().ToArray();
 
         var via = waypoints?.Where(w => !string.IsNullOrWhiteSpace(w)).ToArray();
-        var elementAligner = aligner ?? new OrderedAligner(substituteCost: navigator.Distance);
-        var structural = new OrderedAligner(substituteCost: (a, b) => TextStructure.NormalizedEditDistance(a, b));
+        var elementPairing = pairing ?? new Ordered(substitutionCost: navigator.Distance);
+        var structural = new Ordered(substitutionCost: (a, b) => TextStructure.NormalizedEditDistance(a, b));
 
         var sourceBlocks = TextStructure.Parse(Source);
         var targetBlocks = TextStructure.Parse(Target);
 
         // Align blocks by their whole text; a mismatched block appears/disappears as a block.
-        var blockTracks = structural.Align(
+        var blockTracks = structural.Pair(
             sourceBlocks.Select(b => string.Join('\n', b)).ToArray(),
             targetBlocks.Select(b => string.Join('\n', b)).ToArray());
 
@@ -83,9 +83,9 @@ public sealed class TextLerp
             }
 
             // Align this block's lines; a mismatched line appears/disappears as a line.
-            var sourceLines = sourceBlocks[blockTrack.SourcePosition];
-            var targetLines = targetBlocks[blockTrack.TargetPosition];
-            var lineTracks = structural.Align(sourceLines, targetLines);
+            var sourceLines = sourceBlocks[blockTrack.SourceIndex];
+            var targetLines = targetBlocks[blockTrack.TargetIndex];
+            var lineTracks = structural.Pair(sourceLines, targetLines);
 
             var lines = new List<LinePlan>(lineTracks.Count);
             foreach (var lineTrack in lineTracks)
@@ -98,8 +98,8 @@ public sealed class TextLerp
                 }
 
                 lines.Add(LinePlan.Paired(PlanLine(
-                    sourceLines[lineTrack.SourcePosition], targetLines[lineTrack.TargetPosition],
-                    navigator, elementAligner, via, ref elementCount)));
+                    sourceLines[lineTrack.SourceIndex], targetLines[lineTrack.TargetIndex],
+                    navigator, elementPairing, via, ref elementCount)));
             }
             blocks.Add(BlockPlan.Paired(lines));
         }
@@ -112,12 +112,12 @@ public sealed class TextLerp
     // track's route. Punctuation is decoration on the word (docs/DESIGN.md §7) — the journey
     // runs on the core, and the decoration switches from source's to target's mid-element.
     private static List<TrackPlan> PlanLine(string sourceLine, string targetLine,
-        Navigator navigator, IAligner aligner, string[]? via, ref int elementCount)
+        Navigator navigator, IPairing pairing, string[]? via, ref int elementCount)
     {
         var sourceTokens = Tokenize(sourceLine, navigator.Granularity);
         var targetTokens = Tokenize(targetLine, navigator.Granularity);
 
-        var tracks = aligner.Align(
+        var tracks = pairing.Pair(
             sourceTokens.Select(t => t.Core).ToArray(),
             targetTokens.Select(t => t.Core).ToArray());
 
@@ -128,20 +128,20 @@ public sealed class TextLerp
             {
                 // Appear/disappear: the unit is the full decorated token, revealed/hidden whole.
                 var token = track.Source is not null
-                    ? sourceTokens[track.SourcePosition]
-                    : targetTokens[track.TargetPosition];
+                    ? sourceTokens[track.SourceIndex]
+                    : targetTokens[track.TargetIndex];
                 string decorated = token.Prefix + token.Core + token.Suffix;
                 plans.Add(new TrackPlan(
                     new Track(track.Source is not null ? decorated : null,
                               track.Target is not null ? decorated : null,
-                              track.SourcePosition, track.TargetPosition),
+                              track.SourceIndex, track.TargetIndex),
                     new[] { decorated }, null));
             }
             else
             {
                 IReadOnlyList<string> path = navigator.Travel(RouteFor(track, via));
-                var src = sourceTokens[track.SourcePosition];
-                var tgt = targetTokens[track.TargetPosition];
+                var src = sourceTokens[track.SourceIndex];
+                var tgt = targetTokens[track.TargetIndex];
                 plans.Add(new TrackPlan(track, path, ArrivalTimes(path, navigator),
                     src.Prefix, src.Suffix, tgt.Prefix, tgt.Suffix));
             }
@@ -237,7 +237,7 @@ public sealed class TextLerp
             wordLanguages.Add(new WordLanguage(piece, LanguagesOf(core), text.Length, piece.Length));
 
         foreach (char c in piece)
-            cells.Add(new CharacterCell(c, origin, local, plan.SourcePosition, plan.TargetPosition));
+            cells.Add(new CharacterCell(c, origin, local, plan.SourceIndex, plan.TargetIndex));
         text.Append(piece);
         return true;
     }
@@ -339,10 +339,10 @@ public sealed class TextLerp
         }
 
         /// <summary>Index of this track's unit in the source sequence, or -1 (appearing).</summary>
-        public int SourcePosition => _track.SourcePosition;
+        public int SourceIndex => _track.SourceIndex;
 
         /// <summary>Index of this track's unit in the target sequence, or -1 (disappearing).</summary>
-        public int TargetPosition => _track.TargetPosition;
+        public int TargetIndex => _track.TargetIndex;
 
         public string Render(float progress, out CellOrigin origin, out string core)
         {

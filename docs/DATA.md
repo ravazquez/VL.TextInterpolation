@@ -1,8 +1,8 @@
 # External data
 
-The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (PhoneticSpace) and **embeddings** (SemanticSpace), plus the **wordlists/lemma lists** that curate the vocabulary of both. `src/Data/sources/` holds the downloads exactly as published (each folder has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds what **PackBuilder** builds from them — the only files the runtime reads. Paths are always explicit; nothing is auto-detected.
+The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus the **wordlists/lemma lists** that curate the vocabulary of both. `src/Data/sources/` holds the downloads exactly as published (each folder has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds what **PackBuilder** builds from them — the only files the runtime reads. Paths are always explicit; nothing is auto-detected.
 
-## Pronunciations (PhoneticSpace)
+## Pronunciations (Phonetic)
 
 One pronunciation source per language, all equal:
 
@@ -36,24 +36,24 @@ The processed format declares its language on every line — `word<TAB>/ipa/<TAB
 
 At runtime you reference exactly the languages a piece engages — one `Load`, a spread of file Paths:
 
-    var sound = PhoneticSpace.Load(new[] { new Path(".../ipa-dict/en.txt"), new Path(".../ipa-dict/fr.txt") });
+    var sound = Phonetic.Load(new[] { new Path(".../ipa-dict/en.txt"), new Path(".../ipa-dict/fr.txt") });
 
 Languages combine **symmetrically**, exactly as in the semantic space: a spelling in several languages (en *pain* /peɪn/, fr *pain* /pɛ̃/) keeps every reading, a journey engages whichever reading fits (with French loaded, *pain* and *pin* are homophones), `LanguagesOf` reports the full set, load order changes nothing, and loading a language twice is refused. Words outside the loaded files are still scored and charted by a letter-to-sound fallback (Latin letters with Spanish-like values, Cyrillic with Russian values) but never proposed. The engine understands the Russian inventory: alveolo-palatals ɕ ʑ, retroflexes ʂ ʐ, ɨ, velarized ɫ, and ʲ palatalization as a small-step diacritic.
 
 **Selecting languages is first-class** — every space engages exactly the languages a piece calls for, and both data-backed spaces take the same optional selection over what was loaded:
 
-    var sound = PhoneticSpace.Load(files, languages: new[] { "es", "en" });
-    var meaning = SemanticSpace.Load(packs, languages: new[] { "es", "en" });
+    var sound = Phonetic.Load(files, languages: new[] { "es", "en" });
+    var meaning = Semantic.Load(packs, languages: new[] { "es", "en" });
 
 Unselected languages cannot leak into a journey — their words are simply not in the space.
 
-## Semantic embeddings (SemanticSpace)
+## Semantic embeddings (Semantic)
 
-`SemanticSpace` needs cross-lingual word embeddings — **ConceptNet Numberbatch**. Not committed; download once, then preprocess into a pack.
+`Semantic` needs cross-lingual word embeddings — **ConceptNet Numberbatch**. Not committed; download once, then preprocess into a pack.
 
 - Source: [commonsense/conceptnet-numberbatch](https://github.com/commonsense/conceptnet-numberbatch) — the multilingual `numberbatch-<version>.txt` puts ~78 languages in one shared vector space.
 - **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it — a `.sempack` counts), keep CC BY-SA and credit Luminoso Technologies. The data ships as a separately-licensed asset; the code stays MIT.
-- Unlike the phonetic space, `SemanticSpace` has **no fallback**: a word outside the loaded packs has no meaning to it (no proposals, max distance).
+- Unlike the phonetic space, `Semantic` has **no fallback**: a word outside the loaded packs has no meaning to it (no proposals, max distance).
 
 ### The pack workflow: one pack per language, built in one pass
 
@@ -80,7 +80,7 @@ list into `sources/`, add `tools/PackBuilder/blocklists/<lang>.txt`, and include
 At runtime (or in a patch) you reference exactly the languages a piece engages — one `Load`, a
 spread of pack Paths:
 
-    var space = SemanticSpace.Load(new[] { new Path(".../en.sempack"), new Path(".../es.sempack") });
+    var space = Semantic.Load(new[] { new Path(".../en.sempack"), new Path(".../es.sempack") });
 
 Languages combine **symmetrically**: a spelling that exists in several languages (en *gift* /
 de *Gift*) keeps every reading — no priority, no owner. Distances, proposals and journeys are

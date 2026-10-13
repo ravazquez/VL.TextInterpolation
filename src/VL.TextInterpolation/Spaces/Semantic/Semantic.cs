@@ -13,7 +13,7 @@ namespace VL.TextInterpolation.Spaces;
 /// A charted space (<see cref="ICoordinateSpace"/>): every word has a coordinate, which is what
 /// lets a navigator in <see cref="TravelMode.Gradient"/> follow the straight meaning-line A → B.
 /// </summary>
-public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
+public sealed class Semantic : ICoordinateSpace, ILanguageAware
 {
     private const int IndexThreshold = 10_000;
 
@@ -25,14 +25,14 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     /// approximate nearest-neighbour index ("preprocess the dictionary") so per-query Propose stays
     /// fast (interactive); small stores use exact search.
     /// </summary>
-    public SemanticSpace(WordVectors vectors, bool buildIndex = true)
+    public Semantic(WordVectors vectors, bool buildIndex = true)
     {
         _vectors = vectors ?? throw new ArgumentNullException(nameof(vectors));
         _index = buildIndex && vectors.Count >= IndexThreshold ? new IvfIndex(vectors) : null;
     }
 
     /// <summary>Creates the space from a preprocessed pack (vectors + prebuilt index, e.g. from <see cref="SemanticPack.Load(string)"/>).</summary>
-    public SemanticSpace(WordVectors vectors, IvfIndex index)
+    public Semantic(WordVectors vectors, IvfIndex index)
     {
         _vectors = vectors ?? throw new ArgumentNullException(nameof(vectors));
         _index = index ?? throw new ArgumentNullException(nameof(index));
@@ -44,10 +44,10 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     /// nothing, shared spellings keep every language's reading). The optional
     /// <paramref name="languages"/> selection narrows the loaded set further; null = all.
     /// </summary>
-    public static SemanticSpace Load(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages = null)
+    public static Semantic Load(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages = null)
     {
         var data = SemanticPack.Load(paths.Select(p => p.ToString()).ToArray());
-        var space = new SemanticSpace(data.Vectors, data.Index);
+        var space = new Semantic(data.Vectors, data.Index);
         return languages is { Count: > 0 } ? space.ForLanguages(languages.ToArray()) : space;
     }
 
@@ -62,7 +62,7 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     /// from one multilingual pack. Journeys cannot leak into unselected languages, because
     /// their words are simply not in the space.
     /// </summary>
-    public SemanticSpace ForLanguages(params string[] languages)
+    public Semantic ForLanguages(params string[] languages)
     {
         ArgumentNullException.ThrowIfNull(languages);
         var allowed = new HashSet<string>(languages, StringComparer.OrdinalIgnoreCase);
@@ -74,7 +74,7 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
             if (allowed.Contains(language))
                 subset.Add(_vectors.WordAt(row), language, (float[])_vectors.RawVector(row).Clone());
         }
-        return new SemanticSpace(subset);
+        return new Semantic(subset);
     }
 
     /// <inheritdoc />
@@ -91,8 +91,8 @@ public sealed class SemanticSpace : ICoordinateSpace, ILanguageAware
     /// Word quality (no inflection clutter, no junk) is a DATA property: build the pack with a
     /// lemma-filtered vocabulary (see the PackBuilder tool) rather than filtering here.
     /// </remarks>
-    public IEnumerable<string> Propose(string word, int count)
-        => (_index is not null ? _index.Nearest(word, count) : _vectors.Nearest(word, count))
+    public IEnumerable<string> Propose(string element, int count)
+        => (_index is not null ? _index.Nearest(element, count) : _vectors.Nearest(element, count))
             .Select(n => n.Word);
 
     // ── ICoordinateSpace: the chart that enables TravelMode.Gradient ──

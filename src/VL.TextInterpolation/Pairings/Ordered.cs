@@ -7,28 +7,28 @@ namespace VL.TextInterpolation.Pairings;
 /// in corresponding positions prefer to pair over disappear+appear, unless the
 /// substitution cost says otherwise — pass a space's distance to pair by similarity.
 /// </summary>
-public sealed class OrderedAligner : IAligner
+public sealed class Ordered : IPairing
 {
-    private readonly Func<string, string, float> _substituteCost;
+    private readonly Func<string, string, float> _substitutionCost;
     private readonly float _gapCost;
 
-    /// <summary>Creates an ordered aligner.</summary>
-    /// <param name="substituteCost">
+    /// <summary>Creates an ordered pairing.</summary>
+    /// <param name="substitutionCost">
     /// Cost of pairing two differing units (a substitution). Default: 0 if equal, else 0.8.
     /// Pass a space's <c>Distance</c> to pair by similarity (by sound / meaning / spelling).
     /// </param>
     /// <param name="gapCost">Cost of an appear or a disappear. Default 1.0.</param>
-    public OrderedAligner(Func<string, string, float>? substituteCost = null, float gapCost = 1.0f)
+    public Ordered(Func<string, string, float>? substitutionCost = null, float gapCost = 1.0f)
     {
-        _substituteCost = substituteCost ?? DefaultSubstituteCost;
+        _substitutionCost = substitutionCost ?? DefaultSubstitutionCost;
         _gapCost = gapCost;
     }
 
-    private static float DefaultSubstituteCost(string a, string b)
+    private static float DefaultSubstitutionCost(string a, string b)
         => string.Equals(a, b, StringComparison.Ordinal) ? 0f : 0.8f;
 
     /// <inheritdoc />
-    public IReadOnlyList<Track> Align(IReadOnlyList<string> source, IReadOnlyList<string> target)
+    public IReadOnlyList<Track> Pair(IReadOnlyList<string> source, IReadOnlyList<string> target)
     {
         int m = source.Count, n = target.Count;
         var cost = new float[m + 1, n + 1];
@@ -38,7 +38,7 @@ public sealed class OrderedAligner : IAligner
         for (int i = 1; i <= m; i++)
             for (int j = 1; j <= n; j++)
             {
-                float diag = cost[i - 1, j - 1] + _substituteCost(source[i - 1], target[j - 1]);
+                float diag = cost[i - 1, j - 1] + _substitutionCost(source[i - 1], target[j - 1]);
                 float del = cost[i - 1, j] + _gapCost;   // source unit disappears
                 float ins = cost[i, j - 1] + _gapCost;   // target unit appears
                 cost[i, j] = Math.Min(diag, Math.Min(del, ins));
@@ -51,7 +51,7 @@ public sealed class OrderedAligner : IAligner
         while (x > 0 || y > 0)
         {
             if (x > 0 && y > 0 &&
-                Approximately(cost[x, y], cost[x - 1, y - 1] + _substituteCost(source[x - 1], target[y - 1])))
+                Approximately(cost[x, y], cost[x - 1, y - 1] + _substitutionCost(source[x - 1], target[y - 1])))
             {
                 tracks.Add(new Track(source[x - 1], target[y - 1], x - 1, y - 1));
                 x--; y--;

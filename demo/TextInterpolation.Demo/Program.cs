@@ -20,14 +20,14 @@ string[] vocab =
     "bat", "bad", "dad", "cap", "car", "bog", "hot", "hog",
 };
 Show("Orthographic (word space)  the cat → the dog",
-    new TextLerp("the cat", "the dog", new Navigator(new OrthographicSpace(vocab))));
+    new TextLerp("the cat", "the dog", new Navigator(new Orthographic(vocab))));
 
 // Deep mix: spelling and sound voting together on each step (needs the English IPA file).
 if (File.Exists(enIpa))
 {
-    var sound = PhoneticSpace.Load(new[] { new VL.Lib.IO.Path(enIpa) });
+    var sound = Phonetic.Load(new[] { new VL.Lib.IO.Path(enIpa) });
     var mix = new Navigator(
-        new ISpace[] { new OrthographicSpace(vocab), sound },
+        new ISpace[] { new Orthographic(vocab), sound },
         new[] { 0.6f, 0.4f });
     Show("Deep mix (spelling + sound)  the cat → the dog",
         new TextLerp("the cat", "the dog", mix));
@@ -41,7 +41,7 @@ else
 // Semantic (meaning) — only when the English pack is present (see docs/DATA.md).
 if (File.Exists(enPack))
 {
-    var semantic = SemanticSpace.Load(new[] { new VL.Lib.IO.Path(enPack) });
+    var semantic = Semantic.Load(new[] { new VL.Lib.IO.Path(enPack) });
     var vectors = semantic.Vectors;
     Console.WriteLine($"Semantic (word space) — nearest by meaning   [{vectors.Count} words]");
     foreach (var word in new[] { "love", "cat", "water", "night" })

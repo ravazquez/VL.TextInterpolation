@@ -5,7 +5,7 @@ namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// A store of word embeddings with cosine distance and nearest-neighbour lookup — the data behind
-/// <see cref="SemanticSpace"/> (docs/DESIGN.md §11, §13). Vectors
+/// <see cref="Semantic"/> (docs/DESIGN.md §11, §13). Vectors
 /// are normalised on insert (so cosine = dot product). Nearest search is exact but **SIMD-vectorised
 /// and parallelised**, which keeps it fast over the full (millions-of-words) vocabulary without
 /// trimming — lerp planning is one-time, so a few-ms-to-second scan is fine. (A graph ANN index is

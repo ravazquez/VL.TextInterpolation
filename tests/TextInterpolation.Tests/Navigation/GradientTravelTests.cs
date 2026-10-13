@@ -14,7 +14,7 @@ public class GradientTravelTests
     private static readonly NavigatorOptions Gradient = new(Mode: TravelMode.Gradient);
 
     // Words on the unit arc from "start" (1,0) to "end" (0,1), plus an off-path distractor.
-    private static SemanticSpace ArcSpace()
+    private static Semantic ArcSpace()
     {
         var v = new WordVectors();
         v.Add("start", new[] { 1f, 0f });
@@ -23,7 +23,7 @@ public class GradientTravelTests
         v.Add("late", new[] { 0.31f, 0.95f });
         v.Add("end", new[] { 0f, 1f });
         v.Add("off", new[] { -1f, 0f }); // projects outside the A→B span
-        return new SemanticSpace(v, buildIndex: false);
+        return new Semantic(v, buildIndex: false);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class GradientTravelTests
     [Fact]
     public void Gradient_mode_requires_a_coordinate_space()
     {
-        var ortho = new OrthographicSpace(new[] { "cat", "cot", "dog" });
+        var ortho = new Orthographic(new[] { "cat", "cot", "dog" });
 
         Assert.Throws<ArgumentException>(() => new Navigator(ortho, Gradient));
     }
@@ -78,7 +78,7 @@ public class GradientTravelTests
     public void Gradient_blend_still_completes_with_ordered_endpoints()
     {
         var semantic = ArcSpace();
-        var ortho = new OrthographicSpace(new[] { "start", "early", "middle", "late", "end" });
+        var ortho = new Orthographic(new[] { "start", "early", "middle", "late", "end" });
         var nav = new Navigator(
             new ISpace[] { semantic, ortho }, new[] { 0.7f, 0.3f }, Gradient);
 

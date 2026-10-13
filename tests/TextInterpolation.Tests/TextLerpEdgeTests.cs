@@ -62,7 +62,7 @@ public class TextLerpEdgeTests
     {
         // Word granularity; the second word appears over progress and is revealed
         // piece by piece — the reveal must not split the surrogate pair.
-        var lerp = new TextLerp("hi", "hi 🐱🐶", new Navigator(new OrthographicSpace(new[] { "hi" })));
+        var lerp = new TextLerp("hi", "hi 🐱🐶", new Navigator(new Orthographic(new[] { "hi" })));
         for (int i = 0; i <= 40; i++)
             AssertValidUtf16(lerp.Sample(i / 40f).Text);
     }

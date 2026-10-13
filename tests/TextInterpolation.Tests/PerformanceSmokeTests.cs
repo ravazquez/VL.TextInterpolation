@@ -27,7 +27,7 @@ public class PerformanceSmokeTests
         string source = Text(150), target = Text(140);
 
         var sw = Stopwatch.StartNew();
-        var lerp = new TextLerp(source, target, new Navigator(new OrthographicSpace(vocab)));
+        var lerp = new TextLerp(source, target, new Navigator(new Orthographic(vocab)));
         sw.Stop();
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10),
             $"planning two ~150-word texts took {sw.Elapsed.TotalSeconds:F1}s");

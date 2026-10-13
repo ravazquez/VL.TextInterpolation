@@ -18,7 +18,7 @@ public class StructureTests
         "cat", "cot", "cog", "dog", "the",
     };
 
-    private static Navigator WordNav() => new(new OrthographicSpace(Ladder, maxEditDistance: 2));
+    private static Navigator WordNav() => new(new Orthographic(Ladder, maxEditDistance: 2));
     private static Navigator CharNav() => new(new AlphabetSpace());
 
     // ── lines & blocks ──

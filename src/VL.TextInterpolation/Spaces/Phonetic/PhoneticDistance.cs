@@ -210,7 +210,7 @@ internal class PhoneticDistance
     /// <param name="ipa1">First IPA transcription</param>
     /// <param name="ipa2">Second IPA transcription</param>
     /// <returns>Normalized distance from 0 (identical) to 1 (maximally different)</returns>
-    public static float Calculate(string ipa1, string ipa2)
+    public static float Between(string ipa1, string ipa2)
     {
         if (string.IsNullOrEmpty(ipa1) && string.IsNullOrEmpty(ipa2))
             return 0;
@@ -454,7 +454,7 @@ internal class PhoneticDistance
     /// </summary>
     public static float Similarity(string ipa1, string ipa2)
     {
-        return 1.0f - Calculate(ipa1, ipa2);
+        return 1.0f - Between(ipa1, ipa2);
     }
     
     /// <summary>

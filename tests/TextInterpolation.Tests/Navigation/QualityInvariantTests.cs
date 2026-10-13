@@ -13,7 +13,7 @@ namespace VL.TextInterpolation.Tests;
 public class QualityInvariantTests
 {
     // Words spread along the unit arc — a dense, well-connected meaning line.
-    private static SemanticSpace ArcSpace(out string[] words)
+    private static Semantic ArcSpace(out string[] words)
     {
         words = new[] { "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9" };
         var v = new WordVectors();
@@ -22,7 +22,7 @@ public class QualityInvariantTests
             double angle = i * 10 * Math.PI / 180; // 0°..90°
             v.Add(words[i], new[] { (float)Math.Cos(angle), (float)Math.Sin(angle) });
         }
-        return new SemanticSpace(v, buildIndex: false);
+        return new Semantic(v, buildIndex: false);
     }
 
     [Theory]
@@ -72,7 +72,7 @@ public class QualityInvariantTests
         v.Add("ice", new[] { 1f, 0f });
         v.Add("cold", new[] { (float)Math.Cos(18 * Math.PI / 180), (float)Math.Sin(18 * Math.PI / 180) });
         v.Add("hot", new[] { 0f, 1f });
-        var nav = new Navigator(new SemanticSpace(v, buildIndex: false), new NavigatorOptions(Mode: TravelMode.Gradient));
+        var nav = new Navigator(new Semantic(v, buildIndex: false), new NavigatorOptions(Mode: TravelMode.Gradient));
 
         var lerp = new TextLerp("ice", "hot", nav);
         Assert.Equal("ice", lerp.Sample(0f).Text);

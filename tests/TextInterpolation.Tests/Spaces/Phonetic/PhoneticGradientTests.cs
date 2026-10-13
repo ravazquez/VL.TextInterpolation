@@ -5,7 +5,7 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// PhoneticSpace as a charted space (ICoordinateSpace): sound gets Gradient travel.
+/// Phonetic as a charted space (ICoordinateSpace): sound gets Gradient travel.
 /// Runs on the real English pronunciation file.
 /// </summary>
 public class PhoneticGradientTests
@@ -55,8 +55,8 @@ public class PhoneticGradientTests
 
         // Palatalization is a small difference, not a chasm and not junk:
         // мыть /mɨtʲ/ vs мыт /mɨt/ nearly identical; both far from /sok/.
-        float soft = PhoneticDistance.Calculate("mɨtʲ", "mɨt");
-        float far = PhoneticDistance.Calculate("mɨtʲ", "sok");
+        float soft = PhoneticDistance.Between("mɨtʲ", "mɨt");
+        float far = PhoneticDistance.Between("mɨtʲ", "sok");
         Assert.True(soft < 0.15f, $"palatalization should be a small step, got {soft:F3}");
         Assert.True(soft < far, "palatalized pair must be closer than an unrelated word");
     }

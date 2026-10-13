@@ -14,7 +14,7 @@ public class JourneyTests
 {
     // A semantic chain laid out as angles on the unit circle: king (0°) → … → queen (90°),
     // so each word's nearest neighbour leans toward the goal. Plus far-away distractors.
-    private static SemanticSpace MonarchSpace()
+    private static Semantic MonarchSpace()
     {
         var v = new WordVectors();
         v.Add("king", new[] { 1.0f, 0.0f });
@@ -24,7 +24,7 @@ public class JourneyTests
         v.Add("queen", new[] { 0.0f, 1.0f });
         v.Add("rock", new[] { -1.0f, -1.0f });
         v.Add("tree", new[] { -1.0f, 0.2f });
-        return new SemanticSpace(v); // small store → exact search, no index
+        return new Semantic(v); // small store → exact search, no index
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class JourneyTests
     public void Different_spaces_route_the_same_lerp_differently()
     {
         // Orthographic: a one-edit spelling ladder cat → cot → cog → dog.
-        var ortho = new OrthographicSpace(new[] { "cat", "cot", "cog", "dog", "bat", "bad" });
+        var ortho = new Orthographic(new[] { "cat", "cot", "cog", "dog", "bat", "bad" });
 
         // Semantic: a meaning chain cat → pet → hound → dog (unrelated to spelling).
         var vectors = new WordVectors();
@@ -52,7 +52,7 @@ public class JourneyTests
         vectors.Add("pet", new[] { 0.7f, 0.4f });
         vectors.Add("hound", new[] { 0.3f, 0.8f });
         vectors.Add("dog", new[] { 0.0f, 1.0f });
-        var semantic = new SemanticSpace(vectors);
+        var semantic = new Semantic(vectors);
 
         var spellingPath = new Navigator(ortho).Travel(Route.Between("cat", "dog"));
         var meaningPath = new Navigator(semantic).Travel(Route.Between("cat", "dog"));
@@ -72,12 +72,12 @@ public class JourneyTests
     [Fact]
     public void Blended_spaces_still_complete_the_lerp()
     {
-        var ortho = new OrthographicSpace(new[] { "cat", "cot", "cog", "dog" });
+        var ortho = new Orthographic(new[] { "cat", "cot", "cog", "dog" });
         var vectors = new WordVectors();
         vectors.Add("cat", new[] { 1.0f, 0.0f });
         vectors.Add("pet", new[] { 0.6f, 0.5f });
         vectors.Add("dog", new[] { 0.0f, 1.0f });
-        var semantic = new SemanticSpace(vectors);
+        var semantic = new Semantic(vectors);
 
         var blend = new Navigator(new ISpace[] { semantic, ortho }, new[] { 0.5f, 0.5f });
 

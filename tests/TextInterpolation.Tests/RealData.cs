@@ -27,17 +27,17 @@ internal static class RealData
 
     public static string Pronunciations(string lang) => Path.Combine(Processed, "ipa-dict", $"{lang}.txt");
 
-    private static readonly ConcurrentDictionary<string, PhoneticSpace> SoundCache = new();
+    private static readonly ConcurrentDictionary<string, Phonetic> SoundCache = new();
 
     /// <summary>
     /// The phonetic space over exactly these languages' real pronunciation files, loaded once per
-    /// language set for the whole run (order-invariance tests call <see cref="PhoneticSpace.Load"/> themselves).
+    /// language set for the whole run (order-invariance tests call <see cref="Phonetic.Load"/> themselves).
     /// </summary>
-    public static PhoneticSpace Sound(params string[] langs)
+    public static Phonetic Sound(params string[] langs)
     {
         foreach (var lang in langs)
             Require(File.Exists(Pronunciations(lang)), $"{lang}.txt pronunciations not built");
         return SoundCache.GetOrAdd(string.Join(",", langs.OrderBy(l => l, StringComparer.Ordinal)),
-            _ => PhoneticSpace.Load(langs.Select(Pronunciations).ToArray().Ps()));
+            _ => Phonetic.Load(langs.Select(Pronunciations).ToArray().Ps()));
     }
 }

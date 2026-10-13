@@ -10,7 +10,7 @@ namespace VL.TextInterpolation.Tests;
 /// word is a (spelling, language) pair — a shared spelling keeps every reading, load order
 /// never matters, and loading is explicit and fails loudly. Real pronunciation files only.
 /// </summary>
-public class PhoneticSpaceTests
+public class PhoneticTests
 {
     private static readonly string[] EnFr = { RealData.Pronunciations("en"), RealData.Pronunciations("fr") };
 
@@ -59,8 +59,8 @@ public class PhoneticSpaceTests
     public void Load_order_never_changes_the_space()
     {
         foreach (var file in EnFr) RealData.Require(File.Exists(file), $"{Path.GetFileName(file)} not built");
-        var forward = PhoneticSpace.Load(EnFr.Ps());
-        var reversed = PhoneticSpace.Load(EnFr.Reverse().ToArray().Ps());
+        var forward = Phonetic.Load(EnFr.Ps());
+        var reversed = Phonetic.Load(EnFr.Reverse().ToArray().Ps());
 
         Assert.Equal(forward.Elements, reversed.Elements);
         foreach (var probe in new[] { "pain", "night", "nuit", "rouge" })
@@ -83,7 +83,7 @@ public class PhoneticSpaceTests
     public void Languages_select_exactly_what_is_engaged()
     {
         foreach (var file in EnFr) RealData.Require(File.Exists(file), $"{Path.GetFileName(file)} not built");
-        var french = PhoneticSpace.Load(EnFr.Ps(), languages: new[] { "fr" });
+        var french = Phonetic.Load(EnFr.Ps(), languages: new[] { "fr" });
 
         Assert.All(french.Elements.Where((_, i) => i % 97 == 0),
             w => Assert.Equal(new[] { "fr" }, french.LanguagesOf(w)));
@@ -97,20 +97,20 @@ public class PhoneticSpaceTests
     {
         var en = RealData.Pronunciations("en");
         RealData.Require(File.Exists(en), "en.txt not built");
-        Assert.Throws<InvalidDataException>(() => PhoneticSpace.Load(new[] { en, en }.Ps()));
+        Assert.Throws<InvalidDataException>(() => Phonetic.Load(new[] { en, en }.Ps()));
     }
 
     [Fact]
     public void Loading_fails_loudly_on_a_missing_or_unprocessed_file()
     {
-        Assert.Throws<ArgumentException>(() => PhoneticSpace.Load(Array.Empty<string>().Ps()));
+        Assert.Throws<ArgumentException>(() => Phonetic.Load(Array.Empty<string>().Ps()));
         Assert.Throws<FileNotFoundException>(() =>
-            PhoneticSpace.Load(Path.Combine(RealData.Processed, "ipa-dict", "xx.txt").P1()));
+            Phonetic.Load(Path.Combine(RealData.Processed, "ipa-dict", "xx.txt").P1()));
 
         // A raw source is not a runtime file: it must be built by PackBuilder first.
         var raw = Path.Combine(RealData.Sources, "ipa-dict", "en_US.txt");
         RealData.Require(File.Exists(raw), "ipa-dict en_US.txt source not downloaded");
-        Assert.Throws<InvalidDataException>(() => PhoneticSpace.Load(raw.P1()));
+        Assert.Throws<InvalidDataException>(() => Phonetic.Load(raw.P1()));
     }
 
     [Fact]

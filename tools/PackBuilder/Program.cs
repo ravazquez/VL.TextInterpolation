@@ -303,7 +303,7 @@ static string Consensus(List<string> ipas)
     {
         float total = 0;
         for (int j = 0; j < ipas.Count; j++)
-            if (i != j) total += PhoneticDistance.Calculate(ipas[i], ipas[j]);
+            if (i != j) total += PhoneticDistance.Between(ipas[i], ipas[j]);
         if (total < bestTotal) (best, bestTotal) = (i, total);
     }
     return ipas[best];

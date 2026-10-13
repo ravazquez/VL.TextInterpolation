@@ -5,10 +5,10 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// GlyphSpace (docs/DESIGN.md §2): the appearance sense. Visually-similar substitutions are
+/// Visual (docs/DESIGN.md §2): the appearance sense. Visually-similar substitutions are
 /// cheap, so it distinguishes look-alike words that spelling treats as equally distant.
 /// </summary>
-public class GlyphSpaceTests
+public class VisualTests
 {
     private static readonly string[] Ladder =
     {
@@ -18,19 +18,19 @@ public class GlyphSpaceTests
     [Fact]
     public void Glyph_similarity_treats_lookalikes_as_close_and_others_as_far()
     {
-        Assert.Equal(0f, GlyphSimilarity.Distance('o', 'o'));
-        Assert.Equal(0f, GlyphSimilarity.Distance('O', 'o'));      // case-insensitive
-        Assert.True(GlyphSimilarity.Distance('o', '0') < 0.2f);    // homoglyph
-        Assert.True(GlyphSimilarity.Distance('l', '1') < 0.2f);
-        Assert.Equal(1f, GlyphSimilarity.Distance('o', 'w'));      // unrelated shapes
-        Assert.Equal(GlyphSimilarity.Distance('b', 'd'), GlyphSimilarity.Distance('d', 'b')); // symmetric
+        Assert.Equal(0f, VisualDistance.Between('o', 'o'));
+        Assert.Equal(0f, VisualDistance.Between('O', 'o'));      // case-insensitive
+        Assert.True(VisualDistance.Between('o', '0') < 0.2f);    // homoglyph
+        Assert.True(VisualDistance.Between('l', '1') < 0.2f);
+        Assert.Equal(1f, VisualDistance.Between('o', 'w'));      // unrelated shapes
+        Assert.Equal(VisualDistance.Between('b', 'd'), VisualDistance.Between('d', 'b')); // symmetric
     }
 
     [Fact]
     public void Glyph_sees_lookalikes_that_spelling_cannot()
     {
-        var glyph = new GlyphSpace(new[] { "house" });
-        var ortho = new OrthographicSpace(new[] { "house" });
+        var glyph = new Visual(new[] { "house" });
+        var ortho = new Orthographic(new[] { "house" });
 
         // To spelling, both are exactly one substitution away — indistinguishable.
         Assert.Equal(ortho.Distance("house", "mouse"), ortho.Distance("house", "h0use"));
@@ -42,7 +42,7 @@ public class GlyphSpaceTests
     [Fact]
     public void Glyph_space_lerps_through_a_dictionary()
     {
-        var lerp = new TextLerp("cat", "dog", new Navigator(new GlyphSpace(Ladder)));
+        var lerp = new TextLerp("cat", "dog", new Navigator(new Visual(Ladder)));
         Assert.Equal("cat", lerp.Sample(0f).Text);
         Assert.Equal("dog", lerp.Sample(1f).Text);
         Assert.Equal(3, lerp.Sample(0.5f).Text.Length);

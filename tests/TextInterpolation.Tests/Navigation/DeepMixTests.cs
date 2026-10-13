@@ -29,7 +29,7 @@ public class DeepMixTests
     public void Mixed_distance_is_the_weighted_blend_of_the_spaces()
     {
         var phonetic = RealData.Sound("en");
-        var ortho = new OrthographicSpace(phonetic.Elements);
+        var ortho = new Orthographic(phonetic.Elements);
 
         float o = ortho.Distance("cat", "dog");
         float f = phonetic.Distance("cat", "dog");
@@ -48,7 +48,7 @@ public class DeepMixTests
     public void Deep_mixed_journey_runs_end_to_end()
     {
         var phonetic = RealData.Sound("en");
-        var ortho = new OrthographicSpace(phonetic.Elements);
+        var ortho = new Orthographic(phonetic.Elements);
         var nav = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 0.7f, 0.3f });
 
         var path = nav.Travel(Route.Between("cat", "dog"));

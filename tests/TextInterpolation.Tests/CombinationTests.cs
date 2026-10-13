@@ -15,7 +15,7 @@ public class CombinationTests
 {
     private static readonly string[] Vocab = { "cat", "cot", "cog", "dog", "coat", "goat" };
 
-    private static SemanticSpace Meaning()
+    private static Semantic Meaning()
     {
         var v = new WordVectors();
         v.Add("cat", new[] { 1f, 0f });
@@ -24,15 +24,15 @@ public class CombinationTests
         v.Add("coat", new[] { 0.4f, 0.75f });
         v.Add("goat", new[] { 0.2f, 0.9f });
         v.Add("dog", new[] { 0f, 1f });
-        return new SemanticSpace(v, buildIndex: false);
+        return new Semantic(v, buildIndex: false);
     }
 
     [Fact]
     public void Three_senses_blend_into_one_mixed_distance()
     {
         var semantic = Meaning();
-        var ortho = new OrthographicSpace(Vocab);
-        var glyph = new GlyphSpace(Vocab);
+        var ortho = new Orthographic(Vocab);
+        var glyph = new Visual(Vocab);
 
         var nav = new Navigator(
             new ISpace[] { semantic, ortho, glyph }, new[] { 0.5f, 0.3f, 0.2f });
@@ -49,7 +49,7 @@ public class CombinationTests
     public void Three_sense_blend_completes_a_journey_in_both_modes(TravelMode mode)
     {
         var nav = new Navigator(
-            new ISpace[] { Meaning(), new OrthographicSpace(Vocab), new GlyphSpace(Vocab) },
+            new ISpace[] { Meaning(), new Orthographic(Vocab), new Visual(Vocab) },
             new[] { 0.5f, 0.3f, 0.2f },
             new NavigatorOptions(Mode: mode));
 
@@ -102,7 +102,7 @@ public class CombinationTests
         v.Add("fresco", "es", new[] { 0.7071f, 0.7071f });
         v.Add("caliente", "es", new[] { 0f, 1f });
         v.Add("hot", "en", new[] { 0.1f, 0.995f });
-        var space = new SemanticSpace(v, buildIndex: false);
+        var space = new Semantic(v, buildIndex: false);
 
         // …a gradient navigator, and a typewriter behavior on a two-word lerp.
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient));
@@ -132,7 +132,7 @@ public class CombinationTests
         // Real data: meaning knows English only, sound knows English and French — "pain" is
         // reported in both languages, whichever space the mix lists first.
         RealData.Require(File.Exists(RealData.Pack("en")), "en.sempack not built");
-        var meaning = SemanticSpace.Load(RealData.Pack("en").P1());
+        var meaning = Semantic.Load(RealData.Pack("en").P1());
         var sound = RealData.Sound("en", "fr");
         Assert.Equal(new[] { "en" }, meaning.LanguagesOf("pain")); // precondition
 

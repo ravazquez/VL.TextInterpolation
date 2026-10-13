@@ -1,8 +1,8 @@
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// A space that knows which languages each element belongs to (<see cref="SemanticSpace"/>,
-/// <see cref="PhoneticSpace"/>). Lets a lerp attach a per-word
+/// A space that knows which languages each element belongs to (<see cref="Semantic"/>,
+/// <see cref="Phonetic"/>). Lets a lerp attach a per-word
 /// <see cref="Results.LanguageResult"/> — which languages each rendered word belongs to as the
 /// journey crosses language borders (docs/DESIGN.md §10).
 /// </summary>

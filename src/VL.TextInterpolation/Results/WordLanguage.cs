@@ -6,6 +6,6 @@ namespace VL.TextInterpolation.Results;
 /// </summary>
 /// <param name="Word">The word as currently rendered.</param>
 /// <param name="Languages">The word's languages — the full set (a shared spelling has several); empty if unknown.</param>
-/// <param name="CharStart">Index of this word's first character in the output text.</param>
-/// <param name="CharLength">Number of characters this word spans.</param>
-public readonly record struct WordLanguage(string Word, IReadOnlyList<string> Languages, int CharStart, int CharLength);
+/// <param name="Start">Index of this word's first character in the output text.</param>
+/// <param name="Length">Number of characters this word spans.</param>
+public readonly record struct WordLanguage(string Word, IReadOnlyList<string> Languages, int Start, int Length);

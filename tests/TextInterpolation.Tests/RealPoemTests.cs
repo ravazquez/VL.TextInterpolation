@@ -16,8 +16,8 @@ public class RealPoemTests
     private static string EnPack => RealData.Pack("en");
     private static string[] EsEnPacks => new[] { RealData.Pack("es"), RealData.Pack("en") };
 
-    private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack.P1()));
-    private static readonly Lazy<SemanticSpace> EsEn = new(() => SemanticSpace.Load(EsEnPacks.Ps()));
+    private static readonly Lazy<Semantic> En = new(() => Semantic.Load(EnPack.P1()));
+    private static readonly Lazy<Semantic> EsEn = new(() => Semantic.Load(EsEnPacks.Ps()));
 
     private const string EnSource = "the cold moon\nthe long night";
     private const string EnTarget = "a warm sun,\nthe bright day";

@@ -96,7 +96,7 @@ internal sealed class PhoneticGraph
         float best = float.PositiveInfinity;
         foreach (var ia in PronunciationsOf(a))
             foreach (var ib in PronunciationsOf(b))
-                best = Math.Min(best, PhoneticDistance.Calculate(ia, ib));
+                best = Math.Min(best, PhoneticDistance.Between(ia, ib));
         return best;
     }
 
@@ -167,7 +167,7 @@ internal sealed class PhoneticGraph
             foreach (int row in candidates)
             {
                 if (PhoneticVector.DistanceSquared(in sourceVector, in _vectors[row]) > vectorThresholdSq) continue;
-                float distance = PhoneticDistance.Calculate(sourceIpa, _ipas[row]);
+                float distance = PhoneticDistance.Between(sourceIpa, _ipas[row]);
                 if (distance > maxDistance) continue;
 
                 var spelling = _words[row];

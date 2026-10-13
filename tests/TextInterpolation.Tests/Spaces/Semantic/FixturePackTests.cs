@@ -46,7 +46,7 @@ public class FixturePackTests : IDisposable
         var vectors = FixtureStore();
         SemanticPack.Save(_path, vectors, new IvfIndex(vectors));
 
-        var space = SemanticSpace.Load(_path.P1());
+        var space = Semantic.Load(_path.P1());
         Assert.Equal(16, space.Elements.Count);
         Assert.Equal("en", Assert.Single(space.LanguagesOf("one")));
         Assert.Equal("es", Assert.Single(space.LanguagesOf("uno")));
@@ -80,8 +80,8 @@ public class FixturePackTests : IDisposable
             SemanticPack.Save(enPath, en, new IvfIndex(en));
             SemanticPack.Save(esPath, es, new IvfIndex(es));
 
-            var ab = SemanticSpace.Load(new[] { enPath, esPath }.Ps());
-            var ba = SemanticSpace.Load(new[] { esPath, enPath }.Ps());
+            var ab = Semantic.Load(new[] { enPath, esPath }.Ps());
+            var ba = Semantic.Load(new[] { esPath, enPath }.Ps());
 
             Assert.Equal(16, ab.Elements.Count);
             Assert.Equal("en", Assert.Single(ab.LanguagesOf("one")));
@@ -90,7 +90,7 @@ public class FixturePackTests : IDisposable
             Assert.Equal(ab.Distance("uno", "eight"), ba.Distance("uno", "eight"));
 
             // And the languages selection narrows the combination.
-            Assert.Equal(8, SemanticSpace.Load(new[] { enPath, esPath }.Ps(), new[] { "es" }).Elements.Count);
+            Assert.Equal(8, Semantic.Load(new[] { enPath, esPath }.Ps(), new[] { "es" }).Elements.Count);
         }
         finally
         {
@@ -125,8 +125,8 @@ public class FixturePackTests : IDisposable
         var (en, de) = GiftPacks();
         try
         {
-            var ab = SemanticSpace.Load(new[] { en, de }.Ps());
-            var ba = SemanticSpace.Load(new[] { de, en }.Ps());
+            var ab = Semantic.Load(new[] { en, de }.Ps());
+            var ba = Semantic.Load(new[] { de, en }.Ps());
 
             // Identical store, row for row…
             Assert.Equal(ab.Elements, ba.Elements);
@@ -160,7 +160,7 @@ public class FixturePackTests : IDisposable
         {
             foreach (var order in new[] { new[] { en, de }, new[] { de, en } })
             {
-                var space = SemanticSpace.Load(order.Ps());
+                var space = Semantic.Load(order.Ps());
                 var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 4));
 
                 var toPoison = nav.Travel(Route.Between("gift", "poison"));
@@ -184,7 +184,7 @@ public class FixturePackTests : IDisposable
         var (en, de) = GiftPacks();
         try
         {
-            Assert.Throws<InvalidDataException>(() => SemanticSpace.Load(new[] { en, de, en }.Ps()));
+            Assert.Throws<InvalidDataException>(() => Semantic.Load(new[] { en, de, en }.Ps()));
         }
         finally
         {
@@ -197,7 +197,7 @@ public class FixturePackTests : IDisposable
     {
         var vectors = FixtureStore();
         SemanticPack.Save(_path, vectors, new IvfIndex(vectors));
-        var space = SemanticSpace.Load(_path.P1());
+        var space = Semantic.Load(_path.P1());
 
         var lerp = new TextLerp("one two", "ocho siete",
             new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 4)));

@@ -5,10 +5,10 @@ namespace VL.TextInterpolation.Goals;
 /// shaped only by stride and affinities (docs/DESIGN.md §8). This is the §6 loop with
 /// the "remaining" term removed — proof that the target-as-scorer seam generalises.
 /// </summary>
-public sealed class WandererGoal : IGoal
+public sealed class Open : IGoal
 {
     /// <inheritdoc />
-    public string? Anchor => null;
+    public string? Target => null;
 
     /// <inheritdoc />
     public float Remaining(string candidate, Func<string, string, float> distance) => 0f;

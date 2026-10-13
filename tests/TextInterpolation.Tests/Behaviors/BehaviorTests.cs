@@ -139,7 +139,7 @@ public class BehaviorTests
     public void Stacked_behaviors_run_end_to_end_through_a_lerp()
     {
         var vocab = new[] { "aa", "bb", "cc", "xx", "yy", "zz" };
-        var nav = new Navigator(new OrthographicSpace(vocab, maxEditDistance: 2));
+        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
 
         var plain = new TextLerp("aa bb cc", "xx yy zz", nav);
         var stacked = new TextLerp("aa bb cc", "xx yy zz", nav,
@@ -174,7 +174,7 @@ public class BehaviorTests
     public void Typewriter_on_a_lerp_changes_the_first_word_first()
     {
         var vocab = new[] { "aa", "bb", "xx", "yy" };
-        var nav = new Navigator(new OrthographicSpace(vocab, maxEditDistance: 2));
+        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
         var lerp = new TextLerp("aa bb", "xx yy", nav, behaviors: new IBehavior[] { new Typewriter() });
 
         Assert.Equal("aa bb", lerp.Sample(0f).Text);
