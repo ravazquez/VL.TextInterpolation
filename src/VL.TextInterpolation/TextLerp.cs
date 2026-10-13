@@ -21,7 +21,7 @@ public sealed class TextLerp
     private readonly int _elementCount; // flat behavior index space across the hierarchy
     private readonly Granularity _granularity;
     private readonly IReadOnlyList<IBehavior> _behaviors;
-    private readonly ILanguageAware? _languages; // first language-aware space, if any
+    private readonly IReadOnlyList<ILanguageAware> _languages; // every language-aware space in the mix
 
     /// <summary>Source text (rendered at progress 0).</summary>
     public string Source { get; }
@@ -55,7 +55,7 @@ public sealed class TextLerp
         Target = target ?? string.Empty;
         _granularity = navigator.Granularity;
         _behaviors = behaviors ?? Array.Empty<IBehavior>();
-        _languages = navigator.Spaces.Select(s => s.Space).OfType<ILanguageAware>().FirstOrDefault();
+        _languages = navigator.Spaces.Select(s => s.Space).OfType<ILanguageAware>().ToArray();
 
         var via = waypoints?.Where(w => !string.IsNullOrWhiteSpace(w)).ToArray();
         var elementAligner = aligner ?? new OrderedAligner(substituteCost: navigator.Distance);
@@ -160,7 +160,7 @@ public sealed class TextLerp
 
         var text = new System.Text.StringBuilder();
         var cells = new List<CharacterCell>();
-        var wordLanguages = _granularity != Granularity.Character && _languages is not null
+        var wordLanguages = _granularity != Granularity.Character && _languages.Count > 0
             ? new List<WordLanguage>() : null;
         string pending = string.Empty; // separator owed before the next emitted piece
         int elementIndex = 0;
@@ -232,13 +232,21 @@ public sealed class TextLerp
         }
 
         if (wordLanguages is not null && core.Length > 0)
-            wordLanguages.Add(new WordLanguage(piece, _languages!.LanguagesOf(core), text.Length, piece.Length));
+            wordLanguages.Add(new WordLanguage(piece, LanguagesOf(core), text.Length, piece.Length));
 
         foreach (char c in piece)
             cells.Add(new CharacterCell(c, origin, local, plan.SourcePosition, plan.TargetPosition));
         text.Append(piece);
         return true;
     }
+
+    // A word's languages: the union over every language-aware space in the mix, in ordinal
+    // order (which space is listed first never matters).
+    private IReadOnlyList<string> LanguagesOf(string word)
+        => _languages.SelectMany(space => space.LanguagesOf(word))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(l => l, StringComparer.Ordinal)
+            .ToArray();
 
     /// <summary>
     /// When each path word "arrives", as cumulative fractions of the journey's total distance —

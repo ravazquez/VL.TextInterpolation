@@ -125,4 +125,22 @@ public class CombinationTests
         Assert.Equal("es", Assert.Single(langs.Words[0].Languages));
         Assert.Equal("en", Assert.Single(langs.Words[1].Languages));
     }
+
+    [Fact]
+    public void A_words_languages_are_the_union_over_every_language_aware_space()
+    {
+        // Real data: meaning knows English only, sound knows English and French — "pain" is
+        // reported in both languages, whichever space the mix lists first.
+        RealData.Require(File.Exists(RealData.Pack("en")), "en.sempack not built");
+        var meaning = SemanticSpace.Load(RealData.Pack("en").P1());
+        var sound = RealData.Sound("en", "fr");
+        Assert.Equal(new[] { "en" }, meaning.LanguagesOf("pain")); // precondition
+
+        foreach (var spaces in new[] { new ISpace[] { meaning, sound }, new ISpace[] { sound, meaning } })
+        {
+            var lerp = new TextLerp("pain", "night", new Navigator(spaces, new[] { 1f, 1f }));
+            var words = lerp.Sample(0f).Get<LanguageResult>()!.Words;
+            Assert.Equal(new[] { "en", "fr" }, Assert.Single(words).Languages);
+        }
+    }
 }

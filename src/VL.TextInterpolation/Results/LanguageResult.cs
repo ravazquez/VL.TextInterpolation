@@ -11,8 +11,9 @@ namespace VL.TextInterpolation.Results;
 public readonly record struct WordLanguage(string Word, IReadOnlyList<string> Languages, int CharStart, int CharLength);
 
 /// <summary>
-/// Injected by a language-aware space: which language each word currently belongs to as
-/// the journey crosses language borders (docs/DESIGN.md §10). Absent for monolingual results.
+/// Injected whenever a language-aware space (Semantic, Phonetic) is in the mix: which
+/// languages each rendered word belongs to as the journey crosses language borders — the
+/// union over all language-aware spaces (docs/DESIGN.md §10). Absent otherwise.
 /// </summary>
 public sealed class LanguageResult : IResultComponent
 {
