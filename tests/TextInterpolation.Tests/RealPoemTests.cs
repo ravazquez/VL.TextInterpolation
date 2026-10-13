@@ -39,10 +39,10 @@ public class RealPoemTests
 
     // ── 1. poem → poem, same language (English only) ──
 
-    [SkippableFact]
+    [Fact]
     public void English_poem_to_english_poem_by_meaning()
     {
-        Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
+        RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
 
         var lerp = new TextLerp(EnSource, EnTarget, new Navigator(En.Value, Meaning));
         var journeyWords = SweepAndCheck(lerp, EnSource, EnTarget);
@@ -51,11 +51,11 @@ public class RealPoemTests
         Assert.True(journeyWords.Count > 0, "a meaning journey between these poems should pass through real words");
     }
 
-    [SkippableFact]
+    [Fact]
     public void English_poem_to_english_poem_by_sound()
     {
-        Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
-        Skip.IfNot(File.Exists(Path.Combine(IpaDir, "en.txt")), "en_US IPA data missing (see docs/DATA.md)");
+        RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
+        RealData.Require(File.Exists(Path.Combine(IpaDir, "en.txt")), "en.txt IPA data missing (see docs/DATA.md)");
 
         var phonetic = PhoneticSpace.Load(IpaDir.P(), En.Value.Vectors.Words, files: new[] { "en.txt" });
         var lerp = new TextLerp(EnSource, EnTarget, new Navigator(phonetic, Sound));
@@ -66,10 +66,10 @@ public class RealPoemTests
 
     // ── 2. poem → poem across languages (Spanish → English only) ──
 
-    [SkippableFact]
+    [Fact]
     public void Spanish_poem_to_english_poem_by_meaning()
     {
-        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
+        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
 
         var lerp = new TextLerp(EsSource, EnTarget, new Navigator(EsEn.Value, Meaning));
         var journeyWords = SweepAndCheck(lerp, EsSource, EnTarget);
@@ -80,11 +80,11 @@ public class RealPoemTests
         Assert.True(journeyWords.Count > 0, "the crossing should pass through real words");
     }
 
-    [SkippableFact]
+    [Fact]
     public void Spanish_poem_to_english_poem_by_sound()
     {
-        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
-        Skip.IfNot(File.Exists(Path.Combine(IpaDir, "es.txt")), "es_ES IPA data missing (see docs/DATA.md)");
+        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
+        RealData.Require(File.Exists(Path.Combine(IpaDir, "es.txt")), "es.txt IPA data missing (see docs/DATA.md)");
 
         var phonetic = PhoneticSpace.Load(IpaDir.P(), EsEn.Value.Vectors.Words,
             files: new[] { "en.txt", "es.txt" });

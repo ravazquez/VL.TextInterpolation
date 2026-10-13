@@ -21,10 +21,10 @@ public class RealPackTests
     private static readonly Lazy<SemanticSpace> En = new(() => SemanticSpace.Load(EnPack.P1()));
     private static readonly Lazy<SemanticSpace> Multi = new(() => SemanticSpace.Load(AllPacks.Ps()));
 
-    [SkippableFact]
+    [Fact]
     public void Pack_order_never_changes_real_journeys()
     {
-        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
+        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         var forward = Multi.Value;
         var reversed = SemanticSpace.Load(AllPacks.Reverse().ToArray().Ps());
 
@@ -42,10 +42,10 @@ public class RealPackTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public void English_pack_is_lemma_clean()
     {
-        Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
+        RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
         var vectors = En.Value.Vectors;
 
         // Lemmas present…
@@ -62,10 +62,10 @@ public class RealPackTests
         Assert.False(vectors.Contains("pet_animal"));
     }
 
-    [SkippableFact]
+    [Fact]
     public void English_gradient_journeys_are_structurally_sound()
     {
-        Skip.IfNot(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
+        RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
         var space = En.Value;
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
 
@@ -88,10 +88,10 @@ public class RealPackTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public void Multilingual_pack_bridges_across_languages()
     {
-        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
+        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         var space = Multi.Value;
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
 
@@ -109,10 +109,10 @@ public class RealPackTests
             $"expected a multilingual bridge, got [{string.Join(",", languages)}]: {string.Join(" → ", journey)}");
     }
 
-    [SkippableFact]
+    [Fact]
     public void All_five_languages_are_substantially_present_and_lemma_filtered()
     {
-        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
+        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         var vectors = Multi.Value.Vectors;
 
         // Every language contributes a real share of the vocabulary (same pipeline as English).
@@ -135,10 +135,10 @@ public class RealPackTests
             Assert.False(vectors.Contains(w), $"inflected form '{w}' leaked into the pack");
     }
 
-    [SkippableFact]
+    [Fact]
     public void Multilingual_pack_tags_languages()
     {
-        Skip.IfNot(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
+        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
         var vectors = Multi.Value.Vectors;
 
         // A spelling used by several languages honestly reports "mul" — languages are

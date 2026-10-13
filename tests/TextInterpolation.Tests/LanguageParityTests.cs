@@ -19,11 +19,11 @@ public class LanguageParityTests
     public static IEnumerable<object[]> Languages =>
         new[] { "en", "es", "de", "fr", "it", "ru", "pt" }.Select(l => new object[] { l });
 
-    [SkippableTheory]
+    [Theory]
     [MemberData(nameof(Languages))]
     public void Semantic_module_is_complete(string lang)
     {
-        Skip.IfNot(File.Exists(Pack(lang)), $"{lang}.sempack not built (see docs/DATA.md)");
+        RealData.Require(File.Exists(Pack(lang)), $"{lang}.sempack not built (see docs/DATA.md)");
         var space = SemanticSpace.Load(Pack(lang).P1());
 
         // Substantial curated vocabulary…
@@ -46,12 +46,12 @@ public class LanguageParityTests
             Assert.Equal(lang, Assert.Single(space.LanguagesOf(word)));
     }
 
-    [SkippableTheory]
+    [Theory]
     [MemberData(nameof(Languages))]
     public void Phonetic_module_is_complete(string lang)
     {
-        Skip.IfNot(File.Exists(Pack(lang)), $"{lang}.sempack not built (see docs/DATA.md)");
-        Skip.IfNot(File.Exists(Path.Combine(IpaDir, $"{lang}.txt")), $"{lang}.txt IPA data missing (see docs/DATA.md)");
+        RealData.Require(File.Exists(Pack(lang)), $"{lang}.sempack not built (see docs/DATA.md)");
+        RealData.Require(File.Exists(Path.Combine(IpaDir, $"{lang}.txt")), $"{lang}.txt IPA data missing (see docs/DATA.md)");
 
         var pack = SemanticSpace.Load(Pack(lang).P1());
         var sound = PhoneticSpace.Load(IpaDir.P(), pack.Vectors.Words, files: new[] { $"{lang}.txt" });

@@ -113,11 +113,11 @@ public class PhoneticGradientTests
         Assert.Equal(path.Count, path.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
-    [SkippableFact]
+    [Fact]
     public void Load_with_a_vocabulary_restricts_the_chart_to_curated_words()
     {
         var fixture = Path.Combine(AppContext.BaseDirectory, "Resources", "ipa-mini");
-        Skip.IfNot(Directory.Exists(fixture), "mini IPA fixture not present");
+        RealData.Require(Directory.Exists(fixture), "mini IPA fixture not present");
 
         var curated = PhoneticSpace.Load(fixture.P(), new[] { "cat", "dog", "cot", "cog" });
 
