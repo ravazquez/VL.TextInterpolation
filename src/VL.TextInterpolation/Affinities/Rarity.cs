@@ -44,14 +44,14 @@ public sealed class Rarity : IAffinity
     /// most common first (the hermitdave/FrequencyWords format; see docs/DATA.md) — combined
     /// symmetrically into one affinity.
     /// </summary>
-    public static Rarity Load(IReadOnlyList<VLPath> files, float value = 0f)
+    public static Rarity Load(IReadOnlyList<VLPath> paths, float value = 0f)
     {
-        ArgumentNullException.ThrowIfNull(files);
-        if (files.Count == 0)
-            throw new ArgumentException("At least one frequency list is required.", nameof(files));
+        ArgumentNullException.ThrowIfNull(paths);
+        if (paths.Count == 0)
+            throw new ArgumentException("At least one frequency list is required.", nameof(paths));
 
-        var lists = new List<IReadOnlyList<string>>(files.Count);
-        foreach (var file in files)
+        var lists = new List<IReadOnlyList<string>>(paths.Count);
+        foreach (var file in paths)
         {
             var path = file.ToString();
             if (!File.Exists(path))

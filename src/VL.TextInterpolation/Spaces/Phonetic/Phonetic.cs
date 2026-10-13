@@ -29,18 +29,18 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
     /// languages you want, order never matters. The optional <paramref name="languages"/>
     /// selection narrows what was loaded; null = all.
     /// </summary>
-    public static Phonetic Load(IReadOnlyList<VLPath> files, IReadOnlyList<string>? languages = null)
+    public static Phonetic Load(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages = null)
     {
-        ArgumentNullException.ThrowIfNull(files);
-        if (files.Count == 0)
-            throw new ArgumentException("At least one phonetic pack is required.", nameof(files));
+        ArgumentNullException.ThrowIfNull(paths);
+        if (paths.Count == 0)
+            throw new ArgumentException("At least one phonetic pack is required.", nameof(paths));
 
         var allowed = languages is { Count: > 0 }
             ? new HashSet<string>(languages, StringComparer.OrdinalIgnoreCase)
             : null;
 
         var readings = new List<(string Word, string Ipa, string Language)>();
-        foreach (var file in files)
+        foreach (var file in paths)
         {
             var path = file.ToString();
             if (!File.Exists(path))

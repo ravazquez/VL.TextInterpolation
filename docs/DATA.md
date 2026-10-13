@@ -42,7 +42,7 @@ Languages combine **symmetrically**, exactly as in the semantic space: a spellin
 
 **Selecting languages is first-class** — every space engages exactly the languages a piece calls for, and both data-backed spaces take the same optional selection over what was loaded:
 
-    var sound = Phonetic.Load(files, languages: new[] { "es", "en" });
+    var sound = Phonetic.Load(packs, languages: new[] { "es", "en" });
     var meaning = Semantic.Load(packs, languages: new[] { "es", "en" });
 
 Unselected languages cannot leak into a journey — their words are simply not in the space.
