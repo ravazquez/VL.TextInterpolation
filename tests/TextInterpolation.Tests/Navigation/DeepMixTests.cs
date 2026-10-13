@@ -6,20 +6,15 @@ namespace VL.TextInterpolation.Tests;
 /// <summary>
 /// The payoff (docs/DESIGN.md §5–6): two senses combined in one navigator. The core proof
 /// is that the mixed distance is the weighted blend of the spaces — the spaces vote together
-/// on each step, rather than running separately.
+/// on each step, rather than running separately. Real data: the English pronunciation file,
+/// and its vocabulary for spelling.
 /// </summary>
 public class DeepMixTests
 {
-    private static readonly string[] Ladder =
-    {
-        "cat", "cot", "cog", "dog", "cob", "bog", "dot", "cap", "car", "can", "cab",
-        "bat", "bad", "bag", "big", "dig", "log", "lot", "fog", "hog", "hot", "hat",
-    };
-
     [Fact]
     public void Phonetic_distance_is_well_formed_and_meaningful()
     {
-        var phonetic = new PhoneticSpace();
+        var phonetic = RealData.Sound("en", "de");
 
         Assert.Equal(0f, phonetic.Distance("night", "night"));
         Assert.InRange(phonetic.Distance("night", "love"), 0f, 1f);
@@ -32,8 +27,8 @@ public class DeepMixTests
     [Fact]
     public void Mixed_distance_is_the_weighted_blend_of_the_spaces()
     {
-        var ortho = new OrthographicSpace(Ladder);
-        var phonetic = new PhoneticSpace();
+        var phonetic = RealData.Sound("en");
+        var ortho = new OrthographicSpace(phonetic.Elements);
 
         float o = ortho.Distance("cat", "dog");
         float f = phonetic.Distance("cat", "dog");
@@ -51,8 +46,8 @@ public class DeepMixTests
     [Fact]
     public void Deep_mixed_journey_runs_end_to_end()
     {
-        var ortho = new OrthographicSpace(Ladder);
-        var phonetic = new PhoneticSpace();
+        var phonetic = RealData.Sound("en");
+        var ortho = new OrthographicSpace(phonetic.Elements);
         var nav = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 0.7f, 0.3f });
 
         var path = nav.Travel(Route.Between("cat", "dog"));

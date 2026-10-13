@@ -149,7 +149,7 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 - **Per-frame work only samples the plan** — distribute global progress into per-element local progress (behaviors), index each precomputed path, stitch the string + cells. O(characters) arithmetic, sub-millisecond for hundreds of chars. So **scrubbing progress 0→1 is free.**
 - **Animating progress is free; animating the sense-mix (the faders), the words, or the dials re-plans** (different inputs → different paths) — throttle or recompute-on-release for live fader moves.
 - **Sampling is distance-paced:** each path word holds the screen in proportion to how far its step actually travels (arrival times from the mixed distance), so dense clusters don't rush and big leaps don't linger.
-- **Measured (2026-07):** `.sempack` load ≈ 1–2 s for 100k words (vs ~90 s raw-text preprocess — hence packs). Gradient plans in low ms per leg (one full projection scan of 100k × 300-dim). Walk at beam 8 ≈ 100–200 ms per hard leg over ~45k words. Phonetic graph build 1.88M words ≈ 9 s total (parallel vectors + list-based bigram index; a serialized phonetic pack is future work).
+- **Measured (2026-07):** `.sempack` load ≈ 1–2 s for 100k words (vs ~90 s raw-text preprocess — hence packs). Gradient plans in low ms per leg (one full projection scan of 100k × 300-dim). Walk at beam 8 ≈ 100–200 ms per hard leg over ~45k words. Phonetic: the curated per-language files (PackBuilder, 2026-10) load in ≈ 0.2 s for English, ≈ 0.7 s for all seven languages (~129k readings) — the raw 1.88M-word dictionaries (≈ 9 s) are no longer loaded at runtime.
 - **GPU**: the lerp logic stays on CPU (graph search is a poor GPU fit, and it's one-time anyway). The GPU's job is glyph rendering — and the per-character result (`LocalProgress`, origin, language, agreement) is exactly the per-glyph instance data a shader consumes (fade / scale / slide / color / glow-on-cognate). CPU emits the table; the shader makes it move.
 
 ## 14. Naming **[locked]**
@@ -163,4 +163,4 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 - **[open]** gradient refinements: an absolute off-line cap (a hard "corridor" for antipodal pairs), arc (slerp) instead of chord sampling.
 - **[open]** phonetic chart refinements: voicing/place features per phoneme (b vs p currently identical), tri-gram context.
 - **[open]** a shared affinity-penalty scale across travel modes — Walk adds penalties to Stride·d², Gradient to raw d, so one weight bites differently per mode (§3, §4).
-- **[open]** data/perf runway: HNSW upgrade for Propose recall/speed, a serialized phonetic pack (~9 s build → ~2 s load), per-language packs generated in one PackBuilder run, sub-step character lerping between path words (§9).
+- **[open]** data/perf runway: HNSW upgrade for Propose recall/speed, sub-step character lerping between path words (§9).

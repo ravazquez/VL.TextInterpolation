@@ -136,24 +136,19 @@ Console.WriteLine("a small poem, two blocks → one block (semantic gradient):")
 }
 
 // ── Sound gradients: PhoneticSpace is now charted, so Gradient travels through SOUND ──
-// English-only chart (all six languages at once muddies the sound line), via the new
-// per-directory Load. Drift lets the TRUE phonetic distance re-rank the on-line pool.
+// English-only chart: the processed en.txt (curated by PackBuilder like the packs).
+// Drift lets the TRUE phonetic distance re-rank the on-line pool.
 Console.WriteLine();
 var enIpa = FindEnIpa();
 if (enIpa is null)
 {
-    Console.WriteLine("phonetic: no en_US.txt IPA data found — skipping sound gradients");
+    Console.WriteLine("phonetic: no processed en.txt found — skipping sound gradients");
 }
 else
 {
     sw.Restart();
-    var scratch = Path.Combine(Path.GetTempPath(), "vl-textinterp-ipa-en");
-    Directory.CreateDirectory(scratch);
-    File.Copy(enIpa, Path.Combine(scratch, "en.txt"), overwrite: true);
-    // The curation seam: restrict the sound chart to the semantic pack's curated vocabulary
-    // (frequency-cut, lemma-filtered, blocklisted) instead of raw ipa-dict names/fragments.
-    var phonetic = PhoneticSpace.Load(new VL.Lib.IO.Path(scratch), raw.Vectors.Words);
-    Console.WriteLine($"phonetic chart (en, curated): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
+    var phonetic = PhoneticSpace.Load(new[] { new VL.Lib.IO.Path(enIpa) });
+    Console.WriteLine($"phonetic chart (en): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
 
     // Walk is the sound-MORPH tool: the alignment-based phonetic distance makes each step a
     // near-single-sound edit (night → nice → knife → … → love). Gradient over the chart is a

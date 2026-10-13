@@ -5,17 +5,17 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// PhoneticSpace as a charted space (ICoordinateSpace): sound gets Gradient travel.
-/// Runs on the mini IPA fixture (TestSetup points the default data there).
+/// Runs on the real English pronunciation file.
 /// </summary>
 public class PhoneticGradientTests
 {
     [Fact]
     public void Phonetic_space_is_charted()
     {
-        var space = new PhoneticSpace();
+        var space = RealData.Sound("en");
         Assert.IsAssignableFrom<ICoordinateSpace>(space);
         Assert.Equal(VL.TextInterpolation.Phonetics.PhoneticCoordinate.Dimensions, space.Dimensions);
-        Assert.True(space.Elements.Count > 0, "fixture data should chart some words");
+        Assert.True(space.Elements.Count > 10_000, $"only {space.Elements.Count} charted words");
     }
 
     [Fact]
@@ -70,10 +70,11 @@ public class PhoneticGradientTests
     [Fact]
     public void The_chart_is_total_data_words_and_unknown_words_alike()
     {
-        var space = new PhoneticSpace();
+        var space = RealData.Sound("en");
+        Assert.Empty(space.LanguagesOf("zzyzx")); // precondition: not in the data
 
-        var known = Assert.Single(space.CoordinatesOf("night"));     // in the fixture
-        var unknown = Assert.Single(space.CoordinatesOf("zzyzx"));   // certainly not — falls back to rules
+        var known = Assert.Single(space.CoordinatesOf("night"));
+        var unknown = Assert.Single(space.CoordinatesOf("zzyzx")); // falls back to rules
 
         Assert.Equal(space.Dimensions, known.Length);
         Assert.Equal(space.Dimensions, unknown.Length);
@@ -84,11 +85,11 @@ public class PhoneticGradientTests
     [Fact]
     public void Coordinates_agree_with_the_chart_index()
     {
-        var space = new PhoneticSpace();
-        for (int i = 0; i < space.Elements.Count; i += 7)
+        var space = RealData.Sound("en");
+        for (int i = 0; i < space.Elements.Count; i += space.Elements.Count / 500)
         {
             var byIndex = space.CoordinateAt(i);
-            var byWord = Assert.Single(space.CoordinatesOf(space.Elements[i]));
+            var byWord = Assert.Single(space.CoordinatesOf(space.Elements[i])); // one language: one reading each
             Assert.Equal(byIndex, byWord);
         }
     }
@@ -96,8 +97,7 @@ public class PhoneticGradientTests
     [Fact]
     public void Gradient_travels_through_sound()
     {
-        // cat /kæt/ → dog /dɔɡ/ across the fixture's ladder of short words.
-        var space = new PhoneticSpace();
+        var space = RealData.Sound("en");
         var navigator = new Navigator(space,
             new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 6, MinStep: 0f));
 
@@ -106,7 +106,7 @@ public class PhoneticGradientTests
         Assert.Equal("cat", path[0]);
         Assert.Equal("dog", path[^1]);
         Assert.True(path.Count >= 3, $"expected sound waypoints, got: {string.Join(" → ", path)}");
-        // Every waypoint is a real fixture word (the chart only contains data words).
+        // Every waypoint is a real loaded word (the chart only proposes data words).
         for (int i = 1; i < path.Count - 1; i++)
             Assert.Contains(path[i], space.Elements);
         // No repeats.
@@ -114,31 +114,17 @@ public class PhoneticGradientTests
     }
 
     [Fact]
-    public void Load_with_a_vocabulary_restricts_the_chart_to_curated_words()
-    {
-        var fixture = Path.Combine(AppContext.BaseDirectory, "Resources", "ipa-mini");
-        RealData.Require(Directory.Exists(fixture), "mini IPA fixture not present");
-
-        var curated = PhoneticSpace.Load(fixture.P(), new[] { "cat", "dog", "cot", "cog" });
-
-        Assert.Equal(4, curated.Elements.Count);
-        Assert.Contains("cat", curated.Elements);
-        Assert.DoesNotContain("night", curated.Elements); // in the data, not in the vocabulary
-        // Curated space still proposes only curated words.
-        Assert.All(curated.Propose("cat", 10), w => Assert.Contains(w, curated.Elements));
-    }
-
-    [Fact]
     public void Gradient_reaches_an_uncharted_endpoint_via_the_total_chart()
     {
-        // "mog" is not in the fixture; the fallback transcription still charts it,
+        // "zarg" is not in the data; the fallback transcription still charts it,
         // so the gradient must plan rather than throw or degenerate.
-        var space = new PhoneticSpace();
+        var space = RealData.Sound("en");
+        Assert.Empty(space.LanguagesOf("zarg"));
         var navigator = new Navigator(space,
             new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 5, MinStep: 0f));
 
-        var path = navigator.Travel(Route.Between("cat", "mog"));
+        var path = navigator.Travel(Route.Between("cat", "zarg"));
         Assert.Equal("cat", path[0]);
-        Assert.Equal("mog", path[^1]);
+        Assert.Equal("zarg", path[^1]);
     }
 }

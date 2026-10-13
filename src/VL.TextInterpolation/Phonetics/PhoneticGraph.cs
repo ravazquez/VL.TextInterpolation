@@ -1,95 +1,117 @@
+using System.Collections.Concurrent;
 using VL.TextInterpolation.Semantic;
-using System.Runtime.CompilerServices;
 
 namespace VL.TextInterpolation.Phonetics;
 
 /// <summary>
-/// The sound-space data backend: a bigram-indexed neighbour lookup over IPA transcriptions.
-///
-/// <para>
-/// Treats all words in the IPA database as points in phonetic space and answers
-/// "which words sound similar to this one?" queries. Pathfinding between words
-/// belongs to the Navigator (see Navigation/Navigator.cs).
-/// </para>
-///
-/// <para>
-/// Performance: Uses pre-computed PhoneticVectors for O(1) distance calculations
-/// instead of O(n*m) Levenshtein-based distance. This enables real-time lookups.
-/// </para>
+/// The sound-space data: every READING — a (spelling, language, pronunciation) — of the
+/// loaded files, with a bigram index for "which words sound like this one?" queries. A
+/// spelling shared by several languages (en <i>pain</i> /peɪn/, fr <i>pain</i> /pɛ̃/) keeps
+/// every reading; nothing resolves across languages and file order means nothing (readings
+/// are held in one canonical order). Scoring, proposing and charting all read the same
+/// readings, so they always agree. Pathfinding belongs to the Navigator.
 /// </summary>
-internal class PhoneticGraph
+internal sealed class PhoneticGraph
 {
-    private readonly Dictionary<string, string> _wordToIpa;
-    private readonly Dictionary<string, List<string>> _bigramIndex; // a word adds each bigram once, so no dupes
-    private readonly Dictionary<string, string> _ipaToWord; // Reverse lookup
+    private readonly string[] _words;            // per reading, canonical order
+    private readonly string[] _languages;
+    private readonly string[] _ipas;
+    private readonly PhoneticVector[] _vectors;  // per reading: the neighbour pre-filter
+    private readonly Dictionary<string, int[]> _readingsOf; // spelling → its readings
+    private readonly Dictionary<string, List<int>> _bigramIndex = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, List<Neighbor>> _neighborCache = new(StringComparer.OrdinalIgnoreCase);
+    private float[][]? _coordinates; // the chart, built lazily on first Gradient use
 
-    // Pre-computed vectors for O(1) distance
-    private readonly string[] _wordList;           // Index -> word
-    private readonly PhoneticVector[] _vectors;    // Index -> pre-computed vector
-    private readonly Dictionary<string, int> _wordToIndex; // word -> index
-
-    // Cache for computed neighbors. Concurrent: the graph is a process-wide singleton and
-    // several TextLerp plans may run FindNeighbors at once (planning can be async).
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<Neighbor>> _neighborCache;
-
-    /// <summary>
-    /// Creates a new phonetic graph from the IPA database.
-    /// Pre-computes phonetic vectors for fast distance calculation.
-    /// </summary>
-    public PhoneticGraph(Dictionary<string, string> wordToIpa)
+    public PhoneticGraph(IEnumerable<(string Word, string Ipa, string Language)> readings)
     {
-        _wordToIpa = new Dictionary<string, string>(wordToIpa, StringComparer.OrdinalIgnoreCase);
-        _bigramIndex = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        _ipaToWord = new Dictionary<string, string>(StringComparer.Ordinal);
-        _neighborCache = new System.Collections.Concurrent.ConcurrentDictionary<string, List<Neighbor>>(StringComparer.OrdinalIgnoreCase);
-
-        // Pre-compute vectors for all words
-        var wordCount = wordToIpa.Count;
-        _wordList = new string[wordCount];
-        _vectors = new PhoneticVector[wordCount];
-        _wordToIndex = new Dictionary<string, int>(wordCount, StringComparer.OrdinalIgnoreCase);
-
-        var ipaList = new string[wordCount];
-        int index = 0;
-        foreach (var (word, ipa) in wordToIpa)
+        var list = readings.ToList();
+        list.Sort((a, b) =>
         {
-            _wordList[index] = word;
-            ipaList[index] = ipa;
-            _wordToIndex[word] = index;
-            index++;
+            int c = StringComparer.OrdinalIgnoreCase.Compare(a.Word, b.Word);
+            if (c == 0) c = string.CompareOrdinal(a.Language, b.Language);
+            if (c == 0) c = string.CompareOrdinal(a.Word, b.Word);
+            return c;
+        });
+
+        int n = list.Count;
+        _words = new string[n];
+        _languages = new string[n];
+        _ipas = new string[n];
+        var rows = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < n; i++)
+        {
+            var (word, ipa, language) = list[i];
+            if (i > 0 &&
+                StringComparer.OrdinalIgnoreCase.Equals(list[i - 1].Word, word) &&
+                string.Equals(list[i - 1].Language, language, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(
+                    $"'{word}' ({language}) has more than one pronunciation in the loaded files — load each language once.");
+
+            _words[i] = word;
+            _languages[i] = language;
+            _ipas[i] = ipa;
+            if (!rows.TryGetValue(word, out var r)) rows[word] = r = new List<int>(1);
+            r.Add(i);
         }
+        _readingsOf = rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray(), StringComparer.OrdinalIgnoreCase);
 
-        // Vector precompute is embarrassingly parallel (1.9M IPA parses on the full dataset).
-        Parallel.For(0, wordCount, i => _vectors[i] = new PhoneticVector(ipaList[i]));
+        _vectors = new PhoneticVector[n];
+        Parallel.For(0, n, i => _vectors[i] = new PhoneticVector(_ipas[i]));
 
-        BuildIndex();
+        for (int i = 0; i < n; i++)
+            foreach (var bigram in GetBigrams(_ipas[i]))
+            {
+                if (!_bigramIndex.TryGetValue(bigram, out var list2))
+                    _bigramIndex[bigram] = list2 = new List<int>();
+                list2.Add(i);
+            }
     }
 
+    /// <summary>One entry per reading (a shared spelling appears once per language), index-aligned with <see cref="CoordinateAt"/>.</summary>
+    public IReadOnlyList<string> Words => _words;
+
+    /// <summary>The languages this spelling has readings in — the full set; empty if not loaded.</summary>
+    public IReadOnlyList<string> LanguagesOf(string word)
+        => _readingsOf.TryGetValue(word ?? string.Empty, out var rows)
+            ? rows.Select(r => _languages[r]).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+            : Array.Empty<string>();
+
     /// <summary>
-    /// Total words in the graph.
+    /// The pronunciations a word is scored with: every reading the data has; for a word the
+    /// data lacks, the fallback transcription — so distance, proposals and the chart are
+    /// total, and all three use the same pronunciations.
     /// </summary>
-    public int WordCount => _wordToIpa.Count;
+    private IReadOnlyList<string> PronunciationsOf(string word)
+        => _readingsOf.TryGetValue(word, out var rows)
+            ? rows.Select(r => _ipas[r]).ToArray()
+            : new[] { FallbackTranscription.Transcribe(word) };
 
-    // ── The chart (docs/DESIGN.md §2): sequence-aware feature-bigram coordinates per word ──
+    /// <summary>
+    /// Phonetic distance (0 = same sound, 1 = far). A spelling with several readings is as
+    /// close as its closest reading — the journey engages whichever pronunciation fits.
+    /// </summary>
+    public float Distance(string a, string b)
+    {
+        if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
+            return 0f;
+        float best = float.PositiveInfinity;
+        foreach (var ia in PronunciationsOf(a))
+            foreach (var ib in PronunciationsOf(b))
+                best = Math.Min(best, PhoneticDistance.Calculate(ia, ib));
+        return best;
+    }
 
-    private float[][]? _coordinates; // built lazily on first Gradient use
+    // ── The chart (docs/DESIGN.md §2): sequence-aware feature-bigram coordinates per reading ──
 
-    /// <summary>All words, index-aligned with <see cref="CoordinateAt"/>.</summary>
-    public IReadOnlyList<string> Words => _wordList;
-
-    /// <summary>The coordinate of word <paramref name="index"/> (see <see cref="PhoneticCoordinate"/>).</summary>
+    /// <summary>The coordinate of reading <paramref name="index"/> (see <see cref="PhoneticCoordinate"/>).</summary>
     public float[] CoordinateAt(int index) => Coordinates[index];
 
-    /// <summary>
-    /// The coordinate for any word: from its data transcription when covered, else from the
-    /// same fallback transcription <see cref="Distance"/> would use — the phonetic chart is
-    /// total, so Gradient travel works even for endpoints outside the data.
-    /// </summary>
-    public float[]? CoordinateOf(string word)
+    /// <summary>One coordinate per reading; a word the data lacks is charted by its fallback transcription (the chart is total).</summary>
+    public IReadOnlyList<float[]> CoordinatesOf(string word)
     {
-        if (string.IsNullOrWhiteSpace(word)) return null;
-        if (_wordToIndex.TryGetValue(word, out var index)) return Coordinates[index];
-        return PhoneticCoordinate.Of(TranscriptionOf(word));
+        if (string.IsNullOrWhiteSpace(word)) return Array.Empty<float[]>();
+        if (_readingsOf.TryGetValue(word, out var rows)) return rows.Select(r => Coordinates[r]).ToArray();
+        return new[] { PhoneticCoordinate.Of(FallbackTranscription.Transcribe(word)) };
     }
 
     private float[][] Coordinates
@@ -97,200 +119,84 @@ internal class PhoneticGraph
         get
         {
             if (_coordinates is { } ready) return ready;
-            var built = new float[_wordList.Length][];
-            Parallel.For(0, _wordList.Length, i => built[i] = PhoneticCoordinate.Of(TranscriptionOf(_wordList[i])));
+            var built = new float[_ipas.Length][];
+            Parallel.For(0, _ipas.Length, i => built[i] = PhoneticCoordinate.Of(_ipas[i]));
             return _coordinates ??= built; // benign race: identical content, one array wins
         }
     }
 
     /// <summary>
-    /// Builds the bigram index for fast neighbor lookup.
-    /// </summary>
-    private void BuildIndex()
-    {
-        foreach (var (word, ipa) in _wordToIpa)
-        {
-            // Store reverse lookup (first word wins for duplicate IPAs)
-            if (!_ipaToWord.ContainsKey(ipa))
-                _ipaToWord[ipa] = word;
-
-            // Index by IPA bigrams
-            var bigrams = GetBigrams(ipa);
-            foreach (var bigram in bigrams)
-            {
-                if (!_bigramIndex.TryGetValue(bigram, out var words))
-                {
-                    words = new List<string>();
-                    _bigramIndex[bigram] = words;
-                }
-                words.Add(word);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Extracts bigrams from an IPA string.
-    /// </summary>
-    private static HashSet<string> GetBigrams(string ipa)
-    {
-        var bigrams = new HashSet<string>();
-
-        // Normalize: remove stress marks and length markers for indexing
-        var normalized = ipa.Replace("ˈ", "").Replace("ˌ", "").Replace("ː", "");
-
-        for (int i = 0; i < normalized.Length - 1; i++)
-        {
-            bigrams.Add(normalized.Substring(i, 2));
-        }
-
-        // Also add unigrams for short words
-        foreach (char c in normalized)
-        {
-            bigrams.Add(c.ToString());
-        }
-
-        return bigrams;
-    }
-
-    /// <summary>
-    /// The IPA transcription this graph uses for a word: its own data when covered,
-    /// the shared fallback (verified table, then letter-to-sound rules) otherwise.
-    /// The single transcription authority — scoring and proposing always agree.
-    /// </summary>
-    public string TranscriptionOf(string word)
-    {
-        if (_wordToIpa.TryGetValue(word, out var ipa))
-            return ipa;
-        return FallbackTranscription.Transcribe(word);
-    }
-
-    /// <summary>
-    /// Phonetic distance between two words (0 = same sound, 1 = far), scored on this
-    /// graph's own transcriptions so it is coherent with <see cref="FindNeighbors"/>.
-    /// </summary>
-    public float Distance(string a, string b)
-    {
-        if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
-            return 0f;
-        return PhoneticDistance.Calculate(TranscriptionOf(a), TranscriptionOf(b));
-    }
-
-    /// <summary>
-    /// Gets the pre-computed vector for a word, or computes one on-the-fly.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private PhoneticVector GetVector(string word)
-    {
-        if (_wordToIndex.TryGetValue(word, out var index))
-            return _vectors[index];
-        return new PhoneticVector(TranscriptionOf(word));
-    }
-
-    /// <summary>
-    /// Gets the IPA for a word, transcribing if necessary.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private string GetIpa(string word) => TranscriptionOf(word);
-
-    /// <summary>
-    /// Finds phonetically similar words (neighbors in the graph).
-    /// Two-stage approach: vector distance for fast pre-filtering, then accurate PhoneticDistance.
+    /// Words that sound like <paramref name="word"/>: bigram candidates per reading, a vector
+    /// pre-filter, then the exact phonetic distance. One result per spelling (a homograph is
+    /// never proposed twice), scored by its best-matching reading; ties keep canonical order.
     /// </summary>
     public List<Neighbor> FindNeighbors(string word, int maxCount = 50, float maxDistance = 0.5f)
     {
-        // Check cache
         var cacheKey = $"{word}:{maxCount}:{maxDistance:F2}";
         if (_neighborCache.TryGetValue(cacheKey, out var cached))
             return cached;
 
-        var sourceIpa = GetIpa(word);
-        var sourceVector = GetVector(word);
-        var sourceLen = sourceIpa.Length;
-
-        // Get bigrams for source
-        var sourceBigrams = GetBigrams(sourceIpa);
-
-        // STAGE 1: Bigram-based candidate collection with length filtering
-        var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        const int maxCandidatesPerBigram = 3000;
-        const int maxTotalCandidates = 1500;
-
-        foreach (var bigram in sourceBigrams)
+        var best = new Dictionary<string, (float Distance, int Row)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sourceIpa in PronunciationsOf(word))
         {
-            if (bigram.Length < 2) continue;
+            var sourceVector = new PhoneticVector(sourceIpa);
+            int sourceLen = sourceIpa.Length;
 
-            if (_bigramIndex.TryGetValue(bigram, out var words))
+            // 1. Bigram candidates with a length filter.
+            var candidates = new HashSet<int>();
+            const int MaxCandidatesPerBigram = 3000;
+            const int MaxTotalCandidates = 1500;
+            foreach (var bigram in GetBigrams(sourceIpa))
             {
-                int added = 0;
-                foreach (var w in words)
+                if (bigram.Length < 2) continue;
+                if (_bigramIndex.TryGetValue(bigram, out var rows))
                 {
-                    if (w.Equals(word, StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    // Quick length filter
-                    if (_wordToIpa.TryGetValue(w, out var wIpa))
+                    int added = 0;
+                    foreach (int row in rows)
                     {
-                        var lenDiff = Math.Abs(wIpa.Length - sourceLen);
-                        if (lenDiff > sourceLen * 0.5 + 3)
-                            continue;
+                        if (_words[row].Equals(word, StringComparison.OrdinalIgnoreCase)) continue;
+                        if (Math.Abs(_ipas[row].Length - sourceLen) > sourceLen * 0.5 + 3) continue;
+                        candidates.Add(row);
+                        if (++added >= MaxCandidatesPerBigram) break;
                     }
-
-                    candidates.Add(w);
-                    if (++added >= maxCandidatesPerBigram) break;
                 }
+                if (candidates.Count >= MaxTotalCandidates) break;
             }
 
-            if (candidates.Count >= maxTotalCandidates) break;
-        }
-
-        // STAGE 2: Vector pre-filter (generous threshold to avoid false negatives)
-        var vectorFiltered = new List<(string word, int idx)>();
-        float vectorThresholdSq = (maxDistance * 3f) * (maxDistance * 3f); // 3x the final threshold
-
-        foreach (var candidate in candidates)
-        {
-            if (!_wordToIndex.TryGetValue(candidate, out var candidateIdx))
-                continue;
-
-            var distSq = PhoneticVector.DistanceSquared(in sourceVector, in _vectors[candidateIdx]);
-            if (distSq <= vectorThresholdSq)
+            // 2. Vector pre-filter (generous: 3× the final threshold), 3. exact distance.
+            float vectorThresholdSq = (maxDistance * 3f) * (maxDistance * 3f);
+            foreach (int row in candidates)
             {
-                vectorFiltered.Add((candidate, candidateIdx));
+                if (PhoneticVector.DistanceSquared(in sourceVector, in _vectors[row]) > vectorThresholdSq) continue;
+                float distance = PhoneticDistance.Calculate(sourceIpa, _ipas[row]);
+                if (distance > maxDistance) continue;
+
+                var spelling = _words[row];
+                if (!best.TryGetValue(spelling, out var current) || distance < current.Distance ||
+                    (distance == current.Distance && row < current.Row))
+                    best[spelling] = (distance, row);
             }
         }
 
-        // STAGE 3: Accurate PhoneticDistance for final ranking (on filtered set)
-        var neighbors = new List<Neighbor>();
-
-        foreach (var (candidate, idx) in vectorFiltered)
-        {
-            if (!_wordToIpa.TryGetValue(candidate, out var candidateIpa))
-                continue;
-
-            // Use REAL phonetic distance for accuracy
-            var distance = PhoneticDistance.Calculate(sourceIpa, candidateIpa);
-
-            if (distance <= maxDistance)
-            {
-                neighbors.Add(new Neighbor(candidate, distance));
-            }
-        }
-
-        // Sort by distance and limit
-        var result = neighbors
-            .OrderBy(n => n.Distance)
+        var result = best
+            .OrderBy(kv => kv.Value.Distance)
+            .ThenBy(kv => kv.Value.Row)
             .Take(maxCount)
+            .Select(kv => new Neighbor(_words[kv.Value.Row], kv.Value.Distance))
             .ToList();
 
         _neighborCache[cacheKey] = result;
         return result;
     }
 
-    /// <summary>
-    /// Clears the neighbor cache.
-    /// </summary>
-    public void ClearCache()
+    private static HashSet<string> GetBigrams(string ipa)
     {
-        _neighborCache.Clear();
+        var bigrams = new HashSet<string>();
+        var normalized = ipa.Replace("ˈ", "").Replace("ˌ", "").Replace("ː", "").Replace(".", "");
+        for (int i = 0; i < normalized.Length - 1; i++)
+            bigrams.Add(normalized.Substring(i, 2));
+        foreach (char c in normalized)
+            bigrams.Add(c.ToString());
+        return bigrams;
     }
 }

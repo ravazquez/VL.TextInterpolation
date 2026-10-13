@@ -7,7 +7,7 @@ Console.WriteLine();
 
 // Data locations are always explicit (run from the repo root; see docs/DATA.md).
 var enPack = Path.Combine("src", "Data", "processed", "numberbatch", "en.sempack");
-var ipaDir = Path.Combine("src", "Data", "processed", "ipa-dict");
+var enIpa = Path.Combine("src", "Data", "processed", "ipa-dict", "en.txt");
 
 // Character space: walk each letter through the alphabet.
 Show("Alphabet (character space)  cat → dog",
@@ -23,9 +23,9 @@ Show("Orthographic (word space)  the cat → the dog",
     new TextLerp("the cat", "the dog", new Navigator(new OrthographicSpace(vocab))));
 
 // Deep mix: spelling and sound voting together on each step (needs the English IPA file).
-if (File.Exists(Path.Combine(ipaDir, "en.txt")))
+if (File.Exists(enIpa))
 {
-    var sound = PhoneticSpace.Load(new VL.Lib.IO.Path(ipaDir), files: new[] { "en.txt" });
+    var sound = PhoneticSpace.Load(new[] { new VL.Lib.IO.Path(enIpa) });
     var mix = new Navigator(
         new ISpace[] { new OrthographicSpace(vocab), sound },
         new[] { 0.6f, 0.4f });
@@ -34,7 +34,7 @@ if (File.Exists(Path.Combine(ipaDir, "en.txt")))
 }
 else
 {
-    Console.WriteLine($"Deep mix (spelling + sound) — needs {Path.Combine(ipaDir, "en.txt")} (see docs/DATA.md)");
+    Console.WriteLine($"Deep mix (spelling + sound) — needs {enIpa} (see docs/DATA.md)");
     Console.WriteLine();
 }
 

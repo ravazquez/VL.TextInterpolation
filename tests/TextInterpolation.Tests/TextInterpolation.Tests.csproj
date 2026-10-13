@@ -25,9 +25,4 @@
     <ProjectReference Include="..\..\src\VL.TextInterpolation\VL.TextInterpolation.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Mini IPA fixture: keeps the suite off the full 1.9M-word phonetic load (see TestSetup). -->
-    <None Include="Resources\ipa-mini\**" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

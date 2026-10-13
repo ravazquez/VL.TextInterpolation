@@ -50,10 +50,11 @@ var gradient = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, S
 var royal = new TextLerp("king", "queen", new Navigator(meaning, gradient));
 var crossing = new TextLerp("night", "día", new Navigator(meaning, gradient));
 
-// Spelling and sound over the same curated vocabulary
-var words = meaning.Vectors.Words;
-var spelling = new OrthographicSpace(words);
-var sound = PhoneticSpace.Load(new Path(data + @"\ipa-dict"), words, files: new[] { "en.txt", "es.txt" });
+// Sound: one pronunciation file per language, the same symmetric loading; spelling over the vocabulary
+var sound = PhoneticSpace.Load(new[] {
+    new Path(data + @"\ipa-dict\en.txt"),
+    new Path(data + @"\ipa-dict\es.txt") });
+var spelling = new OrthographicSpace(meaning.Elements);
 
 // Deep mix: the senses vote together on every step
 var mix = new Navigator(new ISpace[] { meaning, spelling, sound }, new[] { 0.5f, 0.3f, 0.2f });
@@ -81,14 +82,14 @@ crossing  night → atardecer → daytime → weekday → day → día
 
 Reference `src/VL.TextInterpolation/VL.TextInterpolation.csproj` (or the NuGet package once published) and patch:
 
-`Load (SemanticSpace)` (a spread of pack Paths) / `Load (PhoneticSpace)` → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built and tested against vvvv gamma 7.4 (VL.Core 2025.7.4, .NET 8); the same build also compiles and passes its tests against the gamma 8.0 previews' VL.Core on .NET 10.
+`Load (SemanticSpace)` (a spread of pack Paths) / `Load (PhoneticSpace)` (a spread of pronunciation-file Paths) → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built and tested against vvvv gamma 7.4 (VL.Core 2025.7.4, .NET 8); the same build also compiles and passes its tests against the gamma 8.0 previews' VL.Core on .NET 10.
 
 ## Data
 
 The linguistic spaces are data-backed and the data is **not** in this repo (large, separately licensed). Seven languages are supported with identical features — en, es, de, fr, it, ru, pt:
 
 - **SemanticSpace** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one `.sempack` per language by the `tools/PackBuilder` CLI.
-- **PhoneticSpace** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian and Russian, [WikiPron](https://github.com/CUNY-CL/wikipron).
+- **PhoneticSpace** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one file per language by the same CLI with the same vocabulary curation.
 
 `src/Data/sources/` holds the downloads as published (each folder has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds what the tools build from them. See [docs/DATA.md](docs/DATA.md) for the full workflow.
 

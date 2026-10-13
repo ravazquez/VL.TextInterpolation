@@ -1,29 +1,36 @@
 using System.Diagnostics;
+using VL.TextInterpolation.Phonetics;
 using VL.TextInterpolation.Semantic;
 
-// PackBuilder — the semantic preprocessing pipeline (docs/DESIGN.md §11, §13; docs/DATA.md).
-// Builds ONE PACK PER LANGUAGE in a single pass over the Numberbatch source (plain or the
-// published .gz): curates each language's vocabulary (frequency cut + lemma filter + that
-// language's blocklist — word quality is a DATA decision), keeps every (spelling, language)
-// reading, builds each pack's nearest-neighbour index, and saves {lang}.sempack. Languages are
-// an unordered selection: nothing about one language depends on another or on the order given.
+// PackBuilder — the preprocessing pipeline (docs/DESIGN.md §11, §13; docs/DATA.md). Builds, per
+// language, the data the runtime loads — with ONE curation shared by every space (frequency cut
+// + lemma filter + that language's blocklist — word quality is a DATA decision):
+//   • semantic: one pass over the Numberbatch source (plain or the published .gz), every
+//     (spelling, language) reading kept, each pack's nearest-neighbour index → {lang}.sempack
+//   • phonetic: each language's pronunciation source (ipa-dict or WikiPron), cleaned the same
+//     way for every language, one reading per word → {lang}.txt (word<TAB>/ipa/<TAB>lang)
+// Languages are an unordered selection: nothing about one language depends on another or on
+// the order given. Nothing is written unless every requested output has data for every language.
 //
 // Usage:
 //   dotnet run --project tools/PackBuilder -c Release -- \
-//     --source src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
 //     --langs en,es,de,fr,it,ru,pt \
 //     --wordlists src/Data/sources/wordlists \
 //     --lemmas src/Data/sources/lemmas \
 //     --blocklists tools/PackBuilder/blocklists \
 //     --top 50000 \
-//     --out src/Data/processed/numberbatch/{lang}.sempack
+//     --source src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
+//     --out src/Data/processed/numberbatch/{lang}.sempack \
+//     --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,es=src/Data/sources/ipa-dict/es_ES.txt,fr=src/Data/sources/ipa-dict/fr_FR.txt \
+//     --wikipron it=src/Data/sources/wikipron/ita_latn_broad.tsv,ru=src/Data/sources/wikipron/rus_cyrl_narrow.tsv,pt=src/Data/sources/wikipron/por_latn_bz_broad.tsv \
+//     --ipa-out src/Data/processed/ipa-dict/{lang}.txt
 //
 // Per-language curation files (each optional; a missing one is reported):
 //   wordlists/<lang>_50k.txt         frequency-ranked "word count" lines (hermitdave/FrequencyWords)
 //   lemmas/lemmatization-<lang>.txt  "lemma<TAB>form" lines (michmech/lemmatization-lists)
 //   blocklists/<lang>.txt            one vetoed word per line, # comments (ours, committed)
 
-string[] knownFlags = { "source", "langs", "out", "wordlists", "lemmas", "blocklists", "top" };
+string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "top", "source", "out", "ipa-dict", "wikipron", "ipa-out" };
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
@@ -32,17 +39,19 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 }
 
 Dictionary<string, string> args_;
-string source, output;
+string? source, output, ipaOutput;
 string[] langs;
 string? wordlistDir, lemmaDir, blocklistDir;
 int top;
+var pronunciationSources = new Dictionary<string, (string Format, string Path)>(StringComparer.OrdinalIgnoreCase);
 try
 {
     args_ = ParseArgs(args);
-    source = Require("source");
     langs = Require("langs").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-    output = Require("out");
+    source = Get("source");
+    output = Get("out");
+    ipaOutput = Get("ipa-out");
     wordlistDir = Get("wordlists");
     lemmaDir = Get("lemmas");
     blocklistDir = Get("blocklists");
@@ -52,18 +61,48 @@ try
             : throw new ArgumentException($"--top must be a positive integer, got '{t}'")
         : 50_000;
 
-    if (!File.Exists(source))
-        throw new ArgumentException($"--source file not found: {source}");
     if (langs.Length == 0)
         throw new ArgumentException("--langs must name at least one language (e.g. --langs en,es)");
-    if (langs.Length > 1 && !output.Contains("{lang}"))
+    if ((source is null) != (output is null))
+        throw new ArgumentException("--source and --out go together: the semantic stage needs both");
+    if (output is null && ipaOutput is null)
+        throw new ArgumentException("nothing to build: give --source/--out (semantic packs), --ipa-out (pronunciations), or both");
+    if (source is not null && !File.Exists(source))
+        throw new ArgumentException($"--source file not found: {source}");
+    if (output is not null && langs.Length > 1 && !output.Contains("{lang}"))
         throw new ArgumentException("--out must contain {lang} when building several languages — one pack per language (e.g. .../{lang}.sempack)");
+    if (ipaOutput is not null && langs.Length > 1 && !ipaOutput.Contains("{lang}"))
+        throw new ArgumentException("--ipa-out must contain {lang} when building several languages — one file per language (e.g. .../{lang}.txt)");
     if (wordlistDir is not null && !Directory.Exists(wordlistDir))
         throw new ArgumentException($"--wordlists directory not found: {wordlistDir}");
     if (lemmaDir is not null && !Directory.Exists(lemmaDir))
         throw new ArgumentException($"--lemmas directory not found: {lemmaDir}");
     if (blocklistDir is not null && !Directory.Exists(blocklistDir))
         throw new ArgumentException($"--blocklists directory not found: {blocklistDir}");
+
+    // Pronunciation sources: exactly one per requested language, each in its own format.
+    foreach (var format in new[] { "ipa-dict", "wikipron" })
+    {
+        if (Get(format) is not { } list) continue;
+        foreach (var entry in list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var eq = entry.IndexOf('=');
+            if (eq <= 0 || eq == entry.Length - 1)
+                throw new ArgumentException($"--{format} entries are lang=path, got '{entry}'");
+            var (lang, path) = (entry[..eq].Trim(), entry[(eq + 1)..].Trim());
+            if (!langs.Contains(lang, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"--{format} names '{lang}', which is not in --langs");
+            if (pronunciationSources.ContainsKey(lang))
+                throw new ArgumentException($"'{lang}' has more than one pronunciation source — give exactly one per language");
+            if (!File.Exists(path))
+                throw new ArgumentException($"--{format} file not found for '{lang}': {path}");
+            pronunciationSources[lang] = (format, path);
+        }
+    }
+    if (ipaOutput is null && pronunciationSources.Count > 0)
+        throw new ArgumentException("--ipa-dict/--wikipron given without --ipa-out");
+    if (ipaOutput is not null && langs.Where(l => !pronunciationSources.ContainsKey(l)).ToArray() is { Length: > 0 } missing)
+        throw new ArgumentException($"--ipa-out needs a pronunciation source (--ipa-dict or --wikipron) for every language; missing: {string.Join(", ", missing)}");
 }
 catch (ArgumentException e)
 {
@@ -94,7 +133,7 @@ foreach (var lang in langs)
             {
                 if (allow.Count >= top) break;
                 var word = line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "";
-                if (word.Length > 1 && word.All(char.IsLetter)) allow.Add(word);
+                if (IsWord(word)) allow.Add(word);
             }
             int beforeLemma = allow.Count;
             if (beforeLemma < top)
@@ -152,37 +191,124 @@ foreach (var lang in langs)
     }
 }
 
-// 2. One pass over the source: every requested language's readings, each kept as a
-//    (spelling, language) pair — nothing resolves across languages.
-Console.WriteLine($"loading vectors from {source} ...");
-var vectors = NumberbatchLoader.Load(source, langs, wordsByLanguage: allowlists, excludeByLanguage: blocklists);
-
-var perLanguage = langs.ToDictionary(l => l, _ => new WordVectors(), StringComparer.OrdinalIgnoreCase);
-for (int row = 0; row < vectors.Count; row++)
-    if (perLanguage.TryGetValue(vectors.LanguageAt(row), out var store))
-        store.Add(vectors.WordAt(row), vectors.LanguageAt(row), vectors.RawVector(row));
-Console.WriteLine($"  {vectors.Count:N0} readings in {sw.Elapsed.TotalSeconds:F0}s " +
-    $"({string.Join(", ", langs.Select(l => $"{l}:{perLanguage[l].Count:N0}"))})");
-
-// 3. Fail loudly instead of writing a useless pack: every requested language must have data.
-var empty = langs.Where(l => perLanguage[l].Count == 0).ToArray();
-if (empty.Length > 0)
+// 2. Pronunciations (fast, so first: a failure here costs nothing). The same curation as the
+//    packs, one reading per word, spelled as the curated vocabulary spells it (lowercase; ё,
+//    optional in Russian writing, matched as е when the vocabulary writes е). Where a source
+//    has several candidates for one word, the closest spelling wins — identical, then
+//    case-folded, then ё-folded (German "weg" /vɛk/ over "Weg" /veːk/) — and among that
+//    spelling's variant pronunciations the CONSENSUS one: the variant closest to all the others
+//    (WikiPron lists variants alphabetically, so "first" would often be a regional one); ties
+//    keep the source's order.
+Dictionary<string, SortedDictionary<string, string>>? pronunciations = null;
+if (ipaOutput is not null)
 {
-    Console.Error.WriteLine($"error: no vectors found for [{string.Join(", ", empty)}] in {source} — wrong source file, " +
-        "or a language Numberbatch does not cover. No packs were written.");
-    return 1;
+    pronunciations = new(StringComparer.OrdinalIgnoreCase);
+    foreach (var lang in langs)
+    {
+        var (format, path) = pronunciationSources[lang];
+        var raw = format == "wikipron" ? IpaDataLoader.ReadWikiPron(path) : IpaDataLoader.ReadIpaDict(path);
+        var allow = allowlists is not null && allowlists.TryGetValue(lang, out var a) ? a : null;
+        var vetoed = blocklists.TryGetValue(lang, out var b) ? b : null;
+        var candidates = new SortedDictionary<string, (int Rank, List<string> Ipas)>(StringComparer.Ordinal);
+        int read = 0;
+        foreach (var (word, ipa) in raw)
+        {
+            read++;
+            var lower = word.ToLowerInvariant();
+            var folded = lower.Replace('ё', 'е');
+            foreach (var (spelling, rank) in new[] { (lower, word == lower ? 0 : 1), (folded, 2) })
+            {
+                if (rank == 2 && (allow is null || folded == lower)) continue; // the fold only meets the vocabulary's spelling
+                if (!IsWord(spelling) || (allow is not null && !allow.Contains(spelling))) continue;
+                if (vetoed is not null && vetoed.Contains(spelling)) continue;
+                if (!candidates.TryGetValue(spelling, out var current) || rank < current.Rank)
+                    candidates[spelling] = current = (rank, new List<string>());
+                if (rank == current.Rank && !current.Ipas.Contains(ipa))
+                    current.Ipas.Add(ipa);
+            }
+        }
+        var kept = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (spelling, (_, ipas)) in candidates)
+            kept[spelling] = Consensus(ipas);
+        pronunciations[lang] = kept;
+        var coverage = allow is not null ? $", {100.0 * kept.Count / Math.Max(1, allow.Count):F0}% of the allowlist" : "";
+        Console.WriteLine($"  [{lang}] pronunciations: {kept.Count:N0} words from {read:N0} {format} entries{coverage}");
+    }
+
+    var noSound = langs.Where(l => pronunciations[l].Count == 0).ToArray();
+    if (noSound.Length > 0)
+    {
+        Console.Error.WriteLine($"error: no pronunciations survived curation for [{string.Join(", ", noSound)}] — wrong source " +
+            "file for that language, or a wordlist that does not match it. Nothing was written.");
+        return 1;
+    }
 }
 
-// 4. One pack per language: its own index, saved as {lang}.sempack.
+// 3. Semantic: one pass over the source, every requested language's readings, each kept as a
+//    (spelling, language) pair — nothing resolves across languages.
+Dictionary<string, WordVectors>? perLanguage = null;
+if (source is not null)
+{
+    Console.WriteLine($"loading vectors from {source} ...");
+    var vectors = NumberbatchLoader.Load(source, langs, wordsByLanguage: allowlists, excludeByLanguage: blocklists);
+
+    perLanguage = langs.ToDictionary(l => l, _ => new WordVectors(), StringComparer.OrdinalIgnoreCase);
+    for (int row = 0; row < vectors.Count; row++)
+        if (perLanguage.TryGetValue(vectors.LanguageAt(row), out var store))
+            store.Add(vectors.WordAt(row), vectors.LanguageAt(row), vectors.RawVector(row));
+    Console.WriteLine($"  {vectors.Count:N0} readings in {sw.Elapsed.TotalSeconds:F0}s " +
+        $"({string.Join(", ", langs.Select(l => $"{l}:{perLanguage[l].Count:N0}"))})");
+
+    // Fail loudly instead of writing a useless pack: every requested language must have data.
+    var empty = langs.Where(l => perLanguage[l].Count == 0).ToArray();
+    if (empty.Length > 0)
+    {
+        Console.Error.WriteLine($"error: no vectors found for [{string.Join(", ", empty)}] in {source} — wrong source file, " +
+            "or a language Numberbatch does not cover. Nothing was written.");
+        return 1;
+    }
+}
+
+// 4. Write: one pack and/or one pronunciation file per language.
 foreach (var lang in langs)
 {
-    sw.Restart();
-    var store = perLanguage[lang];
-    var path = output.Replace("{lang}", lang);
-    SemanticPack.Save(path, store, new IvfIndex(store));
-    Console.WriteLine($"  [{lang}] saved {path} ({new FileInfo(path).Length / (1024.0 * 1024.0):F0} MB, {store.Count:N0} words) in {sw.Elapsed.TotalSeconds:F1}s");
+    if (perLanguage is not null)
+    {
+        sw.Restart();
+        var store = perLanguage[lang];
+        var path = output!.Replace("{lang}", lang);
+        SemanticPack.Save(path, store, new IvfIndex(store));
+        Console.WriteLine($"  [{lang}] saved {path} ({new FileInfo(path).Length / (1024.0 * 1024.0):F0} MB, {store.Count:N0} words) in {sw.Elapsed.TotalSeconds:F1}s");
+    }
+    if (pronunciations is not null)
+    {
+        var path = ipaOutput!.Replace("{lang}", lang);
+        if (Path.GetDirectoryName(path) is { Length: > 0 } dir) Directory.CreateDirectory(dir);
+        File.WriteAllLines(path, pronunciations[lang].Select(kv => $"{kv.Key}\t/{kv.Value}/\t{lang}"));
+        Console.WriteLine($"  [{lang}] saved {path} ({pronunciations[lang].Count:N0} words)");
+    }
 }
 return 0;
+
+// A vocabulary word: two or more letters, nothing else (no digits, hyphens, apostrophes).
+static bool IsWord(string word) => word.Length > 1 && word.All(char.IsLetter);
+
+// The variant with the smallest total phonetic distance to the others (the medoid); ties keep
+// the earliest. One or two variants: the first.
+static string Consensus(List<string> ipas)
+{
+    if (ipas.Count <= 2) return ipas[0];
+    int best = 0;
+    float bestTotal = float.PositiveInfinity;
+    for (int i = 0; i < ipas.Count; i++)
+    {
+        float total = 0;
+        for (int j = 0; j < ipas.Count; j++)
+            if (i != j) total += PhoneticDistance.Calculate(ipas[i], ipas[j]);
+        if (total < bestTotal) (best, bestTotal) = (i, total);
+    }
+    return ipas[best];
+}
 
 Dictionary<string, string> ParseArgs(string[] raw)
 {
@@ -207,24 +333,35 @@ string? Get(string key) => args_.TryGetValue(key, out var v) ? v : null;
 static void PrintUsage()
 {
     Console.WriteLine("""
-        PackBuilder — build one .sempack per language from ConceptNet Numberbatch (docs/DATA.md).
+        PackBuilder — build each language's data: a .sempack from ConceptNet Numberbatch and/or a
+        pronunciation file from ipa-dict / WikiPron, with one shared curation (docs/DATA.md).
 
         Usage:
           dotnet run --project tools/PackBuilder -c Release -- \
-            --source src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
             --langs en,es,de,fr,it,ru,pt \
             --wordlists src/Data/sources/wordlists \
             --lemmas src/Data/sources/lemmas \
             --blocklists tools/PackBuilder/blocklists \
             --top 50000 \
-            --out src/Data/processed/numberbatch/{lang}.sempack
+            --source src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
+            --out src/Data/processed/numberbatch/{lang}.sempack \
+            --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,... \
+            --wikipron it=...ita_latn_broad.tsv,ru=...rus_cyrl_narrow.tsv,pt=...por_latn_bz_broad.tsv \
+            --ipa-out src/Data/processed/ipa-dict/{lang}.txt
 
         Required:
-          --source <file>       Numberbatch text file, plain or .gz as published
           --langs <l1,l2,..>    languages to build (an unordered selection)
+
+        Semantic packs (both or neither):
+          --source <file>       Numberbatch text file, plain or .gz as published
           --out <path>          pack path; must contain {lang} when building several languages
 
-        Optional (per-language files; a missing one is reported):
+        Pronunciations (--ipa-out needs a source for EVERY language in --langs):
+          --ipa-dict <l=file,..>  open-dict-data/ipa-dict files ("word<TAB>/ipa/, /ipa2/")
+          --wikipron <l=file,..>  WikiPron scrapes ("word<TAB>p h o n e s")
+          --ipa-out <path>        output path; must contain {lang} when building several languages
+
+        Curation, shared by both outputs (per-language files; a missing one is reported):
           --wordlists <dir>     <lang>_50k.txt frequency lists (hermitdave/FrequencyWords);
                                 missing = keep ALL of that language's words
           --lemmas <dir>        lemmatization-<lang>.txt (michmech/lemmatization-lists);

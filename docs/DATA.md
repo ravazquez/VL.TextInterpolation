@@ -1,59 +1,51 @@
 # External data
 
-The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **IPA** (PhoneticSpace) and **embeddings** (SemanticSpace), plus the **wordlists/lemma lists** used to curate the semantic vocabulary.
+The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (PhoneticSpace) and **embeddings** (SemanticSpace), plus the **wordlists/lemma lists** that curate the vocabulary of both. `src/Data/sources/` holds the downloads exactly as published (each folder has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds what **PackBuilder** builds from them — the only files the runtime reads. Paths are always explicit; nothing is auto-detected.
 
-## IPA pronunciation data (PhoneticSpace)
+## Pronunciations (PhoneticSpace)
 
-The phonetic engine needs IPA (International Phonetic Alphabet) dictionaries. These files are **large (~60 MB total) and intentionally not committed** — `src/Data/` is gitignored.
+One pronunciation source per language, all equal:
 
-Place [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) `*.txt` files in:
+| language   | source (`src/Data/sources/…`)                      | built into (`src/Data/processed/ipa-dict/…`) |
+| ---------- | -------------------------------------------------- | -------------------------------------------- |
+| English    | `ipa-dict/en_US.txt` (open-dict-data/ipa-dict)     | `en.txt` |
+| German     | `ipa-dict/de.txt`                                  | `de.txt` |
+| Spanish    | `ipa-dict/es_ES.txt`                               | `es.txt` |
+| French     | `ipa-dict/fr_FR.txt`                               | `fr.txt` |
+| Italian    | `wikipron/ita_latn_broad.tsv` (CUNY-CL/WikiPron)   | `it.txt` |
+| Russian    | `wikipron/rus_cyrl_narrow.tsv`                     | `ru.txt` |
+| Portuguese | `wikipron/por_latn_bz_broad.tsv` (Brazil)          | `pt.txt` |
 
-    src/Data/processed/ipa-dict/
+[open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) has no Italian or Russian, and its Brazilian Portuguese list lacks basic words (*noite*, *dia*, *tempo*), so those three come from [WikiPron](https://github.com/CUNY-CL/wikipron)'s Wiktionary scrape (`data/scrape/tsv/`, CC BY-SA).
 
-Point the engine at the directory explicitly (`PhoneticSpace.Load(dir, …)` or `PhoneticSpace.SetDataPath`); there is no auto-detection. These are the files the project was built against:
+PackBuilder builds them with **the same curation as the semantic packs** (frequency cut + lemma filter + that language's blocklist — see below), so sound and meaning speak the same vocabulary:
 
-Runtime files in `src/Data/processed/ipa-dict/` are named by plain language code —
-one file per language, every language equal:
+    dotnet run --project tools/PackBuilder -c Release -- \
+      --langs en,es,de,fr,it,ru,pt \
+      --wordlists src/Data/sources/wordlists \
+      --lemmas src/Data/sources/lemmas \
+      --blocklists tools/PackBuilder/blocklists \
+      --top 50000 \
+      --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,es=src/Data/sources/ipa-dict/es_ES.txt,fr=src/Data/sources/ipa-dict/fr_FR.txt \
+      --wikipron it=src/Data/sources/wikipron/ita_latn_broad.tsv,ru=src/Data/sources/wikipron/rus_cyrl_narrow.tsv,pt=src/Data/sources/wikipron/por_latn_bz_broad.tsv \
+      --ipa-out src/Data/processed/ipa-dict/{lang}.txt
 
-| file   | language   | origin |
-| ------ | ---------- | ------ |
-| en.txt | English    | ipa-dict en_US |
-| de.txt | German     | ipa-dict de |
-| es.txt | Spanish    | ipa-dict es_ES |
-| fr.txt | French     | ipa-dict fr_FR |
-| it.txt | Italian    | WikiPron ita_latn (converted) |
-| ru.txt | Russian    | WikiPron rus_cyrl (converted) |
-| pt.txt | Portuguese | ipa-dict pt_BR |
+(Add `--source`/`--out` from the pack workflow below to build packs and pronunciations in one run.) Every source is cleaned the same way — WikiPron phones joined, tie bars and optional-sound parentheses dropped, so German /t͡s/ and Russian /ts/ are the same affricate. Each word keeps **one** pronunciation: of a source's variants, the one closest to all the others (WikiPron lists variants alphabetically, so "first" would often pick a regional one). Russian *ё* is optional in writing, so a pronunciation listed under *ребёнок* also serves the vocabulary's *ребенок*. `--ipa-out` needs a source for every language in `--langs`; a language with no surviving words is an error and **nothing is written**.
 
-Each `sources/` directory carries a `SOURCES.txt` with the exact upstream links and licenses.
+The processed format declares its language on every line — `word<TAB>/ipa/<TAB>lang` — so a file says what it contains (nothing is inferred from file names). The runtime refuses anything else, raw sources included.
 
-Format is the ipa-dict TSV: `word` then a tab then `/ipa/, /ipa2/`.
+At runtime you reference exactly the languages a piece engages — one `Load`, a spread of file Paths:
 
-**Russian is not in ipa-dict** — `ru.txt` is converted from [WikiPron](https://github.com/CUNY-CL/wikipron)'s Wiktionary scrape (`data/scrape/tsv/rus_cyrl_narrow.tsv`, CC BY-SA like all Wiktionary-derived data): join the space-separated phones, strip tie bars and superscript parens, keep the first pronunciation per word, emit `word<TAB>/ipa/`. (~403k words. The phonetic engine understands the Russian inventory: alveolo-palatals ɕ ʑ, retroflexes ʂ ʐ, ɨ, velarized ɫ, and ʲ palatalization as a small-step diacritic.)
+    var sound = PhoneticSpace.Load(new[] { new Path(".../ipa-dict/en.txt"), new Path(".../ipa-dict/fr.txt") });
 
-Without these files the phonetic engine falls back to a letter-to-sound approximation (distance still works, lower quality; no proposals). To use data from another location:
+Languages combine **symmetrically**, exactly as in the semantic space: a spelling in several languages (en *pain* /peɪn/, fr *pain* /pɛ̃/) keeps every reading, a journey engages whichever reading fits (with French loaded, *pain* and *pin* are homophones), `LanguagesOf` reports the full set, load order changes nothing, and loading a language twice is refused. Words outside the loaded files are still scored and charted by a letter-to-sound fallback (Latin letters with Spanish-like values, Cyrillic with Russian values) but never proposed. The engine understands the Russian inventory: alveolo-palatals ɕ ʑ, retroflexes ʂ ʐ, ɨ, velarized ɫ, and ʲ palatalization as a small-step diacritic.
 
-    // A space over specific data (the phonetic sibling of SemanticSpace.Load;
-    // graphs are cached per directory, spaces over different data coexist):
-    var space = PhoneticSpace.Load(@"C:\path\to\ipa-dict");
+**Selecting languages is first-class** — every space engages exactly the languages a piece calls for, and both data-backed spaces take the same optional selection over what was loaded:
 
-    // Curated: raw ipa-dict files carry names/fragments; restricting the space to a
-    // curated vocabulary (e.g. a semantic pack's words) gives performance-grade journeys:
-    var curated = PhoneticSpace.Load(@"C:\path\to\ipa-dict", semantic.Vectors.Words);
-
-**Selecting languages is first-class** — the data files are per-language, and every space can
-engage exactly the languages a piece calls for, from the same full-quality data in place:
-
-    // Sound space over English+Spanish only (files are per-language):
-    var sound = PhoneticSpace.Load(dataDir, vocabulary, files: new[] { "en_US.txt", "es_ES.txt" });
-
-    // Meaning space restricted to Spanish+English, from one multilingual pack:
-    var meaning = SemanticSpace.Load(pack).ForLanguages("es", "en");
+    var sound = PhoneticSpace.Load(files, languages: new[] { "es", "en" });
+    var meaning = SemanticSpace.Load(packs, languages: new[] { "es", "en" });
 
 Unselected languages cannot leak into a journey — their words are simply not in the space.
-
-    // Or redirect where the default `new PhoneticSpace()` looks, before first use:
-    PhoneticSpace.SetDataPath(@"C:\path\to\ipa-dict");
 
 ## Semantic embeddings (SemanticSpace)
 
@@ -61,7 +53,7 @@ Unselected languages cannot leak into a journey — their words are simply not i
 
 - Source: [commonsense/conceptnet-numberbatch](https://github.com/commonsense/conceptnet-numberbatch) — the multilingual `numberbatch-<version>.txt` puts ~78 languages in one shared vector space.
 - **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it — a `.sempack` counts), keep CC BY-SA and credit Luminoso Technologies. The data ships as a separately-licensed asset; the code stays MIT.
-- Unlike the phonetic engine, `SemanticSpace` has **no fallback**: without data it's inert (no proposals, max distance).
+- Unlike the phonetic space, `SemanticSpace` has **no fallback**: a word outside the loaded packs has no meaning to it (no proposals, max distance).
 
 ### The pack workflow: one pack per language, built in one pass
 
@@ -100,7 +92,7 @@ seven languages: ~2 s).
 
 ### Curation data (wordlists + lemma lists)
 
-PackBuilder expects, per language (each optional — a missing one is reported):
+PackBuilder expects, per language (each optional — a missing one is reported); the same curation feeds both the packs and the pronunciation files:
 
 - `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`.
 - `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).
