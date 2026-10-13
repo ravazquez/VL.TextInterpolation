@@ -1,26 +1,20 @@
-using VL.TextInterpolation.Dictionaries;
-
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
 /// Shared base for word spaces whose closeness is a weighted character edit distance over a
-/// dictionary (docs/DESIGN.md §2). Subclasses only define the per-character substitution cost —
+/// vocabulary (docs/DESIGN.md §2). Subclasses only define the per-character substitution cost —
 /// binary for Orthographic (spelling), glyph-shape for Glyph (appearance). Proposals come from
-/// the dictionary's indexed neighbours, ranked by this distance.
+/// the vocabulary's indexed neighbours, ranked by this distance.
 /// </summary>
 public abstract class WeightedEditDistanceSpace : ISpace
 {
-    private readonly IWordDictionary _dictionary;
-    private readonly int _maxEditDistance;
+    private readonly VocabularyIndex _index;
 
-    /// <summary>Creates the space over a dictionary.</summary>
-    /// <param name="dictionary">The vocabulary stepped through (index it for speed on large sets).</param>
+    /// <summary>Creates the space over a vocabulary, indexing it once for neighbour lookup.</summary>
+    /// <param name="vocabulary">The words stepped through (e.g. a semantic pack's words).</param>
     /// <param name="maxEditDistance">How many edits a proposed neighbour may differ by.</param>
-    protected WeightedEditDistanceSpace(IWordDictionary dictionary, int maxEditDistance)
-    {
-        _dictionary = dictionary ?? throw new ArgumentNullException(nameof(dictionary));
-        _maxEditDistance = Math.Max(1, maxEditDistance);
-    }
+    protected WeightedEditDistanceSpace(IEnumerable<string> vocabulary, int maxEditDistance)
+        => _index = new VocabularyIndex(vocabulary, maxEditDistance);
 
     /// <inheritdoc />
     public abstract string Name { get; }
@@ -42,18 +36,9 @@ public abstract class WeightedEditDistanceSpace : ISpace
 
     /// <inheritdoc />
     public IEnumerable<string> Propose(string word, int count)
-        => _dictionary.GetNeighbors(word, _maxEditDistance)
+        => _index.Neighbors(word)
             .OrderBy(w => Distance(word, w))
             .Take(count);
-
-    /// <summary>Wraps a word list in an indexed dictionary (the preprocessing step).</summary>
-    protected static IWordDictionary BuildIndexed(IEnumerable<string> vocabulary)
-    {
-        var dictionary = new PerformantDictionary(new HashSetDictionary(vocabulary, "vocabulary"));
-        if (!dictionary.IsIndexed)
-            dictionary.BuildIndex();
-        return dictionary;
-    }
 
     private float WeightedEditDistance(string a, string b)
     {

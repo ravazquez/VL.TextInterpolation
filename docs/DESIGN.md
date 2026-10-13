@@ -123,7 +123,7 @@ Three distinct knobs: **path length** (emerges from stride; also requestable via
 
 ```
 formats (ipa-dict, CMU, Hunspell, MUSE, embeddings, word lists)
-  → parsers (extensible; the IWordDictionaryProvider pattern already exists)
+  → parsers (one per format, inside PackBuilder)
   → annotated lexicon: word = { text, language, ipa?, embedding?, frequency?, ... }
   → per-space indexes (precomputed neighbour graphs)
   → navigation

@@ -1,5 +1,4 @@
 using VL.TextInterpolation;
-using VL.TextInterpolation.Dictionaries;
 using VL.TextInterpolation.Navigation;
 using Xunit;
 
@@ -20,7 +19,7 @@ public class OrthographicSpaceTests
     [Fact]
     public void Proposes_dictionary_neighbours_within_edit_distance()
     {
-        var space = new OrthographicSpace(new HashSetDictionary(Ladder, "ladder"));
+        var space = new OrthographicSpace(Ladder);
         var neighbours = space.Propose("cat", 20).ToList();
 
         Assert.Contains("cot", neighbours);       // one edit
@@ -43,7 +42,7 @@ public class OrthographicSpaceTests
     [Fact]
     public void Lerps_through_a_dictionary_backed_space()
     {
-        var space = new OrthographicSpace(new HashSetDictionary(Ladder, "ladder"));
+        var space = new OrthographicSpace(Ladder);
         var lerp = new TextLerp("cat", "dog", new Navigator(space));
 
         Assert.Equal("cat", lerp.Sample(0f).Text);
