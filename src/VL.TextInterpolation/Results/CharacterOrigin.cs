@@ -1,7 +1,7 @@
 namespace VL.TextInterpolation.Results;
 
 /// <summary>Where an output character came from (docs/DESIGN.md §10).</summary>
-public enum CellOrigin
+public enum CharacterOrigin
 {
     /// <summary>Inherited unchanged from the source text.</summary>
     Source,

@@ -28,14 +28,15 @@ public class TextLerpEdgeTests
     }
 
     [Fact]
-    public void Emoji_between_letters_keep_cells_aligned_to_text()
+    public void An_emoji_is_one_character()
     {
         var lerp = new TextLerp("a🐱b", "axb", CharNav());
+        Assert.Equal(new[] { "a", "🐱", "b" }, lerp.Sample(0f).Characters.Select(c => c.Text));
         for (int i = 0; i <= 10; i++)
         {
             var r = lerp.Sample(i / 10f);
             AssertValidUtf16(r.Text);
-            Assert.Equal(r.Text.Length, r.Core!.Cells.Count); // cells stay 1:1 with UTF-16 units
+            Assert.Equal(r.Text, string.Concat(r.Characters.Select(c => c.Text))); // the characters spell the text exactly
         }
     }
 
@@ -76,7 +77,7 @@ public class TextLerpEdgeTests
         Assert.Equal("", lerp.Sample(0f).Text);
         Assert.Equal("", lerp.Sample(0.5f).Text);
         Assert.Equal("", lerp.Sample(1f).Text);
-        Assert.Empty(lerp.Sample(0.5f).Core!.Cells);
+        Assert.Empty(lerp.Sample(0.5f).Characters);
     }
 
     [Fact]

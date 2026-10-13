@@ -1,5 +1,4 @@
 using VL.TextInterpolation.Navigation;
-using VL.TextInterpolation.Results;
 using VL.TextInterpolation.Spaces;
 using Xunit;
 
@@ -121,11 +120,7 @@ public class PhoneticTests
         var lerp = new TextLerp("night", "nuit", new Navigator(space,
             new NavigatorOptions(Mode: TravelMode.Walk, MinStep: 0.02f, StepBudget: 6)));
 
-        var start = lerp.Sample(0f).Get<LanguageResult>();
-        var end = lerp.Sample(1f).Get<LanguageResult>();
-        Assert.NotNull(start);
-        Assert.NotNull(end);
-        Assert.Equal(new[] { "en" }, Assert.Single(start!.Words).Languages);
-        Assert.Equal(new[] { "fr" }, Assert.Single(end!.Words).Languages);
+        Assert.Equal(new[] { "en" }, Assert.Single(lerp.Sample(0f).Languages).Languages);
+        Assert.Equal(new[] { "fr" }, Assert.Single(lerp.Sample(1f).Languages).Languages);
     }
 }

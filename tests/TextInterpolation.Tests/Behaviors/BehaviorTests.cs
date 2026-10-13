@@ -159,9 +159,9 @@ public class BehaviorTests
         var last = new float[3];
         for (int i = 0; i <= 20; i++)
         {
-            var cells = stacked.Sample(i / 20f).Core!.Cells;
-            var perWord = cells.Where(c => c.Character != ' ').Select(c => c.LocalProgress).ToArray();
-            // First cell of each word carries that word's local progress.
+            var characters = stacked.Sample(i / 20f).Characters;
+            var perWord = characters.Where(c => c.Text != " ").Select(c => c.LocalProgress).ToArray();
+            // The first character of each word carries that word's local progress.
             for (int w = 0, c = 0; w < 3; w++, c += perWord.Length / 3)
             {
                 Assert.True(perWord[c] >= last[w] - 1e-5f, $"word {w} moved backwards");

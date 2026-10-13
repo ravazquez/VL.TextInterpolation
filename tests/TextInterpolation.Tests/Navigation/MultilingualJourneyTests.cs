@@ -87,7 +87,7 @@ public class MultilingualJourneyTests
             Assert.NotNull(langs);
 
             foreach (var w in langs!.Words)
-                Assert.Equal(w.Word, result.Text.Substring(w.Start, w.Length));
+                Assert.Equal(w.Word, string.Concat(result.Characters.Skip(w.Start).Take(w.Length).Select(c => c.Text)));
         }
     }
 

@@ -1,16 +1,16 @@
 namespace VL.TextInterpolation.Results;
 
 /// <summary>
-/// The always-present component: per-character cells for the whole output, flat
-/// (docs/DESIGN.md §10). Coarser-grained decisions are projected down onto these cells.
+/// The always-present component: the output's characters, one per visible character, flat
+/// (docs/DESIGN.md §10). Coarser-grained data (words, languages) indexes into this list.
 /// </summary>
 public sealed class CoreResult : IResultComponent
 {
     /// <summary>Creates the core per-character result.</summary>
-    public CoreResult(IReadOnlyList<CharacterCell> cells) => Cells = cells;
+    public CoreResult(IReadOnlyList<Character> characters) => Characters = characters;
 
-    /// <summary>One cell per output character, in text order.</summary>
-    public IReadOnlyList<CharacterCell> Cells { get; }
+    /// <summary>One entry per visible character of the output, in text order.</summary>
+    public IReadOnlyList<Character> Characters { get; }
 
     /// <inheritdoc />
     public Granularity Granularity => Granularity.Character;

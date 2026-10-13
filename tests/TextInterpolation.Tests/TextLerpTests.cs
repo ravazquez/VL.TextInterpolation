@@ -39,17 +39,17 @@ public class TextLerpTests
     }
 
     [Fact]
-    public void Core_cells_track_origin_at_the_endpoints()
+    public void Characters_track_origin_at_the_endpoints()
     {
         var lerp = new TextLerp("cat", "dog", Nav());
 
         var start = lerp.Sample(0f);
         Assert.Equal("cat", start.Text);
-        Assert.All(start.Core!.Cells, c => Assert.Equal(CellOrigin.Source, c.Origin));
+        Assert.All(start.Characters, c => Assert.Equal(CharacterOrigin.Source, c.Origin));
 
         var end = lerp.Sample(1f);
         Assert.Equal("dog", end.Text);
-        Assert.All(end.Core!.Cells, c => Assert.Equal(CellOrigin.Target, c.Origin));
+        Assert.All(end.Characters, c => Assert.Equal(CharacterOrigin.Target, c.Origin));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class TextLerpTests
         {
             var r = lerp.Sample(i / 20f);
             Assert.NotNull(r.Core);
-            Assert.Equal(r.Text.Length, r.Core!.Cells.Count);
+            Assert.Equal(r.Text, string.Concat(r.Characters.Select(c => c.Text))); // the characters spell the text exactly
         }
     }
 }

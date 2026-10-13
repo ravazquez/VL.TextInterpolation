@@ -83,7 +83,7 @@ public class RealPoemTests
 
     /// <summary>
     /// Samples the whole journey: endpoints must be byte-exact, every sample structurally
-    /// sound (cells 1:1 with text, no stacked blank lines, no stray edges). Returns the
+    /// sound (the characters spell the text exactly, no stacked blank lines, no stray edges). Returns the
     /// distinct in-between words — everything that is not a token of either poem.
     /// </summary>
     private static HashSet<string> SweepAndCheck(TextLerp lerp, string source, string target)
@@ -98,7 +98,7 @@ public class RealPoemTests
         for (int i = 0; i <= 200; i++)
         {
             var result = lerp.Sample(i / 200f);
-            Assert.Equal(result.Text.Length, result.Core!.Cells.Count);
+            Assert.Equal(result.Text, string.Concat(result.Characters.Select(c => c.Text))); // the characters spell the text exactly
             Assert.DoesNotContain("\n\n\n", result.Text);
             Assert.False(result.Text.StartsWith('\n') || result.Text.EndsWith('\n'));
 

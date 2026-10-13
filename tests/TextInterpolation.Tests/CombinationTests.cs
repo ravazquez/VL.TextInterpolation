@@ -112,7 +112,7 @@ public class CombinationTests
         Assert.Equal("cold hot", lerp.Sample(0f).Text);
         Assert.Equal("caliente cold", lerp.Sample(1f).Text);
 
-        // Mid-lerp, everything rides together: core cells, per-word languages, typewriter order.
+        // Mid-lerp, everything rides together: characters, per-word languages, typewriter order.
         var mid = lerp.Sample(0.5f);
         Assert.NotNull(mid.Core);
         var langs = mid.Get<LanguageResult>();

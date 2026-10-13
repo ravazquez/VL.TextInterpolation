@@ -11,14 +11,14 @@ public class TextResultTests
 {
     private static TextResult Sample()
     {
-        var cells = new[]
+        var characters = new[]
         {
-            new CharacterCell('h', CellOrigin.Source, 0.5f, 0, -1),
-            new CharacterCell('i', CellOrigin.Invented, 0.5f, -1, -1),
+            new Character("h", CharacterOrigin.Source, 0.5f, 0, -1),
+            new Character("i", CharacterOrigin.Invented, 0.5f, -1, -1),
         };
         return new TextResult("hi", 0.5f, new IResultComponent[]
         {
-            new CoreResult(cells),
+            new CoreResult(characters),
         });
     }
 
@@ -29,7 +29,7 @@ public class TextResultTests
         Assert.Equal("hi", r.Text);
         Assert.Equal(0.5f, r.Progress);
         Assert.NotNull(r.Core);
-        Assert.Equal(2, r.Core!.Cells.Count);
+        Assert.Equal(2, r.Characters.Count);
     }
 
     [Fact]
@@ -38,6 +38,15 @@ public class TextResultTests
         var r = Sample();
         Assert.False(r.Has<LanguageResult>());
         Assert.Null(r.Get<LanguageResult>());
+        Assert.Empty(r.Languages); // the direct output: nothing to report, never null
+    }
+
+    [Fact]
+    public void Characters_and_languages_are_direct_outputs()
+    {
+        var r = Sample().With(new LanguageResult(new[] { new WordLanguage("hi", new[] { "en" }, 0, 2) }));
+        Assert.Equal(new[] { "h", "i" }, r.Characters.Select(c => c.Text));
+        Assert.Equal("en", Assert.Single(Assert.Single(r.Languages).Languages));
     }
 
     [Fact]

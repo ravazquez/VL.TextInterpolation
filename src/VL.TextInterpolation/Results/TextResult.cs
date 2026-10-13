@@ -48,6 +48,18 @@ public sealed class TextResult
     /// <summary>The always-present per-character core (null only on a malformed result).</summary>
     public CoreResult? Core => Get<CoreResult>();
 
+    /// <summary>
+    /// The output's characters, one per visible character, in text order — each with where it
+    /// came from and how far it is through its own transition.
+    /// </summary>
+    public IReadOnlyList<Character> Characters => Core?.Characters ?? Array.Empty<Character>();
+
+    /// <summary>
+    /// Each rendered word's languages, in text order; empty when no language-aware space
+    /// (Phonetic, Semantic) is in the mix.
+    /// </summary>
+    public IReadOnlyList<WordLanguage> Languages => Get<LanguageResult>()?.Words ?? Array.Empty<WordLanguage>();
+
     /// <summary>Returns a copy with <paramref name="component"/> added (replacing any of the same type).</summary>
     public TextResult With(IResultComponent component)
     {

@@ -161,7 +161,7 @@ public sealed class TextLerp
         string elementSeparator = _granularity == Granularity.Character ? "" : " ";
 
         var text = new System.Text.StringBuilder();
-        var cells = new List<CharacterCell>();
+        var characters = new List<Character>();
         var wordLanguages = _granularity != Granularity.Character && _languages.Count > 0
             ? new List<WordLanguage>() : null;
         string pending = string.Empty; // separator owed before the next emitted piece
@@ -173,7 +173,7 @@ public sealed class TextLerp
 
             if (block.UnitPlan is { } blockUnit)
             {
-                blockEmitted = Emit(blockUnit, ref elementIndex, ref pending, text, cells, wordLanguages, progress);
+                blockEmitted = Emit(blockUnit, ref elementIndex, ref pending, text, characters, wordLanguages, progress);
             }
             else
             {
@@ -183,13 +183,13 @@ public sealed class TextLerp
 
                     if (line.UnitPlan is { } lineUnit)
                     {
-                        lineEmitted = Emit(lineUnit, ref elementIndex, ref pending, text, cells, wordLanguages, progress);
+                        lineEmitted = Emit(lineUnit, ref elementIndex, ref pending, text, characters, wordLanguages, progress);
                     }
                     else
                     {
                         foreach (var plan in line.Elements!)
                         {
-                            if (Emit(plan, ref elementIndex, ref pending, text, cells, wordLanguages, progress))
+                            if (Emit(plan, ref elementIndex, ref pending, text, characters, wordLanguages, progress))
                             {
                                 lineEmitted = true;
                                 pending = elementSeparator;
@@ -204,7 +204,7 @@ public sealed class TextLerp
             if (blockEmitted) pending = "\n\n";
         }
 
-        var components = new List<IResultComponent> { new CoreResult(cells) };
+        var components = new List<IResultComponent> { new CoreResult(characters) };
         if (wordLanguages is not null)
             components.Add(new LanguageResult(wordLanguages));
 
@@ -214,7 +214,7 @@ public sealed class TextLerp
     // Renders one plan; returns whether it produced content. The owed separator is written
     // first, so hidden elements/lines/blocks never leave stray spaces or newlines behind.
     private bool Emit(TrackPlan plan, ref int elementIndex, ref string pending,
-        System.Text.StringBuilder text, List<CharacterCell> cells,
+        System.Text.StringBuilder text, List<Character> characters,
         List<WordLanguage>? wordLanguages, float progress)
     {
         float local = progress;
@@ -222,22 +222,23 @@ public sealed class TextLerp
             local = behavior.LocalProgress(elementIndex, _elementCount, local);
         elementIndex++;
 
-        string piece = plan.Render(local, out CellOrigin origin, out string core);
+        string piece = plan.Render(local, out CharacterOrigin origin, out string core);
         if (piece.Length == 0) return false;
 
         if (pending.Length > 0)
         {
-            foreach (char c in pending)
-                cells.Add(new CharacterCell(c, CellOrigin.Invented, local));
+            foreach (char separator in pending)
+                characters.Add(new Character(separator.ToString(), CharacterOrigin.Invented, local));
             text.Append(pending);
             pending = string.Empty;
         }
 
+        int start = characters.Count;
+        var visible = System.Globalization.StringInfo.GetTextElementEnumerator(piece);
+        while (visible.MoveNext())
+            characters.Add(new Character((string)visible.Current, origin, local, plan.SourceIndex, plan.TargetIndex));
         if (wordLanguages is not null && core.Length > 0)
-            wordLanguages.Add(new WordLanguage(piece, LanguagesOf(core), text.Length, piece.Length));
-
-        foreach (char c in piece)
-            cells.Add(new CharacterCell(c, origin, local, plan.SourceIndex, plan.TargetIndex));
+            wordLanguages.Add(new WordLanguage(piece, LanguagesOf(core), start, characters.Count - start));
         text.Append(piece);
         return true;
     }
@@ -344,11 +345,11 @@ public sealed class TextLerp
         /// <summary>Index of this track's unit in the target sequence, or -1 (disappearing).</summary>
         public int TargetIndex => _track.TargetIndex;
 
-        public string Render(float progress, out CellOrigin origin, out string core)
+        public string Render(float progress, out CharacterOrigin origin, out string core)
         {
             if (_track.IsAppearing)
             {
-                origin = CellOrigin.Target;
+                origin = CharacterOrigin.Target;
                 core = _track.Target!;
                 // A partially revealed multi-line unit must not end in a bare newline —
                 // it would collide with the structural separator outside (\n\n\n).
@@ -357,15 +358,15 @@ public sealed class TextLerp
 
             if (_track.IsDisappearing)
             {
-                origin = CellOrigin.Source;
+                origin = CharacterOrigin.Source;
                 core = _track.Source!;
                 return Reveal(_track.Source!, Math.Clamp(1f - progress * 2f, 0f, 1f)).TrimEnd('\n');
             }
 
             string current = WalkPath(progress);
-            origin = current.Equals(_track.Source, StringComparison.OrdinalIgnoreCase) ? CellOrigin.Source
-                   : current.Equals(_track.Target, StringComparison.OrdinalIgnoreCase) ? CellOrigin.Target
-                   : CellOrigin.Invented;
+            origin = current.Equals(_track.Source, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Source
+                   : current.Equals(_track.Target, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Target
+                   : CharacterOrigin.Invented;
             core = current;
 
             // Punctuation rides the word: the source's decoration for the first half of this
