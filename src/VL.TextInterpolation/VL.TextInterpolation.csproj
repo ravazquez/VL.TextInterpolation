@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="TextInterpolation.Tests" />
+    <InternalsVisibleTo Include="PackBuilder" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 

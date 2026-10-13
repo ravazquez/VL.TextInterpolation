@@ -1,0 +1,2 @@
+# pt blocklist — words vetoed from the pt pack only (PackBuilder --blocklists).
+# One word per line. Empty for now; add entries as real journey runs surface them.

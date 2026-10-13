@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 
 namespace VL.TextInterpolation.Semantic;
 
@@ -14,8 +15,8 @@ namespace VL.TextInterpolation.Semantic;
 /// </summary>
 public static class NumberbatchLoader
 {
-    /// <summary>Loads embeddings from a Numberbatch text file.</summary>
-    /// <param name="path">Path to the Numberbatch .txt (or per-language .txt) file.</param>
+    /// <summary>Loads embeddings from a Numberbatch text file — plain, or gzip-compressed as published (.gz).</summary>
+    /// <param name="path">Path to the Numberbatch .txt or .txt.gz file.</param>
     /// <param name="languages">Languages to keep (an unordered selection). Null = all languages.</param>
     /// <param name="maxWords">If given, stop after loading this many words (a simple top-of-file subset).</param>
     /// <param name="wordsByLanguage">
@@ -26,9 +27,10 @@ public static class NumberbatchLoader
     /// than engine code.
     /// </param>
     /// <param name="singleWordsOnly">Drop ConceptNet's multi-word concept nodes and named entities (e.g. <c>pet_animal</c>) — keep only single all-letter words. Default true.</param>
-    /// <param name="exclude">
-    /// Optional blocklist: words never loaded, in any language (junk tokens, slurs — the
-    /// curation veto; see the PackBuilder tool's --exclude).
+    /// <param name="excludeByLanguage">
+    /// Optional per-language blocklists (the curation veto: junk tokens, slurs): a word is dropped
+    /// only from the language whose list names it — vetoing English "sotto" leaves Italian
+    /// "sotto" alone. The mirror of <paramref name="wordsByLanguage"/>.
     /// </param>
     public static WordVectors Load(
         string path,
@@ -36,10 +38,13 @@ public static class NumberbatchLoader
         int? maxWords = null,
         IReadOnlyDictionary<string, ISet<string>>? wordsByLanguage = null,
         bool singleWordsOnly = true,
-        IReadOnlySet<string>? exclude = null)
+        IReadOnlyDictionary<string, ISet<string>>? excludeByLanguage = null)
     {
-        using var reader = new StreamReader(path);
-        return LoadFrom(reader, languages, maxWords, wordsByLanguage, singleWordsOnly, exclude);
+        Stream stream = File.OpenRead(path);
+        if (path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
+            stream = new GZipStream(stream, CompressionMode.Decompress);
+        using var reader = new StreamReader(stream);
+        return LoadFrom(reader, languages, maxWords, wordsByLanguage, singleWordsOnly, excludeByLanguage);
     }
 
     /// <summary>Loads embeddings from a reader (Numberbatch text format). See <see cref="Load"/>.</summary>
@@ -49,7 +54,7 @@ public static class NumberbatchLoader
         int? maxWords = null,
         IReadOnlyDictionary<string, ISet<string>>? wordsByLanguage = null,
         bool singleWordsOnly = true,
-        IReadOnlySet<string>? exclude = null)
+        IReadOnlyDictionary<string, ISet<string>>? excludeByLanguage = null)
     {
         var allowed = languages is null or { Count: 0 }
             ? null
@@ -63,19 +68,21 @@ public static class NumberbatchLoader
         {
             if (line.Length == 0) continue;
 
-            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // Decide on the KEY alone before splitting the ~300 numbers that follow it — the
+            // full multilingual archive is ~9M lines, most of them unwanted languages.
+            int space = line.IndexOf(' ');
+            if (space <= 0) continue;
+            string key = line[..space];
 
             // Skip the "<count> <dim>" header if present.
             if (first)
             {
                 first = false;
-                if (parts.Length == 2 && int.TryParse(parts[0], out _) && int.TryParse(parts[1], out _))
+                if (int.TryParse(key, out _) && int.TryParse(line[(space + 1)..].Trim(), out _))
                     continue;
             }
 
-            if (parts.Length < 2) continue;
-
-            ParseKey(parts[0], out string lang, out string word);
+            ParseKey(key, out string lang, out string word);
 
             if (allowed is not null && !allowed.Contains(lang))
                 continue; // language not requested
@@ -83,13 +90,18 @@ public static class NumberbatchLoader
             if (singleWordsOnly && !IsSingleWord(word))
                 continue;
 
-            if (exclude is not null && exclude.Contains(word))
+            if (excludeByLanguage is not null &&
+                excludeByLanguage.TryGetValue(lang, out var veto) &&
+                veto.Contains(word))
                 continue;
 
             if (wordsByLanguage is not null &&
                 wordsByLanguage.TryGetValue(lang, out var allow) &&
                 !allow.Contains(word))
                 continue;
+
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) continue;
 
             var vector = new float[parts.Length - 1];
             bool ok = true;

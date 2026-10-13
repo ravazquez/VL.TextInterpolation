@@ -1,25 +1,29 @@
 using System.Diagnostics;
 using VL.TextInterpolation.Semantic;
 
-// PackBuilder — the semantic preprocessing pipeline (docs/DESIGN.md §11, §13).
-// Curates a vocabulary per language (frequency cut + lemma filtering — word quality is a DATA
-// decision), loads the matching Numberbatch vectors with language priority, builds the
-// nearest-neighbour index, and saves everything as one .sempack for fast loading.
+// PackBuilder — the semantic preprocessing pipeline (docs/DESIGN.md §11, §13; docs/DATA.md).
+// Builds ONE PACK PER LANGUAGE in a single pass over the Numberbatch source (plain or the
+// published .gz): curates each language's vocabulary (frequency cut + lemma filter + that
+// language's blocklist — word quality is a DATA decision), keeps every (spelling, language)
+// reading, builds each pack's nearest-neighbour index, and saves {lang}.sempack. Languages are
+// an unordered selection: nothing about one language depends on another or on the order given.
 //
 // Usage:
 //   dotnet run --project tools/PackBuilder -c Release -- \
-//     --source src/Data/processed/numberbatch/numberbatch-6lang.txt \
-//     --langs en,es,de,it,fr \
+//     --source src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
+//     --langs en,es,de,fr,it,ru,pt \
 //     --wordlists src/Data/sources/wordlists \
 //     --lemmas src/Data/sources/lemmas \
+//     --blocklists tools/PackBuilder/blocklists \
 //     --top 50000 \
-//     --out src/Data/processed/numberbatch/6lang-common.sempack
+//     --out src/Data/processed/numberbatch/{lang}.sempack
 //
-// Expected data files (all optional except --source/--langs/--out):
-//   wordlists/<lang>_50k.txt        frequency-ranked "word count" lines (hermitdave/FrequencyWords)
-//   lemmas/lemmatization-<lang>.txt "lemma<TAB>form" lines (michmech/lemmatization-lists)
+// Per-language curation files (each optional; a missing one is reported):
+//   wordlists/<lang>_50k.txt         frequency-ranked "word count" lines (hermitdave/FrequencyWords)
+//   lemmas/lemmatization-<lang>.txt  "lemma<TAB>form" lines (michmech/lemmatization-lists)
+//   blocklists/<lang>.txt            one vetoed word per line, # comments (ours, committed)
 
-string[] knownFlags = { "source", "langs", "out", "wordlists", "lemmas", "top", "center", "exclude" };
+string[] knownFlags = { "source", "langs", "out", "wordlists", "lemmas", "blocklists", "top" };
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
@@ -30,38 +34,36 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 Dictionary<string, string> args_;
 string source, output;
 string[] langs;
-string? wordlistDir, lemmaDir, excludeFile;
-int top, center;
+string? wordlistDir, lemmaDir, blocklistDir;
+int top;
 try
 {
     args_ = ParseArgs(args);
     source = Require("source");
-    langs = Require("langs").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    langs = Require("langs").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     output = Require("out");
     wordlistDir = Get("wordlists");
     lemmaDir = Get("lemmas");
-    excludeFile = Get("exclude");
+    blocklistDir = Get("blocklists");
     top = Get("top") is { } t
         ? int.TryParse(t, out var parsed) && parsed > 0
             ? parsed
             : throw new ArgumentException($"--top must be a positive integer, got '{t}'")
         : 50_000;
-    center = Get("center") is { } c
-        ? int.TryParse(c, out var comps) && comps >= 0
-            ? comps
-            : throw new ArgumentException($"--center must be a non-negative integer, got '{c}'")
-        : 0;
 
     if (!File.Exists(source))
         throw new ArgumentException($"--source file not found: {source}");
     if (langs.Length == 0)
         throw new ArgumentException("--langs must name at least one language (e.g. --langs en,es)");
+    if (langs.Length > 1 && !output.Contains("{lang}"))
+        throw new ArgumentException("--out must contain {lang} when building several languages — one pack per language (e.g. .../{lang}.sempack)");
     if (wordlistDir is not null && !Directory.Exists(wordlistDir))
         throw new ArgumentException($"--wordlists directory not found: {wordlistDir}");
     if (lemmaDir is not null && !Directory.Exists(lemmaDir))
         throw new ArgumentException($"--lemmas directory not found: {lemmaDir}");
-    if (excludeFile is not null && !File.Exists(excludeFile))
-        throw new ArgumentException($"--exclude file not found: {excludeFile}");
+    if (blocklistDir is not null && !Directory.Exists(blocklistDir))
+        throw new ArgumentException($"--blocklists directory not found: {blocklistDir}");
 }
 catch (ArgumentException e)
 {
@@ -73,107 +75,114 @@ catch (ArgumentException e)
 
 var sw = Stopwatch.StartNew();
 
-// 1. Per-language allowlists: top-N frequent words, minus inflected forms of other words.
-Dictionary<string, ISet<string>>? allowlists = null;
-if (wordlistDir is not null)
+// 1. Per-language curation: allowlist (top-N frequent minus inflected forms) and blocklist.
+Dictionary<string, ISet<string>>? allowlists = wordlistDir is null ? null : new(StringComparer.OrdinalIgnoreCase);
+var blocklists = new Dictionary<string, ISet<string>>(StringComparer.OrdinalIgnoreCase);
+foreach (var lang in langs)
 {
-    allowlists = new(StringComparer.OrdinalIgnoreCase);
-    foreach (var lang in langs)
+    if (allowlists is not null)
     {
-        var freqFile = Path.Combine(wordlistDir, $"{lang}_50k.txt");
+        var freqFile = Path.Combine(wordlistDir!, $"{lang}_50k.txt");
         if (!File.Exists(freqFile))
         {
             Console.WriteLine($"  [{lang}] no wordlist at {freqFile} — keeping ALL {lang} words");
-            continue;
-        }
-
-        var allow = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var line in File.ReadLines(freqFile))
-        {
-            if (allow.Count >= top) break;
-            var word = line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "";
-            if (word.Length > 1 && word.All(char.IsLetter)) allow.Add(word);
-        }
-        int beforeLemma = allow.Count;
-        if (beforeLemma < top)
-            Console.WriteLine($"  [{lang}] note: wordlist yields only {beforeLemma:N0} usable words — below --top {top:N0}; a longer frequency list would widen the vocabulary");
-
-        // Lemma filter: drop words that are inflected forms of ANOTHER word (kittens, yelled,
-        // colours...; irregulars like mice/went too). A word that is ALSO a lemma in its own
-        // right stays — e.g. German "Feuer" (noun) is a form of "feuern" (verb) but must survive.
-        var lemmaFile = lemmaDir is not null ? Path.Combine(lemmaDir, $"lemmatization-{lang}.txt") : null;
-        if (lemmaFile is not null && File.Exists(lemmaFile))
-        {
-            var lemmas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var forms = new List<(string Lemma, string Form)>();
-            foreach (var line in File.ReadLines(lemmaFile))
-            {
-                var parts = line.Split('\t', StringSplitOptions.TrimEntries);
-                if (parts.Length != 2) continue;
-                string lemma = parts[0].Trim('﻿'); // some lists start with a BOM
-                lemmas.Add(lemma);
-                forms.Add((lemma, parts[1]));
-            }
-            foreach (var (lemma, form) in forms)
-                if (!form.Equals(lemma, StringComparison.OrdinalIgnoreCase) && !lemmas.Contains(form))
-                    allow.Remove(form);
         }
         else
         {
-            Console.WriteLine($"  [{lang}] no lemma list — inflected forms stay in the vocabulary");
+            var allow = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var line in File.ReadLines(freqFile))
+            {
+                if (allow.Count >= top) break;
+                var word = line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "";
+                if (word.Length > 1 && word.All(char.IsLetter)) allow.Add(word);
+            }
+            int beforeLemma = allow.Count;
+            if (beforeLemma < top)
+                Console.WriteLine($"  [{lang}] note: wordlist yields only {beforeLemma:N0} usable words — below --top {top:N0}; a longer frequency list would widen the vocabulary");
+
+            // Lemma filter: drop words that are inflected forms of ANOTHER word (kittens, yelled,
+            // colours...; irregulars like mice/went too). A word that is ALSO a lemma in its own
+            // right stays — e.g. German "Feuer" (noun) is a form of "feuern" (verb) but must survive.
+            var lemmaFile = lemmaDir is not null ? Path.Combine(lemmaDir, $"lemmatization-{lang}.txt") : null;
+            if (lemmaFile is not null && File.Exists(lemmaFile))
+            {
+                var lemmas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var forms = new List<(string Lemma, string Form)>();
+                foreach (var line in File.ReadLines(lemmaFile))
+                {
+                    var parts = line.Split('\t', StringSplitOptions.TrimEntries);
+                    if (parts.Length != 2) continue;
+                    string lemma = parts[0].Trim('﻿'); // some lists start with a BOM
+                    lemmas.Add(lemma);
+                    forms.Add((lemma, parts[1]));
+                }
+                foreach (var (lemma, form) in forms)
+                    if (!form.Equals(lemma, StringComparison.OrdinalIgnoreCase) && !lemmas.Contains(form))
+                        allow.Remove(form);
+            }
+            else
+            {
+                Console.WriteLine($"  [{lang}] no lemma list — inflected forms stay in the vocabulary");
+            }
+
+            allowlists[lang] = allow;
+            Console.WriteLine($"  [{lang}] allowlist: {allow.Count:N0} words (top {top:N0} frequent, {beforeLemma - allow.Count:N0} inflected forms removed)");
         }
-
-        allowlists[lang] = allow;
-        Console.WriteLine($"  [{lang}] allowlist: {allow.Count:N0} words (top {top:N0} frequent, {beforeLemma - allow.Count:N0} inflected forms removed)");
     }
-}
 
-// 2. The blocklist: words vetoed outright, any language (junk tokens, slurs).
-IReadOnlySet<string>? exclude = null;
-if (excludeFile is not null)
-{
-    var vetoed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    foreach (var line in File.ReadLines(excludeFile))
+    // Blocklist: vetoes apply to THIS language only (vetoing English "sotto" keeps Italian "sotto").
+    if (blocklistDir is not null)
     {
-        var word = line.Trim();
-        if (word.Length > 0 && !word.StartsWith('#')) vetoed.Add(word);
+        var blockFile = Path.Combine(blocklistDir, $"{lang}.txt");
+        if (File.Exists(blockFile))
+        {
+            var vetoed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var line in File.ReadLines(blockFile))
+            {
+                var word = line.Trim();
+                if (word.Length > 0 && !word.StartsWith('#')) vetoed.Add(word);
+            }
+            blocklists[lang] = vetoed;
+            Console.WriteLine($"  [{lang}] blocklist: {vetoed.Count:N0} words vetoed");
+        }
+        else
+        {
+            Console.WriteLine($"  [{lang}] no blocklist at {blockFile}");
+        }
     }
-    exclude = vetoed;
-    Console.WriteLine($"  blocklist: {vetoed.Count:N0} words vetoed ({excludeFile})");
 }
 
-// 3. Load the matching vectors (language priority = the order given in --langs).
+// 2. One pass over the source: every requested language's readings, each kept as a
+//    (spelling, language) pair — nothing resolves across languages.
 Console.WriteLine($"loading vectors from {source} ...");
-var vectors = NumberbatchLoader.Load(source, langs, wordsByLanguage: allowlists, exclude: exclude);
-Console.WriteLine($"  {vectors.Count:N0} vectors in {sw.Elapsed.TotalSeconds:F0}s " +
-    $"({string.Join(", ", langs.Select(l => $"{l}:{CountLang(vectors, l):N0}"))})");
+var vectors = NumberbatchLoader.Load(source, langs, wordsByLanguage: allowlists, excludeByLanguage: blocklists);
 
-// 4. Optional post-processing: mean-center + remove top principal components
-//    (all-but-the-top, Mu & Viswanath 2018) — sharpens neighbours and gradient midpoints.
-if (center > 0)
+var perLanguage = langs.ToDictionary(l => l, _ => new WordVectors(), StringComparer.OrdinalIgnoreCase);
+for (int row = 0; row < vectors.Count; row++)
+    if (perLanguage.TryGetValue(vectors.LanguageAt(row), out var store))
+        store.Add(vectors.WordAt(row), vectors.LanguageAt(row), vectors.RawVector(row));
+Console.WriteLine($"  {vectors.Count:N0} readings in {sw.Elapsed.TotalSeconds:F0}s " +
+    $"({string.Join(", ", langs.Select(l => $"{l}:{perLanguage[l].Count:N0}"))})");
+
+// 3. Fail loudly instead of writing a useless pack: every requested language must have data.
+var empty = langs.Where(l => perLanguage[l].Count == 0).ToArray();
+if (empty.Length > 0)
+{
+    Console.Error.WriteLine($"error: no vectors found for [{string.Join(", ", empty)}] in {source} — wrong source file, " +
+        "or a language Numberbatch does not cover. No packs were written.");
+    return 1;
+}
+
+// 4. One pack per language: its own index, saved as {lang}.sempack.
+foreach (var lang in langs)
 {
     sw.Restart();
-    EmbeddingPostProcess.AllButTheTop(vectors, center);
-    Console.WriteLine($"centered (removed top {center} components) in {sw.Elapsed.TotalSeconds:F1}s");
+    var store = perLanguage[lang];
+    var path = output.Replace("{lang}", lang);
+    SemanticPack.Save(path, store, new IvfIndex(store));
+    Console.WriteLine($"  [{lang}] saved {path} ({new FileInfo(path).Length / (1024.0 * 1024.0):F0} MB, {store.Count:N0} words) in {sw.Elapsed.TotalSeconds:F1}s");
 }
-
-// 5. Build the index and save the pack.
-sw.Restart();
-var index = new IvfIndex(vectors);
-Console.WriteLine($"built index in {sw.Elapsed.TotalSeconds:F1}s");
-
-sw.Restart();
-SemanticPack.Save(output, vectors, index);
-Console.WriteLine($"saved {output} ({new FileInfo(output).Length / (1024.0 * 1024.0):F0} MB) in {sw.Elapsed.TotalSeconds:F1}s");
 return 0;
-
-static int CountLang(WordVectors v, string lang)
-{
-    int n = 0;
-    for (int i = 0; i < v.Count; i++)
-        if (v.LanguagesOf(v.Words[i]).Contains(lang, StringComparer.OrdinalIgnoreCase)) n++;
-    return n;
-}
 
 Dictionary<string, string> ParseArgs(string[] raw)
 {
@@ -198,32 +207,31 @@ string? Get(string key) => args_.TryGetValue(key, out var v) ? v : null;
 static void PrintUsage()
 {
     Console.WriteLine("""
-        PackBuilder — preprocess ConceptNet Numberbatch vectors into a .sempack (docs/DATA.md).
+        PackBuilder — build one .sempack per language from ConceptNet Numberbatch (docs/DATA.md).
 
         Usage:
           dotnet run --project tools/PackBuilder -c Release -- \
-            --source src/Data/processed/numberbatch/numberbatch-6lang.txt \
-            --langs en,es,de,it,fr \
+            --source src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
+            --langs en,es,de,fr,it,ru,pt \
             --wordlists src/Data/sources/wordlists \
             --lemmas src/Data/sources/lemmas \
+            --blocklists tools/PackBuilder/blocklists \
             --top 50000 \
-            --out src/Data/processed/numberbatch/6lang-common.sempack
+            --out src/Data/processed/numberbatch/{lang}.sempack
 
         Required:
-          --source <file>     Numberbatch text file (raw or pre-filtered)
-          --langs <l1,l2,..>  languages to keep; order = priority for same-spelling collisions
-          --out <file>        .sempack to write
+          --source <file>       Numberbatch text file, plain or .gz as published
+          --langs <l1,l2,..>    languages to build (an unordered selection)
+          --out <path>          pack path; must contain {lang} when building several languages
 
-        Optional:
-          --wordlists <dir>   per-language frequency lists <lang>_50k.txt (hermitdave/FrequencyWords);
-                              missing list = keep ALL of that language's words
-          --lemmas <dir>      per-language lemmatization-<lang>.txt (michmech/lemmatization-lists);
-                              missing list = inflected forms stay
-          --top <n>           frequency cut per language (default 50000). NOTE: capped by the
-                              wordlist file's own length — a _50k list caps the cut at ~50k.
-          --center <n>        remove the common mean + top n principal components before
-                              indexing (all-but-the-top; try 3 for 300-dim vectors; default 0 = off)
-          --exclude <file>    blocklist: one word per line (# comments), vetoed in every
-                              language — junk tokens, slurs; see tools/PackBuilder/blocklist.txt
+        Optional (per-language files; a missing one is reported):
+          --wordlists <dir>     <lang>_50k.txt frequency lists (hermitdave/FrequencyWords);
+                                missing = keep ALL of that language's words
+          --lemmas <dir>        lemmatization-<lang>.txt (michmech/lemmatization-lists);
+                                missing = inflected forms stay
+          --blocklists <dir>    <lang>.txt, one vetoed word per line (# comments) — vetoes
+                                apply to that language only
+          --top <n>             frequency cut per language (default 50000). NOTE: capped by the
+                                wordlist file's own length — a _50k list caps the cut at ~50k.
         """);
 }

@@ -172,21 +172,50 @@ public class SemanticSpaceTests
     }
 
     [Fact]
-    public void Loader_exclude_vetoes_words_in_every_language()
+    public void Loader_blocklist_vetoes_a_word_only_in_its_own_language()
     {
+        // "sotto" is subtitle noise in English but a real Italian word ("under"): an English
+        // veto must leave the Italian reading untouched.
         const string data =
             "/c/en/cat 1 0\n" +
-            "/c/en/junk 0.9 0.1\n" +
-            "/c/es/junk 0.8 0.2\n" +
-            "/c/es/gato 0.95 0.05\n";
+            "/c/en/sotto 0.9 0.1\n" +
+            "/c/it/sotto 0.8 0.2\n" +
+            "/c/it/gatto 0.95 0.05\n";
 
-        var veto = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "junk" };
+        var vetoes = new Dictionary<string, ISet<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["en"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "sotto" },
+        };
         using var reader = new StringReader(data);
-        var vectors = NumberbatchLoader.LoadFrom(reader, exclude: veto);
+        var vectors = NumberbatchLoader.LoadFrom(reader, excludeByLanguage: vetoes);
 
         Assert.True(vectors.Contains("cat"));
-        Assert.True(vectors.Contains("gato"));
-        Assert.False(vectors.Contains("junk")); // vetoed in en AND es
+        Assert.True(vectors.Contains("gatto"));
+        Assert.Equal(new[] { "it" }, vectors.LanguagesOf("sotto")); // English reading gone, Italian kept
+    }
+
+    [Fact]
+    public void Loader_reads_the_published_gzip_archive_directly()
+    {
+        const string data = "/c/en/cat 1 0\n/c/es/gato 0.95 0.05\n/c/de/katze 0.9 0.1\n";
+        string path = Path.Combine(Path.GetTempPath(), $"nb-{Guid.NewGuid():N}.txt.gz");
+        try
+        {
+            using (var file = File.Create(path))
+            using (var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionLevel.Fastest))
+            using (var writer = new StreamWriter(gzip))
+                writer.Write(data);
+
+            var vectors = NumberbatchLoader.Load(path, languages: new[] { "en", "es" });
+            Assert.Equal(2, vectors.Count);
+            Assert.True(vectors.Contains("cat"));
+            Assert.True(vectors.Contains("gato"));
+            Assert.False(vectors.Contains("katze")); // not selected
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
     }
 
     [Fact]

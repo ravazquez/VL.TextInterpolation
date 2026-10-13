@@ -63,47 +63,51 @@ Unselected languages cannot leak into a journey — their words are simply not i
 - **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it — a `.sempack` counts), keep CC BY-SA and credit Luminoso Technologies. The data ships as a separately-licensed asset; the code stays MIT.
 - Unlike the phonetic engine, `SemanticSpace` has **no fallback**: without data it's inert (no proposals, max distance).
 
-### Adding a language to the source file
+### The pack workflow: one pack per language, built in one pass
 
-The multilingual Numberbatch (`numberbatch-19.08.txt.gz`) has ~78 languages; the working
-source files here are pre-filtered subsets. To add a language (Russian shown):
-
-    gzip -dc numberbatch-19.08.txt.gz | grep -a '^/c/pt/' > numberbatch-pt.txt
-    cat numberbatch-6lang.txt numberbatch-pt.txt > numberbatch-7lang.txt
-
-Then fetch its curation data (same sources as below): `wordlists/pt_50k.txt`,
-`lemmas/lemmatization-pt.txt`, and build its per-language pack with `--langs pt --out pt.sempack`.
-
-### The pack workflow: preprocess once, load fast
-
-Never load raw Numberbatch text at runtime. Build a **`.sempack`** once with the PackBuilder tool — it curates the vocabulary (per-language frequency cut + lemma filtering, so inflected forms of another word never enter the data), builds the nearest-neighbour index, and saves everything as one binary file:
+Never load raw Numberbatch text at runtime. **PackBuilder** reads the published archive
+directly (`sources/numberbatch/numberbatch-19.08.txt.gz` — no unpacking) and writes **one
+`.sempack` per language** in a single pass: per-language curation (frequency cut + lemma filter +
+that language's blocklist, so inflected forms and junk never enter the data), every (spelling,
+language) reading kept, a nearest-neighbour index per pack:
 
     dotnet run --project tools/PackBuilder -c Release -- \
-      --source src/Data/processed/numberbatch/numberbatch-6lang.txt \
-      --langs en \
+      --source src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
+      --langs en,es,de,fr,it,ru,pt \
       --wordlists src/Data/sources/wordlists \
       --lemmas src/Data/sources/lemmas \
+      --blocklists tools/PackBuilder/blocklists \
       --top 50000 \
-      --out src/Data/processed/numberbatch/en.sempack
+      --out src/Data/processed/numberbatch/{lang}.sempack
 
-At runtime (or in a patch) loading is then one call, ~1–2 s:
+`--langs` is an unordered selection; nothing about one language depends on another or on the
+order given. A language with no vectors in the source is an error and **no packs are written** —
+a build never silently produces an empty pack. Adding a language = fetch its wordlist and lemma
+list into `sources/`, add `tools/PackBuilder/blocklists/<lang>.txt`, and include it in `--langs`.
 
-    var space = SemanticSpace.Load(@"src/Data/processed/numberbatch/6lang-common.sempack");
+At runtime (or in a patch) you reference exactly the languages a piece engages — one `Load`, a
+spread of pack Paths:
 
-The pack defines the traversable vocabulary. **Packs are modular — build one per language** (`--langs en --out en.sempack`, `--langs ru --out ru.sempack`, …) and reference exactly the languages a piece engages:
+    var space = SemanticSpace.Load(new[] { new Path(".../en.sempack"), new Path(".../es.sempack") });
 
-    var space = SemanticSpace.Load(new[] { "en.sempack", "es.sempack" });
-
-Languages combine **symmetrically**: order means nothing, and a spelling that exists in several languages (en *gift* / de *Gift*) keeps every reading — no priority, no owner; a journey engages whichever reading fits, by proximity (such spellings report language `mul`). Adding a language to your library = adding one file; nothing else grows or gets rebuilt. Multi-language packs still work (they are just pre-merged modules); loading several packs rebuilds the combined neighbour index at load (~1–2 s per 100k words).
+Languages combine **symmetrically**: a spelling that exists in several languages (en *gift* /
+de *Gift*) keeps every reading — no priority, no owner. Distances, proposals and journeys are
+**identical whatever order the packs are listed in** (the combined store is assembled in one
+canonical order); a journey engages whichever reading fits — its endpoints included — by
+proximity. `LanguagesOf` reports a shared spelling's full set of languages. Loading the same
+language twice is refused. Loading several packs rebuilds the combined neighbour index (all
+seven languages: ~2 s).
 
 ### Curation data (wordlists + lemma lists)
 
-PackBuilder expects, per language:
+PackBuilder expects, per language (each optional — a missing one is reported):
 
 - `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`.
 - `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).
 
-Both are optional per language — a missing wordlist keeps all of that language's words; a missing lemma list keeps inflected forms.
+- `tools/PackBuilder/blocklists/<lang>.txt` — ours, committed: one vetoed word per line (`#` comments) — slurs, subtitle fragments, junk that real journeys surfaced. A veto applies **to that language only**: vetoing English *sotto* leaves Italian *sotto* ("under") alone.
+
+A missing wordlist keeps all of that language's words; a missing lemma list keeps inflected forms.
 
 Note: `--top` is effectively capped by the wordlist's own length — with a `<lang>_50k.txt` list, `--top 100000` still yields at most ~50k words (PackBuilder prints a note when this happens). For a bigger cut, use a longer frequency list (hermitdave also publishes `_full` lists).
 
