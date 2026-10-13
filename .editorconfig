@@ -1,0 +1,12 @@
+root = true
+
+# One namespace per family: Spaces, Affinities, Behaviors, Goals, Pairings, Navigation, Results.
+# The Spaces family keeps one FOLDER per space (Spaces/Phonetic/, Spaces/Semantic/, …) so each
+# space's files stay together, but ONE namespace for all of them: a per-space namespace would
+# share its space's name (type Phonetic inside namespace Phonetic), which C# rejects.
+[src/VL.TextInterpolation/Spaces/**.cs]
+dotnet_style_namespace_match_folder = false
+
+# Tests use one flat namespace; their folders mirror the library's families.
+[tests/**.cs]
+dotnet_style_namespace_match_folder = false

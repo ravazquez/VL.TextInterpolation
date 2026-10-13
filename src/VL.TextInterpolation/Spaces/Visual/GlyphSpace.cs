@@ -1,0 +1,20 @@
+namespace VL.TextInterpolation.Spaces;
+
+/// <summary>
+/// The appearance sense: closeness is how similar words <i>look</i> (docs/DESIGN.md §2). It is
+/// Orthographic with a glyph-shape substitution cost — replacing visually-similar glyphs
+/// (o↔0, l↔1, b↔d) is cheap, so lerps step through look-alike words. Sibling to Phonetic
+/// (sound), Orthographic (spelling), and Semantic (meaning).
+/// </summary>
+public sealed class GlyphSpace : WeightedEditDistanceSpace
+{
+    /// <summary>Creates the space from a word list, building a neighbour index over it.</summary>
+    public GlyphSpace(IEnumerable<string> vocabulary, int maxEditDistance = 1)
+        : base(vocabulary, maxEditDistance) { }
+
+    /// <inheritdoc />
+    public override string Name => "Glyph";
+
+    /// <summary>Appearance: substituting visually-similar glyphs is cheap (docs/DESIGN.md §2).</summary>
+    protected override float SubstitutionCost(char a, char b) => GlyphSimilarity.Distance(a, b);
+}

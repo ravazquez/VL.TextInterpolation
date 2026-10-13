@@ -1,6 +1,5 @@
 using System.Diagnostics;
-using VL.TextInterpolation.Phonetics;
-using VL.TextInterpolation.Semantic;
+using VL.TextInterpolation.Spaces;
 
 // PackBuilder — the preprocessing pipeline (docs/DESIGN.md §11, §13; docs/DATA.md). Builds, per
 // language, the data the runtime loads — with ONE curation shared by every space (frequency cut

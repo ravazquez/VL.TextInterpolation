@@ -1,6 +1,8 @@
-using VL.TextInterpolation.Alignment;
+using VL.TextInterpolation.Behaviors;
 using VL.TextInterpolation.Navigation;
+using VL.TextInterpolation.Pairings;
 using VL.TextInterpolation.Results;
+using VL.TextInterpolation.Spaces;
 
 namespace VL.TextInterpolation;
 

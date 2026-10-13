@@ -1,6 +1,6 @@
 using VL.TextInterpolation;
 using VL.TextInterpolation.Navigation;
-using VL.TextInterpolation.Semantic;
+using VL.TextInterpolation.Spaces;
 
 Console.WriteLine("VL.TextInterpolation — navigation model demo");
 Console.WriteLine();

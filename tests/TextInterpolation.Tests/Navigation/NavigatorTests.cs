@@ -1,4 +1,6 @@
+using VL.TextInterpolation.Goals;
 using VL.TextInterpolation.Navigation;
+using VL.TextInterpolation.Spaces;
 using Xunit;
 
 namespace VL.TextInterpolation.Tests;

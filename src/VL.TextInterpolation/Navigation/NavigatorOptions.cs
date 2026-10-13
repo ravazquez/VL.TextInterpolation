@@ -1,3 +1,5 @@
+using VL.TextInterpolation.Spaces;
+
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>

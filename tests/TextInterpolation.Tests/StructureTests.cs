@@ -1,5 +1,6 @@
-using VL.TextInterpolation;
 using VL.TextInterpolation.Navigation;
+using VL.TextInterpolation.Pairings;
+using VL.TextInterpolation.Spaces;
 using Xunit;
 
 namespace VL.TextInterpolation.Tests;
@@ -138,11 +139,11 @@ public class StructureTests
     [Fact]
     public void Word_internal_marks_stay_in_the_core()
     {
-        Assert.Equal(("", "I'm", ""), VL.TextInterpolation.Alignment.TextStructure.SplitDecoration("I'm"));
-        Assert.Equal(("", "well-known", ""), VL.TextInterpolation.Alignment.TextStructure.SplitDecoration("well-known"));
-        Assert.Equal(("“", "hello", "!”"), VL.TextInterpolation.Alignment.TextStructure.SplitDecoration("“hello!”"));
-        Assert.Equal(("", "—", ""), VL.TextInterpolation.Alignment.TextStructure.SplitDecoration("—")); // all decoration → own core
-        Assert.Equal(("(", "café", ")"), VL.TextInterpolation.Alignment.TextStructure.SplitDecoration("(café)")); // combining mark stays
+        Assert.Equal(("", "I'm", ""), TextStructure.SplitDecoration("I'm"));
+        Assert.Equal(("", "well-known", ""), TextStructure.SplitDecoration("well-known"));
+        Assert.Equal(("“", "hello", "!”"), TextStructure.SplitDecoration("“hello!”"));
+        Assert.Equal(("", "—", ""), TextStructure.SplitDecoration("—")); // all decoration → own core
+        Assert.Equal(("(", "café", ")"), TextStructure.SplitDecoration("(café)")); // combining mark stays
     }
 
     [Fact]
