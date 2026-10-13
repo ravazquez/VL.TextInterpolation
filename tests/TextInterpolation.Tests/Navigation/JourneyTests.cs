@@ -13,7 +13,7 @@ namespace VL.TextInterpolation.Tests;
 public class JourneyTests
 {
     // A semantic chain laid out as angles on the unit circle: king (0°) → … → queen (90°),
-    // so each word's nearest neighbour leans toward the goal. Plus far-away distractors.
+    // so each word's nearest neighbor leans toward the goal. Plus far-away distractors.
     private static Semantic MonarchSpace()
     {
         var v = new WordVectors();
@@ -63,7 +63,7 @@ public class JourneyTests
         Assert.Equal("cat", meaningPath[0]);
         Assert.Equal("dog", meaningPath[^1]);
 
-        // ...but by genuinely different routes (the sense changes the journey).
+        // ...but by genuinely different routes (the space changes the journey).
         Assert.NotEqual(spellingPath, meaningPath);
         Assert.Contains("cot", spellingPath);   // spelling ladder
         Assert.Contains("pet", meaningPath);     // meaning chain

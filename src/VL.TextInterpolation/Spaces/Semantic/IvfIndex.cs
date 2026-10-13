@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// An inverted-file (IVF) approximate nearest-neighbour index over a <see cref="WordVectors"/>
-/// store (docs/DESIGN.md §13). Built once — the "preprocess the dictionary" step — by clustering
+/// An inverted-file (IVF) approximate nearest-neighbor index over a <see cref="WordVectors"/>
+/// store (docs/DESIGN.md §13). Built once — the "preprocess the vocabulary" step — by clustering
 /// the vectors; a query then scans only the few nearest clusters, so a nearest lookup is
 /// milliseconds even over millions of words, keeping interactive (per-text-change) lerp planning
 /// near real-time while preserving the full vocabulary. Approximate (recall tuned by cluster count
@@ -13,7 +13,7 @@ namespace VL.TextInterpolation.Spaces;
 public sealed class IvfIndex
 {
     private readonly WordVectors _store;
-    private readonly float[][] _centroids;  // K × dim, normalised
+    private readonly float[][] _centroids;  // K × dim, normalized
     private readonly int[][] _members;       // cluster → row indices
     private readonly int _probes;
 
@@ -22,7 +22,7 @@ public sealed class IvfIndex
     /// <param name="clusters">Number of clusters (default ≈ √N).</param>
     /// <param name="probes">Clusters scanned per query — higher = better recall, slower (default 16).</param>
     /// <param name="iterations">Clustering refinement passes (default 2).</param>
-    /// <param name="seed">RNG seed for centroid initialisation (deterministic).</param>
+    /// <param name="seed">RNG seed for centroid initialization (deterministic).</param>
     public IvfIndex(WordVectors store, int? clusters = null, int probes = 16, int iterations = 2, int seed = 1)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -40,7 +40,7 @@ public sealed class IvfIndex
         int dim = Math.Max(0, store.Dim);
         int k = Math.Min(Math.Max(1, clusters ?? (int)Math.Sqrt(Math.Max(1, n))), Math.Max(1, n));
 
-        // Initialise centroids from distinct random rows.
+        // Initialize centroids from distinct random rows.
         var rng = new Random(seed);
         var picked = new HashSet<int>();
         while (picked.Count < k && picked.Count < n) picked.Add(rng.Next(n));

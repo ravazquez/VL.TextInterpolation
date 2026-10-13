@@ -5,7 +5,7 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Visual (docs/DESIGN.md §2): the appearance sense. Visually-similar substitutions are
+/// Visual (docs/DESIGN.md §2): closeness by look. Visually-similar substitutions are
 /// cheap, so it distinguishes look-alike words that spelling treats as equally distant.
 /// </summary>
 public class VisualTests
@@ -16,7 +16,7 @@ public class VisualTests
     };
 
     [Fact]
-    public void Glyph_similarity_treats_lookalikes_as_close_and_others_as_far()
+    public void Visual_distance_treats_lookalikes_as_close_and_others_as_far()
     {
         Assert.Equal(0f, VisualDistance.Between('o', 'o'));
         Assert.Equal(0f, VisualDistance.Between('O', 'o'));      // case-insensitive
@@ -27,20 +27,20 @@ public class VisualTests
     }
 
     [Fact]
-    public void Glyph_sees_lookalikes_that_spelling_cannot()
+    public void Visual_sees_lookalikes_that_spelling_cannot()
     {
-        var glyph = new Visual(new[] { "house" });
+        var visual = new Visual(new[] { "house" });
         var ortho = new Orthographic(new[] { "house" });
 
         // To spelling, both are exactly one substitution away — indistinguishable.
         Assert.Equal(ortho.Distance("house", "mouse"), ortho.Distance("house", "h0use"));
 
-        // To glyph, "h0use" looks like "house" but "mouse" does not.
-        Assert.True(glyph.Distance("house", "h0use") < glyph.Distance("house", "mouse"));
+        // To Visual, "h0use" looks like "house" but "mouse" does not.
+        Assert.True(visual.Distance("house", "h0use") < visual.Distance("house", "mouse"));
     }
 
     [Fact]
-    public void Glyph_space_lerps_through_a_dictionary()
+    public void Visual_lerps_through_a_vocabulary()
     {
         var lerp = new TextLerp("cat", "dog", new Navigator(new Visual(Ladder)));
         Assert.Equal("cat", lerp.Sample(0f).Text);

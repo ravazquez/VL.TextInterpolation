@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// The neighbour lookup behind the spelling and appearance spaces: which vocabulary words lie
+/// The neighbor lookup behind the spelling and appearance spaces: which vocabulary words lie
 /// within N character edits of a word. Built once per space — words bucketed by length, plus a
 /// 1–3-letter n-gram index that pre-filters candidates — and answers are cached per word.
 /// Results follow vocabulary order, so they are deterministic run to run.

@@ -29,7 +29,7 @@ public static class SemanticPack
     /// Reads several packs into ONE combined store — the modular form: one pack per language,
     /// you load exactly the languages you reference, and they combine symmetrically (order
     /// means nothing; a spelling present in several languages keeps every reading). The
-    /// combined nearest-neighbour index is rebuilt over the union (seconds per 100k words).
+    /// combined nearest-neighbor index is rebuilt over the union (seconds per 100k words).
     /// </summary>
     public static SemanticData Load(IReadOnlyList<string> paths)
     {

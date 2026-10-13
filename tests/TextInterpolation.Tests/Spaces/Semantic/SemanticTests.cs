@@ -37,7 +37,7 @@ public class SemanticTests
         var nearest = space.Propose("cat", 2).ToList();
 
         Assert.Contains("kitten", nearest);   // closest in meaning to cat
-        Assert.NotEqual("car", nearest[0]);   // a vehicle is not the nearest neighbour
+        Assert.NotEqual("car", nearest[0]);   // a vehicle is not the nearest neighbor
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class SemanticTests
         Assert.True(esEn.Vectors.Contains("gato"));
         Assert.False(esEn.Vectors.Contains("hund")); // German cannot leak: it is not in the space
 
-        // Same vectors, same quality — a selection, not a different dictionary.
+        // Same vectors, same quality — a selection, not a different vocabulary.
         Assert.Equal(space.Distance("cat", "gato"), esEn.Distance("cat", "gato"));
         Assert.All(esEn.Propose("cat", 5), w => Assert.True(esEn.Vectors.Contains(w)));
     }
@@ -257,7 +257,7 @@ public class SemanticTests
         // The spelling belongs to BOTH languages — the full set, nothing stripped.
         Assert.Equal(new[] { "de", "en" }, store.LanguagesOf("gift").OrderBy(l => l).ToArray());
 
-        // BOTH readings are engaged, each by the neighbourhood that fits it.
+        // BOTH readings are engaged, each by the neighborhood that fits it.
         Assert.True(store.Distance("gift", "present") < 0.2f,
             $"the English reading should be near present, got {store.Distance("gift", "present")}");
         Assert.True(store.Distance("gift", "poison") < 0.2f,

@@ -8,12 +8,12 @@ namespace VL.TextInterpolation;
 
 /// <summary>
 /// A planned interpolation (lerp) between two texts through a navigator (docs/DESIGN.md §13). The
-/// expensive work — parse structure, tokenize, align, and find every track's route — happens once
+/// expensive work — parse structure, tokenize, pair, and find every track's route — happens once
 /// in the constructor; <see cref="Sample"/> only reads that plan, so animating progress is cheap
 /// and real-time. Rebuild a TextLerp when the text or the navigator changes, not per frame.
 /// The navigator's granularity decides whether the elements are characters or words.
 /// Structure is honoured at every granularity (docs/DESIGN.md §7): blocks (paragraphs
-/// separated by blank lines) and lines are aligned as units of their own level, so a count
+/// separated by blank lines) and lines are paired as units of their own level, so a count
 /// mismatch appears/disappears a whole line or block rather than smearing the texts flat;
 /// punctuation rides its word as decoration and switches sides mid-journey.
 /// </summary>
@@ -38,13 +38,13 @@ public sealed class TextLerp
     /// <param name="source">Source text.</param>
     /// <param name="target">Target text.</param>
     /// <param name="navigator">The configured navigator (its space-mix, affinities, dials).</param>
-    /// <param name="pairing">How to pair elements; defaults to ordered alignment using the navigator's distance.</param>
+    /// <param name="pairing">How to pair elements; defaults to ordered pairing using the navigator's distance.</param>
     /// <param name="behaviors">
     /// Optional stack of behaviors shaping each element's local progress (stagger, wave, shuffle,
     /// typewriter — docs/DESIGN.md §5). Applied in order; null = all elements move together.
     /// </param>
     /// <param name="waypoints">
-    /// Optional anchor elements every travelling pair must pass through, in order (docs/DESIGN.md
+    /// Optional anchor elements every traveling pair must pass through, in order (docs/DESIGN.md
     /// §8 — extra anchors on the route): "cat → dog via night" journeys cat…night…dog. Each
     /// waypoint is one element at the navigator's granularity (a word, or a character). Pairs
     /// that don't travel (identical source and target) stay put; appear/disappear tracks are
@@ -66,7 +66,7 @@ public sealed class TextLerp
         var sourceBlocks = TextStructure.Parse(Source);
         var targetBlocks = TextStructure.Parse(Target);
 
-        // Align blocks by their whole text; a mismatched block appears/disappears as a block.
+        // Pair blocks by their whole text; a mismatched block appears/disappears as a block.
         var blockTracks = structural.Pair(
             sourceBlocks.Select(b => string.Join('\n', b)).ToArray(),
             targetBlocks.Select(b => string.Join('\n', b)).ToArray());
@@ -82,7 +82,7 @@ public sealed class TextLerp
                 continue;
             }
 
-            // Align this block's lines; a mismatched line appears/disappears as a line.
+            // Pair this block's lines; a mismatched line appears/disappears as a line.
             var sourceLines = sourceBlocks[blockTrack.SourceIndex];
             var targetLines = targetBlocks[blockTrack.TargetIndex];
             var lineTracks = structural.Pair(sourceLines, targetLines);
@@ -108,9 +108,9 @@ public sealed class TextLerp
         _elementCount = elementCount;
     }
 
-    // Tokenize a paired line at the navigator's granularity, align the cores, and plan each
+    // Tokenize a paired line at the navigator's granularity, pair the elements, and plan each
     // track's route. Punctuation is decoration on the word (docs/DESIGN.md §7) — the journey
-    // runs on the core, and the decoration switches from source's to target's mid-element.
+    // runs on the element, and the decoration switches from source's to target's mid-element.
     private static List<TrackPlan> PlanLine(string sourceLine, string targetLine,
         Navigator navigator, IPairing pairing, string[]? via, ref int elementCount)
     {
@@ -118,8 +118,8 @@ public sealed class TextLerp
         var targetTokens = Tokenize(targetLine, navigator.Granularity);
 
         var tracks = pairing.Pair(
-            sourceTokens.Select(t => t.Core).ToArray(),
-            targetTokens.Select(t => t.Core).ToArray());
+            sourceTokens.Select(t => t.Element).ToArray(),
+            targetTokens.Select(t => t.Element).ToArray());
 
         var plans = new List<TrackPlan>(tracks.Count);
         foreach (var track in tracks)
@@ -130,7 +130,7 @@ public sealed class TextLerp
                 var token = track.Source is not null
                     ? sourceTokens[track.SourceIndex]
                     : targetTokens[track.TargetIndex];
-                string decorated = token.Prefix + token.Core + token.Suffix;
+                string decorated = token.Prefix + token.Element + token.Suffix;
                 plans.Add(new TrackPlan(
                     new Track(track.Source is not null ? decorated : null,
                               track.Target is not null ? decorated : null,
@@ -222,7 +222,7 @@ public sealed class TextLerp
             local = behavior.LocalProgress(elementIndex, _elementCount, local);
         elementIndex++;
 
-        string piece = plan.Render(local, out CharacterOrigin origin, out string core);
+        string piece = plan.Render(local, out CharacterOrigin origin, out string element);
         if (piece.Length == 0) return false;
 
         if (pending.Length > 0)
@@ -237,8 +237,8 @@ public sealed class TextLerp
         var visible = System.Globalization.StringInfo.GetTextElementEnumerator(piece);
         while (visible.MoveNext())
             characters.Add(new Character((string)visible.Current, origin, local, plan.SourceIndex, plan.TargetIndex));
-        if (wordLanguages is not null && core.Length > 0)
-            wordLanguages.Add(new WordLanguage(piece, LanguagesOf(core), start, characters.Count - start));
+        if (wordLanguages is not null && element.Length > 0)
+            wordLanguages.Add(new WordLanguage(piece, LanguagesOf(element), start, characters.Count - start));
         text.Append(piece);
         return true;
     }
@@ -282,7 +282,7 @@ public sealed class TextLerp
             ? Route.Via(track.Source!, via, track.Target!)
             : Route.Between(track.Source!, track.Target!);
 
-    private static IReadOnlyList<(string Prefix, string Core, string Suffix)> Tokenize(string line, Granularity granularity)
+    private static IReadOnlyList<(string Prefix, string Element, string Suffix)> Tokenize(string line, Granularity granularity)
     {
         if (granularity != Granularity.Character)
             return line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
@@ -345,12 +345,12 @@ public sealed class TextLerp
         /// <summary>Index of this track's unit in the target sequence, or -1 (disappearing).</summary>
         public int TargetIndex => _track.TargetIndex;
 
-        public string Render(float progress, out CharacterOrigin origin, out string core)
+        public string Render(float progress, out CharacterOrigin origin, out string element)
         {
             if (_track.IsAppearing)
             {
                 origin = CharacterOrigin.Target;
-                core = _track.Target!;
+                element = _track.Target!;
                 // A partially revealed multi-line unit must not end in a bare newline —
                 // it would collide with the structural separator outside (\n\n\n).
                 return Reveal(_track.Target!, Math.Clamp((progress - 0.5f) * 2f, 0f, 1f)).TrimEnd('\n');
@@ -359,7 +359,7 @@ public sealed class TextLerp
             if (_track.IsDisappearing)
             {
                 origin = CharacterOrigin.Source;
-                core = _track.Source!;
+                element = _track.Source!;
                 return Reveal(_track.Source!, Math.Clamp(1f - progress * 2f, 0f, 1f)).TrimEnd('\n');
             }
 
@@ -367,7 +367,7 @@ public sealed class TextLerp
             origin = current.Equals(_track.Source, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Source
                    : current.Equals(_track.Target, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Target
                    : CharacterOrigin.Invented;
-            core = current;
+            element = current;
 
             // Punctuation rides the word: the source's decoration for the first half of this
             // element's journey, the target's for the second (docs/DESIGN.md §7).
@@ -404,7 +404,7 @@ public sealed class TextLerp
 
             // Distance-weighted pacing: each word holds the screen in proportion to how far its
             // step actually travels, so dense clusters don't rush and big leaps don't linger.
-            // Switch halfway between arrivals (the weighted generalisation of rounding).
+            // Switch halfway between arrivals (the weighted generalization of rounding).
             if (_arrival is not null)
             {
                 for (int i = _path.Count - 1; i >= 1; i--)

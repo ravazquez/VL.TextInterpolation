@@ -71,7 +71,7 @@ foreach (var (from, to, kind) in pairs)
 }
 
 Console.WriteLine();
-Console.WriteLine("nearest-neighbour spot check (top 6):");
+Console.WriteLine("nearest-neighbor spot check (top 6):");
 foreach (var probe in new[] { "night", "music", "king", "ocean" })
 {
     Console.WriteLine($"  {probe,-8} raw:      {string.Join(", ", spaceRaw.Propose(probe, 6))}");
@@ -121,7 +121,7 @@ foreach (var via in new[] { Array.Empty<string>(), new[] { "night" }, new[] { "m
     Console.WriteLine($"  via [{string.Join(", ", via)}]: {string.Join(" → ", seen)}");
 }
 
-// ── Structure: blocks & lines align at their own level; punctuation rides the word ──
+// ── Structure: blocks & lines pair at their own level; punctuation rides the word ──
 Console.WriteLine();
 Console.WriteLine("a small poem, two blocks → one block (semantic gradient):");
 {
@@ -138,8 +138,8 @@ Console.WriteLine("a small poem, two blocks → one block (semantic gradient):")
     }
 }
 
-// ── Sound gradients: Phonetic is now charted, so Gradient travels through SOUND ──
-// English-only chart: the processed en.txt (curated by PackBuilder like the packs).
+// ── Sound gradients: Phonetic has coordinates, so Gradient travels through SOUND ──
+// English only: the processed en.txt (curated by PackBuilder like the packs).
 // Drift lets the TRUE phonetic distance re-rank the on-line pool.
 Console.WriteLine();
 var enIpa = FindEnIpa();
@@ -151,10 +151,10 @@ else
 {
     sw.Restart();
     var phonetic = Phonetic.Load(new[] { new VL.Lib.IO.Path(enIpa) });
-    Console.WriteLine($"phonetic chart (en): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
+    Console.WriteLine($"phonetic (en): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
 
     // Walk is the sound-MORPH tool: the alignment-based phonetic distance makes each step a
-    // near-single-sound edit (night → nice → knife → … → love). Gradient over the chart is a
+    // near-single-sound edit (night → nice → knife → … → love). Gradient through the coordinates is a
     // different aesthetic — sound-texture DRIFT along the line.
     var soundMorph = new NavigatorOptions(Mode: TravelMode.Walk,
         BeamWidth: 16, Stride: 0.6f, MinStep: 0.02f, ProposalsPerStep: 32, StepBudget: 16, Drift: 0.15f);
@@ -194,7 +194,7 @@ static string? FindFile(string relative)
 static string Journey(ICoordinateSpace space, string from, string to, NavigatorOptions options)
 {
     if (space.CoordinatesOf(from).Count == 0 || space.CoordinatesOf(to).Count == 0)
-        return "(word not charted)";
+        return "(word has no coordinates)";
     var navigator = new Navigator(space, options);
     return string.Join(" → ", navigator.Travel(Route.Between(from, to)));
 }

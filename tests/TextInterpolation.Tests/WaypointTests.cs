@@ -5,7 +5,7 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Waypoint routing through TextLerp (docs/DESIGN.md §8): extra anchors every travelling
+/// Waypoint routing through TextLerp (docs/DESIGN.md §8): extra anchors every traveling
 /// pair must pass through, in order. Pairs that don't travel take no detour.
 /// </summary>
 public class WaypointTests

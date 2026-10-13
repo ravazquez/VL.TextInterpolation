@@ -8,7 +8,7 @@ namespace VL.TextInterpolation.Tests;
 /// Quality invariants that make "how good is a journey" measurable, for BOTH travel modes: a path
 /// must reach its endpoints, never repeat a word, take bounded steps (smoothness), and — for
 /// Gradient — visit waypoints in true progress order. Plus the pacing contract: screen time is
-/// proportional to distance travelled, not word count.
+/// proportional to distance traveled, not word count.
 /// </summary>
 public class QualityInvariantTests
 {

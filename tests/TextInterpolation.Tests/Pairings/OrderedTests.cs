@@ -4,7 +4,7 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Tests for ordered alignment (docs/DESIGN.md §2): order preserved, count mismatches
+/// Tests for ordered pairing (docs/DESIGN.md §7): order preserved, count mismatches
 /// become appear/disappear, similar units pair as lerps.
 /// </summary>
 public class OrderedTests

@@ -1,8 +1,8 @@
 namespace VL.TextInterpolation.Pairings;
 
 /// <summary>
-/// Order-preserving alignment (Needleman–Wunsch): keeps sequence order, turning count
-/// mismatches into appear/disappear tracks (docs/DESIGN.md §2). The default strategy
+/// Ordered pairing: keeps sequence order (a Needleman–Wunsch alignment), turning count
+/// mismatches into appear/disappear tracks (docs/DESIGN.md §7). The default strategy
 /// for characters and same-language text. Equal units match for free; differing units
 /// in corresponding positions prefer to pair over disappear+appear, unless the
 /// substitution cost says otherwise — pass a space's distance to pair by similarity.

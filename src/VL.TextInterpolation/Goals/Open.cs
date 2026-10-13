@@ -2,8 +2,8 @@ namespace VL.TextInterpolation.Goals;
 
 /// <summary>
 /// An open-ended goal with no destination: the navigator wanders, taking small steps
-/// shaped only by stride and affinities (docs/DESIGN.md §8). This is the §6 loop with
-/// the "remaining" term removed — proof that the target-as-scorer seam generalises.
+/// shaped only by stride and affinities (docs/DESIGN.md §8). This is the §3 walk with
+/// the "remaining" term removed — proof that the target-as-scorer seam generalizes.
 /// </summary>
 public sealed class Open : IGoal
 {

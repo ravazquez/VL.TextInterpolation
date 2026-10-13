@@ -7,7 +7,7 @@ namespace VL.TextInterpolation.Spaces;
 /// loaded files, with a bigram index for "which words sound like this one?" queries. A
 /// spelling shared by several languages (en <i>pain</i> /peɪn/, fr <i>pain</i> /pɛ̃/) keeps
 /// every reading; nothing resolves across languages and file order means nothing (readings
-/// are held in one canonical order). Scoring, proposing and charting all read the same
+/// are held in one canonical order). Scoring, proposing and coordinates all read the same
 /// readings, so they always agree. Pathfinding belongs to the Navigator.
 /// </summary>
 internal sealed class PhoneticGraph
@@ -15,11 +15,11 @@ internal sealed class PhoneticGraph
     private readonly string[] _words;            // per reading, canonical order
     private readonly string[] _languages;
     private readonly string[] _ipas;
-    private readonly PhoneticVector[] _vectors;  // per reading: the neighbour pre-filter
+    private readonly PhoneticVector[] _vectors;  // per reading: the neighbor pre-filter
     private readonly Dictionary<string, int[]> _readingsOf; // spelling → its readings
     private readonly Dictionary<string, List<int>> _bigramIndex = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, List<Neighbor>> _neighborCache = new(StringComparer.OrdinalIgnoreCase);
-    private float[][]? _coordinates; // the chart, built lazily on first Gradient use
+    private float[][]? _coordinates; // the coordinates, built lazily on first Gradient use
 
     public PhoneticGraph(IEnumerable<(string Word, string Ipa, string Language)> readings)
     {
@@ -77,7 +77,7 @@ internal sealed class PhoneticGraph
 
     /// <summary>
     /// The pronunciations a word is scored with: every reading the data has; for a word the
-    /// data lacks, the fallback transcription — so distance, proposals and the chart are
+    /// data lacks, the fallback transcription — so distance, proposals and coordinates are
     /// total, and all three use the same pronunciations.
     /// </summary>
     private IReadOnlyList<string> PronunciationsOf(string word)
@@ -100,12 +100,12 @@ internal sealed class PhoneticGraph
         return best;
     }
 
-    // ── The chart (docs/DESIGN.md §2): sequence-aware feature-bigram coordinates per reading ──
+    // ── The coordinates (docs/DESIGN.md §2): sequence-aware feature-bigram coordinates per reading ──
 
     /// <summary>The coordinate of reading <paramref name="index"/> (see <see cref="PhoneticCoordinate"/>).</summary>
     public float[] CoordinateAt(int index) => Coordinates[index];
 
-    /// <summary>One coordinate per reading; a word the data lacks is charted by its fallback transcription (the chart is total).</summary>
+    /// <summary>One coordinate per reading; a word the data lacks gets coordinates from its fallback transcription (every word has coordinates).</summary>
     public IReadOnlyList<float[]> CoordinatesOf(string word)
     {
         if (string.IsNullOrWhiteSpace(word)) return Array.Empty<float[]>();

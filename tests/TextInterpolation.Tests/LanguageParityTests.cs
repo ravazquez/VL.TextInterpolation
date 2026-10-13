@@ -33,7 +33,7 @@ public class LanguageParityTests
         for (int i = 0; i < space.Elements.Count; i += step)
             Assert.Equal(lang, Assert.Single(space.LanguagesOf(space.Elements[i])));
 
-        // …meaning is alive (neighbours exist)…
+        // …meaning is alive (neighbors exist)…
         Assert.Contains(space.Elements.Take(50), w => space.Propose(w, 5).Any());
 
         // …and a journey runs, all within this language.
@@ -59,9 +59,9 @@ public class LanguageParityTests
         for (int i = 0; i < space.Elements.Count; i += step)
             Assert.Equal(lang, Assert.Single(space.LanguagesOf(space.Elements[i])));
 
-        // …sound is alive (neighbours exist, distances are sane)…
+        // …sound is alive (neighbors exist, distances are sane)…
         string? proposer = space.Elements.Take(50).FirstOrDefault(w => space.Propose(w, 5).Any());
-        Assert.True(proposer is not null, $"{lang}: no word among the first 50 has a sound neighbour");
+        Assert.True(proposer is not null, $"{lang}: no word among the first 50 has a sound neighbor");
         Assert.InRange(space.Distance(proposer!, space.Propose(proposer!, 1).First()), 0f, 0.99f);
 
         // …and a journey runs, all within this language.

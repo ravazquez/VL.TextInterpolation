@@ -3,12 +3,12 @@ namespace VL.TextInterpolation.Spaces;
 /// <summary>
 /// The sequence-aware phonetic coordinate (docs/DESIGN.md §2, §15): each adjacent phoneme
 /// pair becomes an interleaved feature bigram — the first phoneme's features land in the
-/// even slots, the second's in the odd slots — summed over the word and normalised. Order
+/// even slots, the second's in the odd slots — summed over the word and normalized. Order
 /// lives in the interleaving (/naɪt/ and /daɪn/ share sounds but not bigrams), rhyme and
 /// alliteration surface as shared boundary bigrams (weighted up: first and last sounds
 /// carry the most perceptual salience). After Parrish, "Poetic Sound Similarity Vectors
 /// Using Phonetic Features" (AIIDE 2017). This is the CHART (what Gradient travels);
-/// the compact <see cref="PhoneticVector"/> stays as the neighbour-search prefilter.
+/// the compact <see cref="PhoneticVector"/> stays as the neighbor-search prefilter.
 /// </summary>
 internal static class PhoneticCoordinate
 {

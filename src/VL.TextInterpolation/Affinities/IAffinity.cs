@@ -11,7 +11,7 @@ namespace VL.TextInterpolation.Affinities;
 /// prefer-a-language. "Prefer a language" is just an affinity, not a special mode.
 /// Scale note: the penalty joins a different score per mode — Walk adds it to
 /// Stride·distance², Gradient to the raw step distance — so one weight can bite
-/// differently across modes. A shared normalisation is an open tuning item
+/// differently across modes. A shared normalization is an open tuning item
 /// (docs/DESIGN.md §3); calibrate weights per mode for now.
 /// </remarks>
 public interface IAffinity

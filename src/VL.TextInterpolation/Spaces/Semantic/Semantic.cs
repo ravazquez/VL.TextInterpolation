@@ -4,13 +4,13 @@ using VLPath = VL.Lib.IO.Path;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// The meaning sense: closeness is semantic similarity via cross-lingual word embeddings
+/// Semantic: closeness by meaning — semantic similarity via cross-lingual word embeddings
 /// (docs/DESIGN.md §11). <see cref="Distance"/> is cosine distance between word vectors and
 /// <see cref="Propose"/> returns the nearest words by meaning — so a journey crosses languages
 /// by meaning (e.g. amor → amour → amore → love) when the embeddings share one space. Backed by
-/// a <see cref="WordVectors"/> store (e.g. a ConceptNet Numberbatch subset). Sibling to Phonetic
-/// (sound), Orthographic (spelling), and Glyph (appearance); deep-mixable with all of them.
-/// A charted space (<see cref="ICoordinateSpace"/>): every word has a coordinate, which is what
+/// a <see cref="WordVectors"/> store (e.g. a ConceptNet Numberbatch subset). Siblings:
+/// <see cref="Orthographic"/> (spelling), <see cref="Visual"/> (look), <see cref="Phonetic"/> (sound);
+/// mixable with all of them. A coordinate space (<see cref="ICoordinateSpace"/>): every word has a coordinate, which is what
 /// lets a navigator in <see cref="TravelMode.Gradient"/> follow the straight meaning-line A → B.
 /// </summary>
 public sealed class Semantic : ICoordinateSpace, ILanguageAware
@@ -22,7 +22,7 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
 
     /// <summary>
     /// Creates the space over a word-embedding store. For large vocabularies it builds an
-    /// approximate nearest-neighbour index ("preprocess the dictionary") so per-query Propose stays
+    /// approximate nearest-neighbor index ("preprocess the vocabulary") so per-query Propose stays
     /// fast (interactive); small stores use exact search.
     /// </summary>
     public Semantic(WordVectors vectors, bool buildIndex = true)
@@ -51,13 +51,13 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
         return languages is { Count: > 0 } ? space.ForLanguages(languages.ToArray()) : space;
     }
 
-    /// <summary>The underlying embedding store. Its <see cref="WordVectors.Words"/> feed the orthographic/glyph spaces when blending senses.</summary>
+    /// <summary>The underlying embedding store. Its <see cref="WordVectors.Words"/> feed Orthographic and Visual when spaces are mixed.</summary>
     public WordVectors Vectors => _vectors;
 
     /// <summary>
     /// The same meaning-space restricted to the given languages: a new space whose store
     /// contains only those languages' words (same vectors, same quality — a selection, not a
-    /// different dictionary). Selecting which languages a journey engages with is fundamental:
+    /// different vocabulary). Selecting which languages a journey engages with is fundamental:
     /// an ["en"] selection gives monolingual journeys, ["es","en"] a two-language crossing —
     /// from one multilingual pack. Journeys cannot leak into unselected languages, because
     /// their words are simply not in the space.
@@ -95,7 +95,7 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
         => (_index is not null ? _index.Nearest(element, count) : _vectors.Nearest(element, count))
             .Select(n => n.Word);
 
-    // ── ICoordinateSpace: the chart that enables TravelMode.Gradient ──
+    // ── ICoordinateSpace: the coordinates that enable TravelMode.Gradient ──
 
     /// <inheritdoc />
     public int Dimensions => _vectors.Dim;

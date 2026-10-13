@@ -5,7 +5,7 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// The payoff (docs/DESIGN.md §5–6): two senses combined in one navigator. The core proof
+/// The payoff (docs/DESIGN.md §5–6): two spaces combined in one navigator. The key proof
 /// is that the mixed distance is the weighted blend of the spaces — the spaces vote together
 /// on each step, rather than running separately. Real data: the English pronunciation file,
 /// and its vocabulary for spelling.
@@ -37,7 +37,7 @@ public class DeepMixTests
         var even = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 1f, 1f });
         Assert.True(Math.Abs(even.Distance("cat", "dog") - (o + f) / 2f) < 1e-4f);
 
-        // At the extremes, a single sense wins — that's the fader.
+        // At the extremes, a single space wins — that's the weight.
         var orthoOnly = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 1f, 0f });
         var phoneticOnly = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 0f, 1f });
         Assert.True(Math.Abs(orthoOnly.Distance("cat", "dog") - o) < 1e-4f);

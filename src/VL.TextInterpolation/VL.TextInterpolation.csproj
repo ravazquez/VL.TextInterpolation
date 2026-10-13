@@ -25,7 +25,7 @@
     
     <!-- Generate XML docs for VL tooltips -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Don't nag about undocumented engine/dictionary internals -->
+    <!-- Don't nag about undocumented engine internals -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     
     <!-- Root namespace following VL conventions -->

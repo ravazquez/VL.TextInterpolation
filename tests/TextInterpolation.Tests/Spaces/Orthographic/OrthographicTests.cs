@@ -5,8 +5,8 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Orthographic backed by the dictionary system (docs/DESIGN.md §11): proposals come
-/// from the dictionary's indexed GetNeighbors; the word-list constructor builds the index.
+/// Orthographic over a vocabulary (docs/DESIGN.md §2): proposals are the vocabulary's words a
+/// few letter edits away, found through an index the constructor builds once.
 /// </summary>
 public class OrthographicTests
 {
@@ -17,18 +17,18 @@ public class OrthographicTests
     };
 
     [Fact]
-    public void Proposes_dictionary_neighbours_within_edit_distance()
+    public void Proposes_vocabulary_neighbors_within_edit_distance()
     {
         var space = new Orthographic(Ladder);
-        var neighbours = space.Propose("cat", 20).ToList();
+        var neighbors = space.Propose("cat", 20).ToList();
 
-        Assert.Contains("cot", neighbours);       // one edit
-        Assert.Contains("cap", neighbours);       // one edit
-        Assert.DoesNotContain("dog", neighbours); // three edits away
+        Assert.Contains("cot", neighbors);       // one edit
+        Assert.Contains("cap", neighbors);       // one edit
+        Assert.DoesNotContain("dog", neighbors); // three edits away
     }
 
     [Fact]
-    public void MaxEditDistance_widens_the_neighbourhood()
+    public void MaxEditDistance_widens_the_neighborhood()
     {
         var vocab = new[] { "cat", "cost" }; // cat → cost is two edits
 
@@ -40,7 +40,7 @@ public class OrthographicTests
     }
 
     [Fact]
-    public void Lerps_through_a_dictionary_backed_space()
+    public void Lerps_through_a_vocabulary()
     {
         var space = new Orthographic(Ladder);
         var lerp = new TextLerp("cat", "dog", new Navigator(space));
@@ -51,9 +51,8 @@ public class OrthographicTests
     }
 
     [Fact]
-    public void Word_list_constructor_builds_an_index()
+    public void The_constructor_indexes_the_vocabulary()
     {
-        // The IEnumerable<string> overload should wrap the words in an indexed dictionary.
         var space = new Orthographic(Ladder);
         Assert.Contains("cot", space.Propose("cat", 20));
     }

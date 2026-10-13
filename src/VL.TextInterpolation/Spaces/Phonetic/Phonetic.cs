@@ -4,17 +4,18 @@ using VLPath = VL.Lib.IO.Path;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// The sound sense: closeness is phonetic similarity via IPA (docs/DESIGN.md §2). The exact
+/// Phonetic: closeness by sound — phonetic similarity via IPA (docs/DESIGN.md §2). The exact
 /// mirror of <see cref="Semantic"/>: one <see cref="Load"/> over a spread of per-language
 /// pronunciation files (built by PackBuilder with the same curation as the semantic packs),
 /// combined symmetrically — a spelling shared by several languages keeps every reading, load
 /// order means nothing, and <see cref="LanguagesOf"/> reports each word's full set of
-/// languages. <see cref="Distance"/>, <see cref="Propose"/> and the chart read the same
-/// readings, so a proposed neighbour is always scored by the pronunciations that proposed it.
-/// A charted space (<see cref="ICoordinateSpace"/>): every reading has a phonetic-feature
+/// languages. <see cref="Distance"/>, <see cref="Propose"/> and the coordinates read the same
+/// readings, so a proposed neighbor is always scored by the pronunciations that proposed it.
+/// A coordinate space (<see cref="ICoordinateSpace"/>): every reading has a phonetic-feature
 /// coordinate, so <see cref="TravelMode.Gradient"/> follows the line through SOUND. Words the
-/// data lacks are scored and charted by a letter-to-sound fallback (the chart is total), but
-/// only loaded words are ever proposed. Sibling to Orthographic, Glyph and Semantic.
+/// data lacks are scored and placed by a letter-to-sound fallback (every word has coordinates),
+/// but only loaded words are ever proposed. Siblings: <see cref="Orthographic"/> (spelling),
+/// <see cref="Visual"/> (look), <see cref="Semantic"/> (meaning).
 /// </summary>
 public sealed class Phonetic : ICoordinateSpace, ILanguageAware
 {
@@ -67,7 +68,7 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
     /// <inheritdoc />
     public IReadOnlyList<string> LanguagesOf(string element) => _graph.LanguagesOf((element ?? string.Empty).Trim());
 
-    // ── ICoordinateSpace: the chart that enables TravelMode.Gradient through sound ──
+    // ── ICoordinateSpace: the coordinates that enable TravelMode.Gradient through sound ──
 
     /// <inheritdoc />
     public int Dimensions => PhoneticCoordinate.Dimensions;

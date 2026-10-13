@@ -21,7 +21,7 @@ public class PhoneticTests
         // English pain /peɪn/ and French pain /pɛ̃/: both readings, both languages.
         Assert.Equal(new[] { "en", "fr" }, space.LanguagesOf("pain").OrderBy(l => l, StringComparer.Ordinal));
         Assert.Equal(2, space.CoordinatesOf("pain").Count);
-        Assert.Equal(2, space.Elements.Count(w => w == "pain")); // one chart entry per reading
+        Assert.Equal(2, space.Elements.Count(w => w == "pain")); // one coordinate entry per reading
 
         Assert.Equal(new[] { "en" }, space.LanguagesOf("night"));
         Assert.Equal(new[] { "fr" }, space.LanguagesOf("nuit"));

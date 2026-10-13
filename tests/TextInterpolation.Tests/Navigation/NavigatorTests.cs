@@ -61,14 +61,14 @@ public class NavigatorTests
     }
 
     [Fact]
-    public void WordGoal_epsilon_widens_what_counts_as_arrived()
+    public void A_fixed_goals_epsilon_widens_what_counts_as_arrived()
     {
         var nav = LadderNavigator();
 
         var exact = nav.TravelLeg("cat", new Fixed("dog"));
         var loose = nav.TravelLeg("cat", new Fixed("dog", epsilon: 0.7f)); // "cot" already counts as arrived
 
-        // A loose goal is reached from a near-miss word, so the leg ends sooner (the anchor is
+        // A loose goal is reached from a near-miss word, so the leg ends sooner (the target is
         // still appended for graceful arrival).
         Assert.True(loose.Count < exact.Count,
             $"epsilon should shorten the leg: {string.Join(" → ", loose)} vs {string.Join(" → ", exact)}");
@@ -76,7 +76,7 @@ public class NavigatorTests
     }
 
     [Fact]
-    public void Wanderer_walks_without_a_target()
+    public void An_open_goal_wanders_without_a_target()
     {
         var nav = LadderNavigator(new NavigatorOptions(StepBudget: 6));
         var path = nav.TravelLeg("cat", new Open());

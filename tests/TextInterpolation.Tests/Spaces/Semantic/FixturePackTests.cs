@@ -21,7 +21,7 @@ public class FixturePackTests : IDisposable
     }
 
     // Two languages laid out on an arc, aligned pairwise: each en word has an es twin
-    // right next to it, and consecutive concepts are neighbours — journeys can advance
+    // right next to it, and consecutive concepts are neighbors — journeys can advance
     // through either language.
     private static WordVectors FixtureStore()
     {

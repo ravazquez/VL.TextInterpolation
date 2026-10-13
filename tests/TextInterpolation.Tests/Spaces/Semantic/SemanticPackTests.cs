@@ -12,12 +12,12 @@ public class SemanticPackTests
     private static WordVectors Clustered(int n, int dim, int groups, int seed)
     {
         var rng = new Random(seed);
-        var centres = new float[groups][];
+        var centers = new float[groups][];
         for (int g = 0; g < groups; g++)
         {
             var c = new float[dim];
             for (int d = 0; d < dim; d++) c[d] = (float)(rng.NextDouble() * 2 - 1);
-            centres[g] = c;
+            centers[g] = c;
         }
 
         var store = new WordVectors();
@@ -25,7 +25,7 @@ public class SemanticPackTests
         {
             int g = rng.Next(groups);
             var v = new float[dim];
-            for (int d = 0; d < dim; d++) v[d] = centres[g][d] + (float)(rng.NextDouble() * 0.2 - 0.1);
+            for (int d = 0; d < dim; d++) v[d] = centers[g][d] + (float)(rng.NextDouble() * 0.2 - 0.1);
             store.Add($"w{i}", v);
         }
         return store;
@@ -45,7 +45,7 @@ public class SemanticPackTests
 
             Assert.Equal(vectors.Count, loadedVectors.Count);
 
-            // Distances and nearest neighbours match exactly across a sample of words.
+            // Distances and nearest neighbors match exactly across a sample of words.
             var rng = new Random(99);
             for (int t = 0; t < 20; t++)
             {

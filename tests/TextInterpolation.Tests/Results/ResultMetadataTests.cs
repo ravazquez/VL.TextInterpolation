@@ -8,8 +8,8 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// The per-character metadata a renderer consumes (docs/DESIGN.md §10, §13): character origins tell
-/// where each glyph came from, and behaviors write each element's LOCAL progress into its characters —
-/// exactly the per-glyph instance data a shader needs.
+/// where each character came from, and behaviors write each element's LOCAL progress into its characters —
+/// exactly the per-character instance data a shader needs.
 /// </summary>
 public class ResultMetadataTests
 {

@@ -1,17 +1,17 @@
 namespace VL.TextInterpolation.Pairings;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// The alignment component (docs/DESIGN.md §2). Its only job is to pair source units
+// Pairing (docs/DESIGN.md §7). Its only job is to pair source units
 // with target units and emit tracks. It runs at every granularity — the units are
 // just strings (characters, words, lines). A track is a journey with possibly-empty
 // endpoints, so paired / appear / disappear are one shape, not three special cases.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// One slot in an alignment: a journey between a source unit and a target unit, either
+/// One track of a pairing: a journey between a source unit and a target unit, either
 /// of which may be absent. A paired track has both; an appearing unit has no source; a
 /// disappearing unit has no target. Positions are the unit's index in its own sequence
-/// (-1 when absent) and interpolate for reorder / collapse (docs/DESIGN.md §2).
+/// (-1 when absent) and interpolate for reorder / collapse (docs/DESIGN.md §7).
 /// </summary>
 /// <param name="Source">The source unit, or null if this unit is appearing.</param>
 /// <param name="Target">The target unit, or null if this unit is disappearing.</param>

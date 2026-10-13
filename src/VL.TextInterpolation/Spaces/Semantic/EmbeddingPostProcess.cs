@@ -6,14 +6,14 @@ namespace VL.TextInterpolation.Spaces;
 /// Effective Postprocessing for Word Representations" (ICLR 2018): word vectors share a
 /// large common mean and a few dominant directions; because of them, the straight line
 /// between two words bends toward the frequent/generic middle of the vocabulary. Removing
-/// the mean and the top principal components spreads the space out — nearest neighbours
+/// the mean and the top principal components spreads the space out — nearest neighbors
 /// sharpen and mid-path picks in Gradient travel stop collapsing onto hub words.
 /// </summary>
 public static class EmbeddingPostProcess
 {
     /// <summary>
     /// Mean-centers the store and removes its top <paramref name="components"/> principal
-    /// components, in place, then re-normalises (the paper suggests ~dim/100, i.e. 3 for
+    /// components, in place, then re-normalizes (the paper suggests ~dim/100, i.e. 3 for
     /// 300-dim vectors). Deterministic. Apply BEFORE building the index; distances measured
     /// after the transform live in a sharper space and are not comparable to raw ones.
     /// </summary>
@@ -56,7 +56,7 @@ public static class EmbeddingPostProcess
             }
         }
 
-        // 3. Re-normalise (cosine assumes unit rows). Rows that collapsed to ~zero stay zero.
+        // 3. Re-normalize (cosine assumes unit rows). Rows that collapsed to ~zero stay zero.
         for (int i = 0; i < n; i++)
         {
             var row = vectors.RawVector(i);

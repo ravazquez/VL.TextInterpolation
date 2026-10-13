@@ -138,7 +138,7 @@ public class ParameterEffectTests
     [Fact]
     public void ProposalsPerStep_shapes_the_walk_graph()
     {
-        // Gaps grow along the arc, so each word's single nearest neighbour is its predecessor:
+        // Gaps grow along the arc, so each word's single nearest neighbor is its predecessor:
         // with 1 proposal per step the walk dead-ends immediately; with more, it chains through.
         int[] angles = { 0, 4, 10, 18, 28, 40, 54, 70, 88 };
         var v = new WordVectors();

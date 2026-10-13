@@ -6,20 +6,20 @@ namespace VL.TextInterpolation.Tests;
 /// <summary>
 /// The IVF index (docs/DESIGN.md §13): preprocess the vectors once, then fast approximate nearest
 /// lookups. Verified against exact search on clustered synthetic data (recall) — embeddings have
-/// cluster structure, so the index recovers most true neighbours.
+/// cluster structure, so the index recovers most true neighbors.
 /// </summary>
 public class IvfIndexTests
 {
-    // Clustered synthetic vectors: G blobs, each point = blob centre + small noise.
+    // Clustered synthetic vectors: G blobs, each point = blob center + small noise.
     private static WordVectors Clustered(int n, int dim, int groups, int seed)
     {
         var rng = new Random(seed);
-        var centres = new float[groups][];
+        var centers = new float[groups][];
         for (int g = 0; g < groups; g++)
         {
             var c = new float[dim];
             for (int d = 0; d < dim; d++) c[d] = (float)(rng.NextDouble() * 2 - 1);
-            centres[g] = c;
+            centers[g] = c;
         }
 
         var store = new WordVectors();
@@ -27,7 +27,7 @@ public class IvfIndexTests
         {
             int g = rng.Next(groups);
             var v = new float[dim];
-            for (int d = 0; d < dim; d++) v[d] = centres[g][d] + (float)(rng.NextDouble() * 0.2 - 0.1);
+            for (int d = 0; d < dim; d++) v[d] = centers[g][d] + (float)(rng.NextDouble() * 0.2 - 0.1);
             store.Add($"w{i}", v);
         }
         return store;

@@ -7,7 +7,7 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// The pieces working TOGETHER (docs/DESIGN.md §6, §5): three senses blended in one navigator,
+/// The pieces working TOGETHER (docs/DESIGN.md §6, §5): three spaces mixed in one navigator,
 /// behaviors stacked, and a full pipeline — multilingual gradient + behavior + result metadata —
 /// in a single lerp.
 /// </summary>
@@ -28,18 +28,18 @@ public class CombinationTests
     }
 
     [Fact]
-    public void Three_senses_blend_into_one_mixed_distance()
+    public void Three_spaces_blend_into_one_mixed_distance()
     {
         var semantic = Meaning();
         var ortho = new Orthographic(Vocab);
-        var glyph = new Visual(Vocab);
+        var visual = new Visual(Vocab);
 
         var nav = new Navigator(
-            new ISpace[] { semantic, ortho, glyph }, new[] { 0.5f, 0.3f, 0.2f });
+            new ISpace[] { semantic, ortho, visual }, new[] { 0.5f, 0.3f, 0.2f });
 
         float expected = 0.5f * semantic.Distance("cat", "dog")
                        + 0.3f * ortho.Distance("cat", "dog")
-                       + 0.2f * glyph.Distance("cat", "dog");
+                       + 0.2f * visual.Distance("cat", "dog");
         Assert.Equal(expected, nav.Distance("cat", "dog"), precision: 4);
     }
 

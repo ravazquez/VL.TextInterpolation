@@ -8,7 +8,7 @@ namespace VL.TextInterpolation.Results;
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// A piece of result metadata injected by a space, mixer, or the navigator. Components
+/// A piece of result metadata injected by whatever produced it (a space or the navigator). Components
 /// are retrieved by their concrete type from a <see cref="TextResult"/>.
 /// </summary>
 public interface IResultComponent

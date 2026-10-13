@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Affinities;
 /// Length: prefers words of a certain length (docs/DESIGN.md §4). <see cref="Value"/> is the
 /// length it likes best, in letters; a word's penalty is how far its length is from it,
 /// relative to the longer of the two (0 = exactly that long, toward 1 = far off). A small Value
-/// keeps journeys to short words; a large one favours long words.
+/// keeps journeys to short words; a large one favors long words.
 /// </summary>
 public sealed class Length : IAffinity
 {

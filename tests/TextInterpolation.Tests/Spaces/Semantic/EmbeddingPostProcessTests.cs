@@ -94,7 +94,7 @@ public class EmbeddingPostProcessTests
         EmbeddingPostProcess.AllButTheTop(new WordVectors()); // no throw
 
         var store = AnisotropicStore(n: 50, dim: 8, seed: 1);
-        EmbeddingPostProcess.AllButTheTop(store, components: 0); // mean-center + renormalise only
+        EmbeddingPostProcess.AllButTheTop(store, components: 0); // mean-center + renormalize only
         Assert.True(store.Contains("w0"));
         Assert.InRange(store.Distance("w0", "w1"), 0f, 1f);
     }

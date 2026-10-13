@@ -3,15 +3,15 @@ using System.Globalization;
 namespace VL.TextInterpolation.Pairings;
 
 /// <summary>
-/// The structural side of alignment (docs/DESIGN.md §7): text is a unit hierarchy —
+/// The structural side of pairing (docs/DESIGN.md §7): text is a unit hierarchy —
 /// blocks (paragraphs separated by blank lines) → lines → elements. Structure is
-/// alignment's job, not the spaces': no space lays out paragraphs, so granularity stays
+/// pairing's job, not the spaces': no space lays out paragraphs, so granularity stays
 /// at the element level and the levels above are parsed, paired, and reassembled here.
 /// </summary>
 internal static class TextStructure
 {
     /// <summary>
-    /// Parses text into blocks of lines. Line endings are normalised (CRLF/CR → LF);
+    /// Parses text into blocks of lines. Line endings are normalized (CRLF/CR → LF);
     /// whitespace-only lines separate blocks and are not themselves content.
     /// </summary>
     public static List<List<string>> Parse(string text)
@@ -36,7 +36,7 @@ internal static class TextStructure
     }
 
     /// <summary>
-    /// Similarity cost for pairing structural units (blocks, lines): normalised edit
+    /// Similarity cost for pairing structural units (blocks, lines): normalized edit
     /// distance over the first <paramref name="cap"/> characters — cheap, and plenty to
     /// decide which lines correspond. 0 = identical, 1 = unrelated.
     /// </summary>
@@ -64,16 +64,16 @@ internal static class TextStructure
     }
 
     /// <summary>
-    /// Splits a token into leading decoration, core, and trailing decoration
+    /// Splits a token into its element and the decoration around it (leading, trailing)
     /// (docs/DESIGN.md §7): punctuation is not an element — no space can lay it out — it is
-    /// typography riding on a unit. The core is what journeys; word-internal marks
-    /// (apostrophes, hyphens, combining marks) stay inside the core. A token that is all
-    /// decoration (an em-dash, an emoji) is its own core.
+    /// typography riding on a unit. The element is what journeys; word-internal marks
+    /// (apostrophes, hyphens, combining marks) stay inside the element. A token that is all
+    /// decoration (an em-dash, an emoji) is its own element.
     /// </summary>
-    public static (string Prefix, string Core, string Suffix) SplitDecoration(string token)
+    public static (string Prefix, string Element, string Suffix) SplitDecoration(string token)
     {
         int start = 0;
-        while (start < token.Length && !IsCore(token, start))
+        while (start < token.Length && !IsElement(token, start))
             start += char.IsSurrogatePair(token, start) ? 2 : 1;
 
         if (start >= token.Length)
@@ -83,14 +83,14 @@ internal static class TextStructure
         while (end > start)
         {
             int at = end - 1 > start && char.IsSurrogatePair(token, end - 2) ? end - 2 : end - 1;
-            if (IsCore(token, at)) break;
+            if (IsElement(token, at)) break;
             end = at;
         }
 
         return (token[..start], token[start..end], token[end..]);
     }
 
-    private static bool IsCore(string s, int index)
+    private static bool IsElement(string s, int index)
     {
         if (char.IsLetterOrDigit(s, index)) return true;
         // Combining marks belong to the letter before them, never to the decoration.

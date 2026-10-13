@@ -5,7 +5,7 @@ using VL.TextInterpolation.Spaces;
 // language, the data the runtime loads — with ONE curation shared by every space (frequency cut
 // + lemma filter + that language's blocklist — word quality is a DATA decision):
 //   • semantic: one pass over the Numberbatch source (plain or the published .gz), every
-//     (spelling, language) reading kept, each pack's nearest-neighbour index → {lang}.sempack
+//     (spelling, language) reading kept, each pack's nearest-neighbor index → {lang}.sempack
 //   • phonetic: each language's pronunciation source (ipa-dict or WikiPron), cleaned the same
 //     way for every language, one reading per word → {lang}.txt (word<TAB>/ipa/<TAB>lang)
 // Languages are an unordered selection: nothing about one language depends on another or on
@@ -139,7 +139,7 @@ foreach (var lang in langs)
                 Console.WriteLine($"  [{lang}] note: wordlist yields only {beforeLemma:N0} usable words — below --top {top:N0}; a longer frequency list would widen the vocabulary");
 
             // Lemma filter: drop words that are inflected forms of ANOTHER word (kittens, yelled,
-            // colours...; irregulars like mice/went too). A word that is ALSO a lemma in its own
+            // colors...; irregulars like mice/went too). A word that is ALSO a lemma in its own
             // right stays — e.g. German "Feuer" (noun) is a form of "feuern" (verb) but must survive.
             var lemmaFile = lemmaDir is not null ? Path.Combine(lemmaDir, $"lemmatization-{lang}.txt") : null;
             if (lemmaFile is not null && File.Exists(lemmaFile))

@@ -5,38 +5,38 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Phonetic as a charted space (ICoordinateSpace): sound gets Gradient travel.
+/// Phonetic as a coordinate space (ICoordinateSpace): sound gets Gradient travel.
 /// Runs on the real English pronunciation file.
 /// </summary>
 public class PhoneticGradientTests
 {
     [Fact]
-    public void Phonetic_space_is_charted()
+    public void Phonetic_space_has_coordinates()
     {
         var space = RealData.Sound("en");
         Assert.IsAssignableFrom<ICoordinateSpace>(space);
         Assert.Equal(PhoneticCoordinate.Dimensions, space.Dimensions);
-        Assert.True(space.Elements.Count > 10_000, $"only {space.Elements.Count} charted words");
+        Assert.True(space.Elements.Count > 10_000, $"only {space.Elements.Count} words with coordinates");
     }
 
     [Fact]
-    public void The_chart_hears_order_not_just_ingredients()
+    public void The_coordinates_hear_order_not_just_ingredients()
     {
-        // /naɪt/ and /taɪn/ contain the same sounds in reverse; a bag-of-classes chart calls
-        // them identical, the sequence-aware chart must not.
+        // /naɪt/ and /taɪn/ contain the same sounds in reverse; bag-of-classes coordinates call
+        // them identical, the sequence-aware coordinates must not.
         var night = PhoneticCoordinate.Of("naɪt");
         var reversed = PhoneticCoordinate.Of("taɪn");
         var same = PhoneticCoordinate.Of("naɪt");
 
         Assert.Equal(night, same); // deterministic
         float apart = Euclidean(night, reversed);
-        Assert.True(apart > 0.2f, $"reversed word should sit elsewhere on the chart (distance {apart:F3})");
+        Assert.True(apart > 0.2f, $"reversed word should sit elsewhere in coordinates (distance {apart:F3})");
 
         // A rhyme (light /laɪt/) sits nearer to night than an unrelated word (fog /fɑɡ/).
         var light = PhoneticCoordinate.Of("laɪt");
         var fog = PhoneticCoordinate.Of("fɑɡ");
         Assert.True(Euclidean(night, light) < Euclidean(night, fog),
-            "a rhyme should be nearer on the chart than an unrelated word");
+            "a rhyme should be nearer in coordinates than an unrelated word");
     }
 
     [Fact]
@@ -45,13 +45,13 @@ public class PhoneticGradientTests
         // ночь /notɕ/, щи /ɕːi/, мыл /mɨɫ/, мыть /mɨtʲ/ — the Russian inventory
         // (alveolo-palatals, ɨ, velarized l, palatalization) must produce real features.
         var notch = PhoneticCoordinate.Of("notɕ");
-        Assert.True(notch.Sum() > 0, "Russian affricate word should chart");
+        Assert.True(notch.Sum() > 0, "Russian affricate word should get coordinates");
 
         var shchi = PhoneticCoordinate.Of("ɕːi");
         Assert.True(shchi.Sum() > 0, "ɕ should count as a fricative");
 
         var myl = PhoneticCoordinate.Of("mɨɫ");
-        Assert.True(myl.Sum() > 0, "ɨ and ɫ should chart");
+        Assert.True(myl.Sum() > 0, "ɨ and ɫ should get coordinates");
 
         // Palatalization is a small difference, not a chasm and not junk:
         // мыть /mɨtʲ/ vs мыт /mɨt/ nearly identical; both far from /sok/.
@@ -69,7 +69,7 @@ public class PhoneticGradientTests
     }
 
     [Fact]
-    public void The_chart_is_total_data_words_and_unknown_words_alike()
+    public void Every_word_has_coordinates_data_words_and_unknown_words_alike()
     {
         var space = RealData.Sound("en");
         Assert.Empty(space.LanguagesOf("zzyzx")); // precondition: not in the data
@@ -84,7 +84,7 @@ public class PhoneticGradientTests
     }
 
     [Fact]
-    public void Coordinates_agree_with_the_chart_index()
+    public void Coordinates_agree_with_the_coordinate_index()
     {
         var space = RealData.Sound("en");
         for (int i = 0; i < space.Elements.Count; i += space.Elements.Count / 500)
@@ -107,7 +107,7 @@ public class PhoneticGradientTests
         Assert.Equal("cat", path[0]);
         Assert.Equal("dog", path[^1]);
         Assert.True(path.Count >= 3, $"expected sound waypoints, got: {string.Join(" → ", path)}");
-        // Every waypoint is a real loaded word (the chart only proposes data words).
+        // Every waypoint is a real loaded word (only loaded words are proposed).
         for (int i = 1; i < path.Count - 1; i++)
             Assert.Contains(path[i], space.Elements);
         // No repeats.
@@ -115,9 +115,9 @@ public class PhoneticGradientTests
     }
 
     [Fact]
-    public void Gradient_reaches_an_uncharted_endpoint_via_the_total_chart()
+    public void Gradient_reaches_an_unknown_endpoint_through_its_fallback_coordinates()
     {
-        // "zarg" is not in the data; the fallback transcription still charts it,
+        // "zarg" is not in the data; the fallback transcription still gives it coordinates,
         // so the gradient must plan rather than throw or degenerate.
         var space = RealData.Sound("en");
         Assert.Empty(space.LanguagesOf("zarg"));

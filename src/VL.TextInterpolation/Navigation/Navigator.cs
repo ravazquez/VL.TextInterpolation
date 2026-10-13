@@ -4,10 +4,10 @@ using VL.TextInterpolation.Spaces;
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
-/// Travels between real words through one or more spaces (docs/DESIGN.md §6). The navigator owns
-/// the step-vs-progress balance; spaces only supply distances/proposals (and, when charted,
+/// Travels between real words through one or more spaces (docs/DESIGN.md §3). The navigator owns
+/// the step-vs-progress balance; spaces only supply distances/proposals (and, when they have them,
 /// coordinates), affinities only re-rank. Two <see cref="TravelMode"/>s: <b>Walk</b> steps
-/// neighbour-to-neighbour scored by the mixed distance; <b>Gradient</b> follows the straight line
+/// neighbor-to-neighbor scored by the mixed distance; <b>Gradient</b> follows the straight line
 /// through an <see cref="ICoordinateSpace"/>'s coordinates and picks the elements along it.
 /// </summary>
 public sealed class Navigator
@@ -16,7 +16,7 @@ public sealed class Navigator
     private readonly IReadOnlyList<WeightedAffinity> _affinities;
     private readonly NavigatorOptions _options;
     private readonly float _totalSpaceWeight;
-    private readonly ICoordinateSpace? _chart; // highest-weighted coordinate space (gradient axis provider)
+    private readonly ICoordinateSpace? _coordinateSpace; // highest-weighted coordinate space (gradient axis provider)
 
     /// <summary>Creates a navigator over one or more weighted spaces and optional weighted affinities.</summary>
     public Navigator(
@@ -40,13 +40,13 @@ public sealed class Navigator
             if (space.Granularity != Granularity)
                 throw new ArgumentException("All spaces in a navigator must share one granularity.", nameof(spaces));
 
-        _chart = spaces
+        _coordinateSpace = spaces
             .Where(s => s.Space is ICoordinateSpace)
             .OrderByDescending(s => s.Weight)
             .Select(s => (ICoordinateSpace)s.Space)
             .FirstOrDefault();
 
-        if (_options.Mode == TravelMode.Gradient && _chart is null)
+        if (_options.Mode == TravelMode.Gradient && _coordinateSpace is null)
             throw new ArgumentException(
                 "Gradient mode needs at least one space with coordinates (an ICoordinateSpace, e.g. Semantic). " +
                 "Use TravelMode.Walk for distance-only spaces.", nameof(options));
@@ -79,7 +79,7 @@ public sealed class Navigator
     /// <summary>The weighted spaces this navigator travels through.</summary>
     public IReadOnlyList<WeightedSpace> Spaces => _spaces;
 
-    /// <summary>The mixed distance: the weighted average of each space's distance (docs/DESIGN.md §5).</summary>
+    /// <summary>The mixed distance: the weighted average of each space's distance (docs/DESIGN.md §6).</summary>
     public float Distance(string a, string b)
     {
         float sum = 0f;
@@ -115,19 +115,19 @@ public sealed class Navigator
 
     /// <summary>
     /// Travels a single leg from <paramref name="from"/> toward <paramref name="goal"/>, using
-    /// the configured <see cref="TravelMode"/>. Gradient handles targeted legs whose endpoints are
-    /// charted; everything else (uncharted endpoints, an open-ended <see cref="Open"/>)
+    /// the configured <see cref="TravelMode"/>. Gradient handles targeted legs whose endpoints have
+    /// coordinates; everything else (endpoints without coordinates, an open-ended <see cref="Open"/>)
     /// walks: a beam search keeping the <see cref="NavigatorOptions.BeamWidth"/> most promising
-    /// partial paths alive so it can route around dead-ends (docs/DESIGN.md §6, §8).
+    /// partial paths alive so it can route around dead-ends (docs/DESIGN.md §3, §8).
     /// </summary>
     public IReadOnlyList<string> TravelLeg(string from, IGoal goal) => TravelLeg(from, goal, exclude: null);
 
     private IReadOnlyList<string> TravelLeg(string from, IGoal goal, ISet<string>? exclude)
     {
-        if (_options.Mode == TravelMode.Gradient && _chart is not null && goal.Target is { } destination)
+        if (_options.Mode == TravelMode.Gradient && _coordinateSpace is not null && goal.Target is { } destination)
         {
-            var fromReadings = _chart.CoordinatesOf(from);
-            var toReadings = _chart.CoordinatesOf(destination);
+            var fromReadings = _coordinateSpace.CoordinatesOf(from);
+            var toReadings = _coordinateSpace.CoordinatesOf(destination);
             if (fromReadings.Count > 0 && toReadings.Count > 0)
             {
                 // A spelling shared by several languages has one coordinate per reading. No
@@ -136,7 +136,7 @@ public sealed class Navigator
                 var (vFrom, vTo) = ClosestReadings(fromReadings, toReadings);
                 return GradientLeg(from, destination, vFrom, vTo, exclude);
             }
-            // Uncharted endpoint: fall through to the walk, which needs only distances.
+            // An endpoint without coordinates: fall through to the walk, which needs only distances.
         }
 
         var start = new Node(null, from, 0f, goal.Remaining(from, Distance));
@@ -165,7 +165,7 @@ public sealed class Navigator
 
                     float remaining = goal.Remaining(candidate, Distance);
 
-                    // Drift gate: reject steps that move too far away from the goal (docs/DESIGN.md §6).
+                    // Drift gate: reject steps that move too far away from the goal (docs/DESIGN.md §3).
                     if (remaining > node.Remaining + _options.Drift)
                         continue;
 
@@ -185,7 +185,7 @@ public sealed class Navigator
 
                     if (goal.IsReached(candidate, Distance))
                     {
-                        // Natural arrival (the goal turned up as a real neighbour). Keep the cheapest.
+                        // Natural arrival (the goal turned up as a real neighbor). Keep the cheapest.
                         if (bestArrival is null || g < bestArrival.G)
                             bestArrival = next;
                         continue;
@@ -212,7 +212,7 @@ public sealed class Navigator
         }
 
         // Reached the goal → take the cheapest arrival. Otherwise, for a targeted goal, take the
-        // closest attempt and jump to the anchor (graceful arrival); for a wanderer, the best walk.
+        // closest attempt and jump to the target (graceful arrival); for an open goal, the best walk.
         Node chosen = bestArrival
                    ?? (goal.Target is not null ? bestEffort : beam.Count > 0 ? beam[0] : start);
 
@@ -243,8 +243,8 @@ public sealed class Navigator
     }
 
     /// <summary>
-    /// The gradient leg (docs/DESIGN.md §6): draw the straight line from A to B through the chart's
-    /// coordinates, project every charted element onto it (t = its true progress from A to B,
+    /// The gradient leg (docs/DESIGN.md §3): draw the straight line from A to B through the space's
+    /// coordinates, project every element onto it (t = its true progress from A to B,
     /// off-line = how far it sits from the line), split the line into StepBudget segments, and keep
     /// a small near-the-line candidate pool per segment (Drift widens it). The path is then the
     /// ADVANCING CHAIN through that corridor: a dynamic program picks at most one word per
@@ -255,7 +255,7 @@ public sealed class Navigator
     /// </summary>
     private IReadOnlyList<string> GradientLeg(string from, string to, float[] vFrom, float[] vTo, ISet<string>? exclude = null)
     {
-        var chart = _chart!;
+        var coordinateSpace = _coordinateSpace!;
         int dim = Math.Min(vFrom.Length, vTo.Length);
 
         var axis = new float[dim];
@@ -270,7 +270,7 @@ public sealed class Navigator
         const int PoolSize = 8; // candidates kept per segment for Drift/blend re-ranking
         var pools = new List<(string Word, float OffLine)>[bins];
 
-        var elements = chart.Elements;
+        var elements = coordinateSpace.Elements;
         for (int i = 0; i < elements.Count; i++)
         {
             string word = elements[i];
@@ -278,7 +278,7 @@ public sealed class Navigator
                 word.Equals(to, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            var v = chart.CoordinateAt(i);
+            var v = coordinateSpace.CoordinateAt(i);
 
             float dot = 0f;
             for (int d = 0; d < dim; d++) dot += (v[d] - vFrom[d]) * axis[d];
@@ -407,7 +407,7 @@ public sealed class Navigator
             }
         }
 
-        // Close every chain with the final hop to the anchor: most waypoints, then shortest.
+        // Close every chain with the final hop to the target: most waypoints, then shortest.
         int bestEndCount = 0, endS = -1, endC = -1;
         float bestTotal = Distance(from, to); // the no-waypoint baseline: one direct jump
         for (int s = 0; s < stages.Count; s++)

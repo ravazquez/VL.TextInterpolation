@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// A store of word embeddings with cosine distance and nearest-neighbour lookup — the data behind
+/// A store of word embeddings with cosine distance and nearest-neighbor lookup — the data behind
 /// <see cref="Semantic"/> (docs/DESIGN.md §11, §13). Vectors
-/// are normalised on insert (so cosine = dot product). Nearest search is exact but **SIMD-vectorised
+/// are normalized on insert (so cosine = dot product). Nearest search is exact but **SIMD-vectorised
 /// and parallelised**, which keeps it fast over the full (millions-of-words) vocabulary without
 /// trimming — lerp planning is one-time, so a few-ms-to-second scan is fine. (A graph ANN index is
 /// a future option only if per-frame or tens-of-millions-scale queries are needed.)
@@ -16,7 +16,7 @@ public sealed class WordVectors
     private readonly Dictionary<string, List<int>> _index = new(StringComparer.OrdinalIgnoreCase); // spelling -> rows (one per language)
     private readonly List<string> _words = new();
     private readonly List<string> _langs = new();    // ISO code per word ("" = unknown), parallel to _words
-    private readonly List<float[]> _vectors = new(); // unit-normalised, parallel to _words
+    private readonly List<float[]> _vectors = new(); // unit-normalized, parallel to _words
     private int _dim = -1;
 
     /// <summary>Number of stored words.</summary>
@@ -28,7 +28,7 @@ public sealed class WordVectors
     /// <summary>Vector dimensionality (-1 if empty). Internal — used by the index.</summary>
     internal int Dim => _dim;
 
-    /// <summary>Normalised vector at a row index (parallel to <see cref="Words"/>).</summary>
+    /// <summary>Normalized vector at a row index (parallel to <see cref="Words"/>).</summary>
     internal float[] RawVector(int row) => _vectors[row];
 
     /// <summary>All rows of a spelling (one per language holding it), or null if absent.</summary>
@@ -57,7 +57,7 @@ public sealed class WordVectors
     public void Add(string word, float[] vector) => Add(word, string.Empty, vector);
 
     /// <summary>
-    /// Adds a word, its language, and its vector (stored normalised). A word is a
+    /// Adds a word, its language, and its vector (stored normalized). A word is a
     /// (spelling, language) pair: the same spelling in several languages keeps EVERY
     /// reading — languages combine symmetrically, load order means nothing. Re-adding the
     /// same (spelling, language) replaces that reading's vector. No-op for empty/zero

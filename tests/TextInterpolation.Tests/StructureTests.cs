@@ -6,8 +6,8 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Structural alignment (docs/DESIGN.md §7): blocks (paragraphs separated by blank lines) and
-/// lines are aligned as units of their own level — count mismatches appear/disappear whole
+/// Structural pairing (docs/DESIGN.md §7): blocks (paragraphs separated by blank lines) and
+/// lines are paired as units of their own level — count mismatches appear/disappear whole
 /// lines/blocks — and punctuation rides its word as decoration. Works at both granularities.
 /// </summary>
 public class StructureTests
@@ -92,7 +92,7 @@ public class StructureTests
     }
 
     [Fact]
-    public void Crlf_and_cr_line_endings_are_normalised()
+    public void Crlf_and_cr_line_endings_are_normalized()
     {
         var lerp = new TextLerp("aa bb\r\ncc dd", "xx yy\rzz ww", WordNav());
         Assert.Equal("aa bb\ncc dd", lerp.Sample(0f).Text);
@@ -109,7 +109,7 @@ public class StructureTests
         Assert.Equal("cat,", lerp.Sample(0f).Text);
         Assert.Equal("dog!", lerp.Sample(1f).Text);
 
-        // Mid-journey the core is a real ladder word and the decoration is one of the two.
+        // Mid-journey the element is a real ladder word and the decoration is one of the two.
         bool sawInBetween = false;
         for (int i = 1; i < 20; i++)
         {
@@ -126,7 +126,7 @@ public class StructureTests
     [Fact]
     public void Punctuated_and_bare_forms_of_the_same_word_pair_up()
     {
-        // "cat," must align with "cat" (cores match) — not disappear+appear.
+        // "cat," must pair with "cat" (elements match) — not disappear+appear.
         var lerp = new TextLerp("the cat,", "the cat", WordNav());
         for (int i = 0; i <= 20; i++)
         {
@@ -142,7 +142,7 @@ public class StructureTests
         Assert.Equal(("", "I'm", ""), TextStructure.SplitDecoration("I'm"));
         Assert.Equal(("", "well-known", ""), TextStructure.SplitDecoration("well-known"));
         Assert.Equal(("“", "hello", "!”"), TextStructure.SplitDecoration("“hello!”"));
-        Assert.Equal(("", "—", ""), TextStructure.SplitDecoration("—")); // all decoration → own core
+        Assert.Equal(("", "—", ""), TextStructure.SplitDecoration("—")); // all decoration → its own element
         Assert.Equal(("(", "café", ")"), TextStructure.SplitDecoration("(café)")); // combining mark stays
     }
 

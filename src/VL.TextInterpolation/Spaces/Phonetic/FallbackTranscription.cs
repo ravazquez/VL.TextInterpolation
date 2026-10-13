@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Spaces;
 /// Latin letters with Spanish-style values (a transparent orthography: c/z → θ, j → x, …) and
 /// Cyrillic letters with Russian values (е/ё/ю/я iotated or palatalizing, ь → ʲ). Approximate
 /// for every language; real quality comes from DATA (docs/DATA.md). This only keeps distance
-/// and the chart total for words outside the loaded files.
+/// and coordinates total for words outside the loaded files.
 /// </summary>
 internal static class FallbackTranscription
 {

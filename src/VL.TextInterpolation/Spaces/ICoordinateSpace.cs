@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// A space whose elements also have coordinates — an actual position for every element, not just
-/// pairwise distances (docs/DESIGN.md §2). Semantic charts words by their embedding vectors;
+/// pairwise distances (docs/DESIGN.md §2). Semantic places words by their embedding vectors;
 /// Phonetic by its weight-scaled feature vectors. Coordinates are what enable
 /// <see cref="TravelMode.Gradient"/>: the navigator can draw the straight line from A to B
 /// through the space and pick the elements that lie along it.
@@ -14,7 +14,10 @@ public interface ICoordinateSpace : ISpace
     /// <summary>Number of coordinate dimensions.</summary>
     int Dimensions { get; }
 
-    /// <summary>All charted elements (index-aligned with <see cref="CoordinateAt"/>).</summary>
+    /// <summary>
+    /// Every element with coordinates — one entry per reading, so a spelling shared by several
+    /// languages appears once per language (index-aligned with <see cref="CoordinateAt"/>).
+    /// </summary>
     IReadOnlyList<string> Elements { get; }
 
     /// <summary>

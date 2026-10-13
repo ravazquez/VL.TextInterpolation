@@ -11,7 +11,7 @@ namespace VL.TextInterpolation.Spaces;
 /// <summary>
 /// A space: how elements (characters or words) are laid out in relation to each other
 /// (docs/DESIGN.md §2) — the layout the navigator moves across. A space measures how far
-/// apart two elements are and proposes neighbours to step to. It does <b>not</b> decide
+/// apart two elements are and proposes neighbors to step to. It does <b>not</b> decide
 /// the step-vs-progress balance — that is the <see cref="Navigator"/>'s job.
 /// </summary>
 public interface ISpace
@@ -23,7 +23,7 @@ public interface ISpace
     Granularity Granularity { get; }
 
     /// <summary>
-    /// Normalised distance between any two elements: 0 = identical, 1 = maximally
+    /// Normalized distance between any two elements: 0 = identical, 1 = maximally
     /// different. Must work for <i>any</i> pair, including candidates this space did
     /// not propose — in a mix, every space scores every candidate (docs/DESIGN.md §6).
     /// </summary>

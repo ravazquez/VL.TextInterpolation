@@ -44,7 +44,7 @@ public class GradientTravelTests
     }
 
     [Fact]
-    public void Gradient_leg_falls_back_to_walk_for_uncharted_words()
+    public void Gradient_leg_falls_back_to_walk_for_words_without_coordinates()
     {
         var nav = new Navigator(ArcSpace(), Gradient);
 

@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Spaces;
 /// The distance shared by <see cref="Orthographic"/> and <see cref="Visual"/>: how many letter
 /// edits (replace, insert, delete) turn one word into another — a weighted Levenshtein distance.
 /// Inserting or deleting a letter always costs 1; what replacing one letter with another costs
-/// is the space's own rule (always 1 for spelling, cheap for look-alike letters). Normalised by
+/// is the space's own rule (always 1 for spelling, cheap for look-alike letters). Normalized by
 /// the longer word: 0 = identical, 1 = nothing in common.
 /// </summary>
 internal sealed class EditDistance
