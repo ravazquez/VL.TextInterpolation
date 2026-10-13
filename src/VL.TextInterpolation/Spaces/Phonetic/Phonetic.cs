@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Spaces;
 /// <summary>
 /// Phonetic: closeness by sound — phonetic similarity via IPA (docs/DESIGN.md §2). The exact
 /// mirror of <see cref="Semantic"/>: one <see cref="Load"/> over a spread of per-language
-/// pronunciation files (built by PackBuilder with the same curation as the semantic packs),
+/// phonetic packs (built by PackBuilder with the same curation as the semantic packs),
 /// combined symmetrically — a spelling shared by several languages keeps every reading, load
 /// order means nothing, and <see cref="LanguagesOf"/> reports each word's full set of
 /// languages. <see cref="Distance"/>, <see cref="Propose"/> and the coordinates read the same
@@ -24,7 +24,7 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
     private Phonetic(PhoneticGraph graph) => _graph = graph;
 
     /// <summary>
-    /// THE one Load: one or more processed pronunciation files (one per language — e.g.
+    /// THE one Load: one or more phonetic packs (one per language — e.g.
     /// <c>en.txt</c>, <c>es.txt</c>) combined into ONE space — you reference exactly the
     /// languages you want, order never matters. The optional <paramref name="languages"/>
     /// selection narrows what was loaded; null = all.
@@ -33,7 +33,7 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
     {
         ArgumentNullException.ThrowIfNull(files);
         if (files.Count == 0)
-            throw new ArgumentException("At least one pronunciation file is required.", nameof(files));
+            throw new ArgumentException("At least one phonetic pack is required.", nameof(files));
 
         var allowed = languages is { Count: > 0 }
             ? new HashSet<string>(languages, StringComparer.OrdinalIgnoreCase)
@@ -44,8 +44,8 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
         {
             var path = file.ToString();
             if (!File.Exists(path))
-                throw new FileNotFoundException($"Pronunciation file not found: {path} (see docs/DATA.md).", path);
-            foreach (var reading in IpaDataLoader.ReadProcessed(path))
+                throw new FileNotFoundException($"Phonetic pack not found: {path} (see docs/DATA.md).", path);
+            foreach (var reading in PhoneticPack.Load(path))
                 if (allowed is null || allowed.Contains(reading.Language))
                     readings.Add(reading);
         }

@@ -131,9 +131,9 @@ public class CombinationTests
     {
         // Real data: meaning knows English only, sound knows English and French — "pain" is
         // reported in both languages, whichever space the mix lists first.
-        RealData.Require(File.Exists(RealData.Pack("en")), "en.sempack not built");
-        var meaning = Semantic.Load(RealData.Pack("en").P1());
-        var sound = RealData.Sound("en", "fr");
+        RealData.Require(File.Exists(RealData.SemanticPackPath("en")), "en.sempack not built");
+        var meaning = Semantic.Load(RealData.SemanticPackPath("en").P1());
+        var sound = RealData.LoadPhonetic("en", "fr");
         Assert.Equal(new[] { "en" }, meaning.LanguagesOf("pain")); // precondition
 
         foreach (var spaces in new[] { new ISpace[] { meaning, sound }, new ISpace[] { sound, meaning } })

@@ -15,7 +15,7 @@ public class DeepMixTests
     [Fact]
     public void Phonetic_distance_is_well_formed_and_meaningful()
     {
-        var phonetic = RealData.Sound("en", "de");
+        var phonetic = RealData.LoadPhonetic("en", "de");
 
         Assert.Equal(0f, phonetic.Distance("night", "night"));
         Assert.InRange(phonetic.Distance("night", "love"), 0f, 1f);
@@ -28,7 +28,7 @@ public class DeepMixTests
     [Fact]
     public void Mixed_distance_is_the_weighted_blend_of_the_spaces()
     {
-        var phonetic = RealData.Sound("en");
+        var phonetic = RealData.LoadPhonetic("en");
         var ortho = new Orthographic(phonetic.Elements);
 
         float o = ortho.Distance("cat", "dog");
@@ -47,7 +47,7 @@ public class DeepMixTests
     [Fact]
     public void Deep_mixed_journey_runs_end_to_end()
     {
-        var phonetic = RealData.Sound("en");
+        var phonetic = RealData.LoadPhonetic("en");
         var ortho = new Orthographic(phonetic.Elements);
         var nav = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 0.7f, 0.3f });
 

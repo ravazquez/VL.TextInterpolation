@@ -4,7 +4,9 @@ using System.IO.Compression;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Loads ConceptNet Numberbatch embeddings (CC BY-SA 4.0) into <see cref="WordVectors"/>.
+/// Reads the downloaded semantic source — ConceptNet Numberbatch embeddings (CC BY-SA 4.0) —
+/// into <see cref="WordVectors"/>; build time only: PackBuilder curates it into
+/// <see cref="SemanticPack"/>s, the only semantic files the runtime reads.
 /// The multilingual file uses keys like <c>/c/en/cat</c>; the per-language files use bare terms.
 /// Both are handled. Words keep their language code, and languages combine SYMMETRICALLY: a
 /// spelling that exists in several languages (en <i>gift</i> vs de <i>Gift</i>) keeps every
@@ -13,7 +15,7 @@ namespace VL.TextInterpolation.Spaces;
 /// Prefer building a pack once with the PackBuilder tool over loading raw text at runtime
 /// (docs/DESIGN.md §11, §13).
 /// </summary>
-public static class NumberbatchLoader
+public static class SemanticSources
 {
     /// <summary>Loads embeddings from a Numberbatch text file — plain, or gzip-compressed as published (.gz).</summary>
     /// <param name="path">Path to the Numberbatch .txt or .txt.gz file.</param>
@@ -32,7 +34,7 @@ public static class NumberbatchLoader
     /// only from the language whose list names it — vetoing English "sotto" leaves Italian
     /// "sotto" alone. The mirror of <paramref name="wordsByLanguage"/>.
     /// </param>
-    public static WordVectors Load(
+    public static WordVectors ReadNumberbatch(
         string path,
         IReadOnlyList<string>? languages = null,
         int? maxWords = null,
@@ -44,11 +46,11 @@ public static class NumberbatchLoader
         if (path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
             stream = new GZipStream(stream, CompressionMode.Decompress);
         using var reader = new StreamReader(stream);
-        return LoadFrom(reader, languages, maxWords, wordsByLanguage, singleWordsOnly, excludeByLanguage);
+        return ReadNumberbatch(reader, languages, maxWords, wordsByLanguage, singleWordsOnly, excludeByLanguage);
     }
 
-    /// <summary>Loads embeddings from a reader (Numberbatch text format). See <see cref="Load"/>.</summary>
-    public static WordVectors LoadFrom(
+    /// <summary>Loads embeddings from a reader (Numberbatch text format). See <see cref="ReadNumberbatch(string, IReadOnlyList{string}, int?, IReadOnlyDictionary{string, ISet{string}}, bool, IReadOnlyDictionary{string, ISet{string}})"/>.</summary>
+    public static WordVectors ReadNumberbatch(
         TextReader reader,
         IReadOnlyList<string>? languages = null,
         int? maxWords = null,

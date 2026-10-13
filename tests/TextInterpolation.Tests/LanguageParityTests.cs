@@ -12,7 +12,7 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class LanguageParityTests
 {
-    private static string Pack(string lang) => RealData.Pack(lang);
+    private static string Pack(string lang) => RealData.SemanticPackPath(lang);
 
     public static IEnumerable<object[]> Languages =>
         new[] { "en", "es", "de", "fr", "it", "ru", "pt" }.Select(l => new object[] { l });
@@ -48,7 +48,7 @@ public class LanguageParityTests
     [MemberData(nameof(Languages))]
     public void Phonetic_module_is_complete(string lang)
     {
-        var space = RealData.Sound(lang);
+        var space = RealData.LoadPhonetic(lang);
 
         // Substantial curated vocabulary…
         Assert.True(space.Elements.Count >= 5000,

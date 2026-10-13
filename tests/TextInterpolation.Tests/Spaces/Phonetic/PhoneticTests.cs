@@ -11,12 +11,12 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class PhoneticTests
 {
-    private static readonly string[] EnFr = { RealData.Pronunciations("en"), RealData.Pronunciations("fr") };
+    private static readonly string[] EnFr = { RealData.PhoneticPackPath("en"), RealData.PhoneticPackPath("fr") };
 
     [Fact]
     public void A_shared_spelling_keeps_every_reading()
     {
-        var space = RealData.Sound("en", "fr");
+        var space = RealData.LoadPhonetic("en", "fr");
 
         // English pain /peɪn/ and French pain /pɛ̃/: both readings, both languages.
         Assert.Equal(new[] { "en", "fr" }, space.LanguagesOf("pain").OrderBy(l => l, StringComparer.Ordinal));
@@ -32,8 +32,8 @@ public class PhoneticTests
     public void A_shared_spelling_engages_the_reading_that_fits()
     {
         // French pain and pin are homophones (/pɛ̃/); in English they are not (/peɪn/, /pɪn/).
-        var english = RealData.Sound("en");
-        var both = RealData.Sound("en", "fr");
+        var english = RealData.LoadPhonetic("en");
+        var both = RealData.LoadPhonetic("en", "fr");
 
         Assert.True(english.Distance("pain", "pin") > 0.1f,
             $"English pain/pin should differ, got {english.Distance("pain", "pin"):F3}");
@@ -46,7 +46,7 @@ public class PhoneticTests
     [Fact]
     public void A_homograph_is_proposed_once()
     {
-        var space = RealData.Sound("en", "fr");
+        var space = RealData.LoadPhonetic("en", "fr");
         foreach (var probe in new[] { "pin", "bain", "night" })
         {
             var proposals = space.Propose(probe, 40).ToList();
@@ -94,7 +94,7 @@ public class PhoneticTests
     [Fact]
     public void Loading_the_same_language_twice_is_refused()
     {
-        var en = RealData.Pronunciations("en");
+        var en = RealData.PhoneticPackPath("en");
         RealData.Require(File.Exists(en), "en.txt not built");
         Assert.Throws<InvalidDataException>(() => Phonetic.Load(new[] { en, en }.Ps()));
     }
@@ -104,7 +104,7 @@ public class PhoneticTests
     {
         Assert.Throws<ArgumentException>(() => Phonetic.Load(Array.Empty<string>().Ps()));
         Assert.Throws<FileNotFoundException>(() =>
-            Phonetic.Load(Path.Combine(RealData.Processed, "ipa-dict", "xx.txt").P1()));
+            Phonetic.Load(Path.Combine(RealData.Processed, "phonetic", "xx.txt").P1()));
 
         // A raw source is not a runtime file: it must be built by PackBuilder first.
         var raw = Path.Combine(RealData.Sources, "ipa-dict", "en_US.txt");
@@ -116,7 +116,7 @@ public class PhoneticTests
     public void A_lerp_reports_languages_from_every_language_aware_space()
     {
         // Sound alone is language-aware: night (en) → nuit (fr) carries both languages.
-        var space = RealData.Sound("en", "fr");
+        var space = RealData.LoadPhonetic("en", "fr");
         var lerp = new TextLerp("night", "nuit", new Navigator(space,
             new NavigatorOptions(Mode: TravelMode.Walk, MinStep: 0.02f, StepBudget: 6)));
 

@@ -93,7 +93,7 @@ public class SemanticTests
             "/c/es/gato 1 0\n";
 
         using var reader = new StringReader(data);
-        var en = NumberbatchLoader.LoadFrom(reader, languages: new[] { "en" });
+        var en = SemanticSources.ReadNumberbatch(reader, languages: new[] { "en" });
 
         Assert.Equal(2, en.Count);
         Assert.True(en.Contains("cat"));
@@ -117,7 +117,7 @@ public class SemanticTests
         };
 
         using var reader = new StringReader(data);
-        var subset = NumberbatchLoader.LoadFrom(reader, wordsByLanguage: allow);
+        var subset = SemanticSources.ReadNumberbatch(reader, wordsByLanguage: allow);
 
         Assert.Equal(2, subset.Count);
         Assert.True(subset.Contains("cat"));    // allowed for en
@@ -163,7 +163,7 @@ public class SemanticTests
             "/c/en/dog 0.9 0.1\n";
 
         using var reader = new StringReader(data);
-        var vectors = NumberbatchLoader.LoadFrom(reader, languages: new[] { "en" });
+        var vectors = SemanticSources.ReadNumberbatch(reader, languages: new[] { "en" });
 
         Assert.Equal(2, vectors.Count);
         Assert.True(vectors.Contains("cat"));
@@ -186,7 +186,7 @@ public class SemanticTests
             ["en"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "sotto" },
         };
         using var reader = new StringReader(data);
-        var vectors = NumberbatchLoader.LoadFrom(reader, excludeByLanguage: vetoes);
+        var vectors = SemanticSources.ReadNumberbatch(reader, excludeByLanguage: vetoes);
 
         Assert.True(vectors.Contains("cat"));
         Assert.True(vectors.Contains("gatto"));
@@ -205,7 +205,7 @@ public class SemanticTests
             using (var writer = new StreamWriter(gzip))
                 writer.Write(data);
 
-            var vectors = NumberbatchLoader.Load(path, languages: new[] { "en", "es" });
+            var vectors = SemanticSources.ReadNumberbatch(path, languages: new[] { "en", "es" });
             Assert.Equal(2, vectors.Count);
             Assert.True(vectors.Contains("cat"));
             Assert.True(vectors.Contains("gato"));
@@ -223,7 +223,7 @@ public class SemanticTests
         const string data = "/c/en/cat 1 0\n/c/en/dog 0.9 0.1\n/c/en/car 0 1\n";
         using var reader = new StringReader(data);
 
-        Assert.Equal(2, NumberbatchLoader.LoadFrom(reader, maxWords: 2).Count);
+        Assert.Equal(2, SemanticSources.ReadNumberbatch(reader, maxWords: 2).Count);
     }
 
     [Fact]
@@ -232,10 +232,10 @@ public class SemanticTests
         const string data = "/c/en/cat 1 0\n/c/en/pet_animal 0.9 0.1\n";
 
         using (var reader = new StringReader(data))
-            Assert.False(NumberbatchLoader.LoadFrom(reader).Contains("pet_animal"));
+            Assert.False(SemanticSources.ReadNumberbatch(reader).Contains("pet_animal"));
 
         using (var reader = new StringReader(data))
-            Assert.True(NumberbatchLoader.LoadFrom(reader, singleWordsOnly: false).Contains("pet_animal"));
+            Assert.True(SemanticSources.ReadNumberbatch(reader, singleWordsOnly: false).Contains("pet_animal"));
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public class SemanticTests
             "/c/de/poison 0.05 0.95\n";
 
         using var reader = new StringReader(data);
-        var store = NumberbatchLoader.LoadFrom(reader, languages: new[] { "en", "de" });
+        var store = SemanticSources.ReadNumberbatch(reader, languages: new[] { "en", "de" });
 
         // The spelling belongs to multiple languages — tagged honestly as such.
         // The spelling belongs to BOTH languages — the full set, nothing stripped.
@@ -270,7 +270,7 @@ public class SemanticTests
             "/c/en/present 0.9 0.1\n" +
             "/c/de/poison 0.05 0.95\n";
         using var reader2 = new StringReader(reversed);
-        var store2 = NumberbatchLoader.LoadFrom(reader2, languages: new[] { "de", "en" });
+        var store2 = SemanticSources.ReadNumberbatch(reader2, languages: new[] { "de", "en" });
         Assert.Equal(store.Distance("gift", "present"), store2.Distance("gift", "present"));
         Assert.Equal(store.Distance("gift", "poison"), store2.Distance("gift", "poison"));
     }

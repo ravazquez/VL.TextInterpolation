@@ -46,16 +46,16 @@ var letters = new TextLerp("cat", "dog", new Navigator(Ordinal.Alphabet("en")));
 
 // Meaning: one pack per language, loaded together — order never matters
 var meaning = Semantic.Load(new[] {
-    new Path(data + @"\numberbatch\en.sempack"),
-    new Path(data + @"\numberbatch\es.sempack") });
+    new Path(data + @"\semantic\en.sempack"),
+    new Path(data + @"\semantic\es.sempack") });
 var gradient = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 8);
 var royal = new TextLerp("king", "queen", new Navigator(meaning, gradient));
 var crossing = new TextLerp("night", "día", new Navigator(meaning, gradient));
 
-// Sound: one pronunciation file per language, the same symmetric loading; spelling over the vocabulary
+// Sound: one phonetic pack per language, the same symmetric loading; spelling over the vocabulary
 var sound = Phonetic.Load(new[] {
-    new Path(data + @"\ipa-dict\en.txt"),
-    new Path(data + @"\ipa-dict\es.txt") });
+    new Path(data + @"\phonetic\en.txt"),
+    new Path(data + @"\phonetic\es.txt") });
 var spelling = new Orthographic(meaning.Elements);
 
 // Deep mix: the senses vote together on every step
@@ -97,7 +97,7 @@ The linguistic spaces are data-backed and the data is **not** in this repo (larg
 
 ## Status
 
-Pre-release (`0.1.0-alpha`, not yet on NuGet). The test suite runs against the real data and **fails** if it is missing — a green run means the real packs and pronunciation files were exercised. The design document [docs/DESIGN.md](docs/DESIGN.md) is the source of truth for the model and what's still open.
+Pre-release (`0.1.0-alpha`, not yet on NuGet). The test suite runs against the real data and **fails** if it is missing — a green run means the real semantic and phonetic packs were exercised. The design document [docs/DESIGN.md](docs/DESIGN.md) is the source of truth for the model and what's still open.
 
 ## License
 

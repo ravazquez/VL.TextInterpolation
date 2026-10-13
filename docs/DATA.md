@@ -6,7 +6,7 @@ The data-backed spaces depend on external data — large, gitignored under `src/
 
 One pronunciation source per language, all equal:
 
-| language   | source (`src/Data/sources/…`)                      | built into (`src/Data/processed/ipa-dict/…`) |
+| language   | source (`src/Data/sources/…`)                      | phonetic pack (`src/Data/processed/phonetic/…`) |
 | ---------- | -------------------------------------------------- | -------------------------------------------- |
 | English    | `ipa-dict/en_US.txt` (open-dict-data/ipa-dict)     | `en.txt` |
 | German     | `ipa-dict/de.txt`                                  | `de.txt` |
@@ -28,15 +28,15 @@ PackBuilder builds them with **the same curation as the semantic packs** (freque
       --top 50000 \
       --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,es=src/Data/sources/ipa-dict/es_ES.txt,fr=src/Data/sources/ipa-dict/fr_FR.txt \
       --wikipron it=src/Data/sources/wikipron/ita_latn_broad.tsv,ru=src/Data/sources/wikipron/rus_cyrl_narrow.tsv,pt=src/Data/sources/wikipron/por_latn_bz_broad.tsv \
-      --ipa-out src/Data/processed/ipa-dict/{lang}.txt
+      --phonetic-out src/Data/processed/phonetic/{lang}.txt
 
-(Add `--source`/`--out` from the pack workflow below to build packs and pronunciations in one run.) Every source is cleaned the same way — WikiPron phones joined, tie bars and optional-sound parentheses dropped, so German /t͡s/ and Russian /ts/ are the same affricate. Each word keeps **one** pronunciation: of a source's variants, the one closest to all the others (WikiPron lists variants alphabetically, so "first" would often pick a regional one). Russian *ё* is optional in writing, so a pronunciation listed under *ребёнок* also serves the vocabulary's *ребенок*. `--ipa-out` needs a source for every language in `--langs`; a language with no surviving words is an error and **nothing is written**.
+(Add `--numberbatch`/`--semantic-out` from the semantic workflow below to build both kinds of pack in one run.) Every source is cleaned the same way — WikiPron phones joined, tie bars and optional-sound parentheses dropped, so German /t͡s/ and Russian /ts/ are the same affricate. Each word keeps **one** pronunciation: of a source's variants, the one closest to all the others (WikiPron lists variants alphabetically, so "first" would often pick a regional one). Russian *ё* is optional in writing, so a pronunciation listed under *ребёнок* also serves the vocabulary's *ребенок*. `--phonetic-out` needs a source for every language in `--langs`; a language with no surviving words is an error and **nothing is written**.
 
 The processed format declares its language on every line — `word<TAB>/ipa/<TAB>lang` — so a file says what it contains (nothing is inferred from file names). The runtime refuses anything else, raw sources included.
 
 At runtime you reference exactly the languages a piece engages — one `Load`, a spread of file Paths:
 
-    var sound = Phonetic.Load(new[] { new Path(".../ipa-dict/en.txt"), new Path(".../ipa-dict/fr.txt") });
+    var sound = Phonetic.Load(new[] { new Path(".../phonetic/en.txt"), new Path(".../phonetic/fr.txt") });
 
 Languages combine **symmetrically**, exactly as in the semantic space: a spelling in several languages (en *pain* /peɪn/, fr *pain* /pɛ̃/) keeps every reading, a journey engages whichever reading fits (with French loaded, *pain* and *pin* are homophones), `LanguagesOf` reports the full set, load order changes nothing, and loading a language twice is refused. Words outside the loaded files are still scored and charted by a letter-to-sound fallback (Latin letters with Spanish-like values, Cyrillic with Russian values) but never proposed. The engine understands the Russian inventory: alveolo-palatals ɕ ʑ, retroflexes ʂ ʐ, ɨ, velarized ɫ, and ʲ palatalization as a small-step diacritic.
 
@@ -64,13 +64,13 @@ that language's blocklist, so inflected forms and junk never enter the data), ev
 language) reading kept, a nearest-neighbour index per pack:
 
     dotnet run --project tools/PackBuilder -c Release -- \
-      --source src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
+      --numberbatch src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
       --langs en,es,de,fr,it,ru,pt \
       --wordlists src/Data/sources/wordlists \
       --lemmas src/Data/sources/lemmas \
       --blocklists tools/PackBuilder/blocklists \
       --top 50000 \
-      --out src/Data/processed/numberbatch/{lang}.sempack
+      --semantic-out src/Data/processed/semantic/{lang}.sempack
 
 `--langs` is an unordered selection; nothing about one language depends on another or on the
 order given. A language with no vectors in the source is an error and **no packs are written** —
@@ -92,7 +92,7 @@ seven languages: ~2 s).
 
 ### Curation data (wordlists + lemma lists)
 
-PackBuilder expects, per language (each optional — a missing one is reported); the same curation feeds both the packs and the pronunciation files:
+PackBuilder expects, per language (each optional — a missing one is reported); the same curation feeds both the semantic and the phonetic packs:
 
 - `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`.
 - `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).

@@ -177,7 +177,7 @@ else
     }
 }
 
-static string? FindEnIpa() => FindFile(Path.Combine("src", "Data", "processed", "ipa-dict", "en.txt"));
+static string? FindEnIpa() => FindFile(Path.Combine("src", "Data", "processed", "phonetic", "en.txt"));
 
 static string? FindFile(string relative)
 {
@@ -218,7 +218,7 @@ static string? FindPack()
     var dir = AppContext.BaseDirectory;
     for (int i = 0; i < 10 && dir is not null; i++)
     {
-        var candidate = Path.Combine(dir, "src", "Data", "processed", "numberbatch", "en.sempack");
+        var candidate = Path.Combine(dir, "src", "Data", "processed", "semantic", "en.sempack");
         if (File.Exists(candidate)) return candidate;
         dir = Path.GetDirectoryName(dir);
     }

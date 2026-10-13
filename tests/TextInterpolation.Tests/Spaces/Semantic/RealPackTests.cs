@@ -12,7 +12,7 @@ namespace VL.TextInterpolation.Tests;
 public class RealPackTests
 {
     private static readonly string PackDir = Path.Combine(
-        AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "processed", "numberbatch");
+        AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "processed", "semantic");
 
     private static string EnPack => Path.Combine(PackDir, "en.sempack");
     private static string[] AllPacks => new[] { "en", "es", "de", "fr", "it", "ru", "pt" }

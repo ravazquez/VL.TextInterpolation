@@ -13,8 +13,8 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class RealPoemTests
 {
-    private static string EnPack => RealData.Pack("en");
-    private static string[] EsEnPacks => new[] { RealData.Pack("es"), RealData.Pack("en") };
+    private static string EnPack => RealData.SemanticPackPath("en");
+    private static string[] EsEnPacks => new[] { RealData.SemanticPackPath("es"), RealData.SemanticPackPath("en") };
 
     private static readonly Lazy<Semantic> En = new(() => Semantic.Load(EnPack.P1()));
     private static readonly Lazy<Semantic> EsEn = new(() => Semantic.Load(EsEnPacks.Ps()));
@@ -45,7 +45,7 @@ public class RealPoemTests
     [Fact]
     public void English_poem_to_english_poem_by_sound()
     {
-        var phonetic = RealData.Sound("en");
+        var phonetic = RealData.LoadPhonetic("en");
         var lerp = new TextLerp(EnSource, EnTarget, new Navigator(phonetic, Sound));
         var journeyWords = SweepAndCheck(lerp, EnSource, EnTarget);
 
@@ -71,7 +71,7 @@ public class RealPoemTests
     [Fact]
     public void Spanish_poem_to_english_poem_by_sound()
     {
-        var phonetic = RealData.Sound("es", "en");
+        var phonetic = RealData.LoadPhonetic("es", "en");
 
         var lerp = new TextLerp(EsSource, EnTarget, new Navigator(phonetic, Sound));
         var journeyWords = SweepAndCheck(lerp, EsSource, EnTarget);

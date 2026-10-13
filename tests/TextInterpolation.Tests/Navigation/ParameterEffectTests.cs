@@ -176,7 +176,7 @@ public class ParameterEffectTests
     public void Beam_width_changes_walks_on_a_real_vocabulary()
     {
         var pack = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-            "src", "Data", "processed", "numberbatch", "en.sempack");
+            "src", "Data", "processed", "semantic", "en.sempack");
         RealData.Require(File.Exists(pack), "en.sempack not built (see docs/DATA.md)");
         var space = Semantic.Load(pack.P1());
 

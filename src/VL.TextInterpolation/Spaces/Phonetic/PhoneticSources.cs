@@ -1,37 +1,13 @@
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Reads pronunciation data (docs/DATA.md). At runtime only the PROCESSED format is read —
-/// <c>word&lt;TAB&gt;/ipa/&lt;TAB&gt;language</c>, one reading per line, written by PackBuilder from the
-/// curated sources. Every line carries its language, so a file declares what it contains
-/// (nothing is inferred from file names). The raw source formats (ipa-dict, WikiPron) are
-/// parsed only by PackBuilder.
+/// Reads the downloaded pronunciation sources (docs/DATA.md) — build time only: PackBuilder
+/// curates them into <see cref="PhoneticPack"/>s, the only phonetic files the runtime reads.
+/// Each reader is named after the format it reads (ipa-dict, WikiPron), and every source is
+/// cleaned the same way, so the same sound is written the same way in every language.
 /// </summary>
-internal static class IpaDataLoader
+internal static class PhoneticSources
 {
-    /// <summary>Reads a processed pronunciation file. Fails loudly on anything else.</summary>
-    public static IEnumerable<(string Word, string Ipa, string Language)> ReadProcessed(string path)
-    {
-        int lineNumber = 0;
-        foreach (var line in File.ReadLines(path))
-        {
-            lineNumber++;
-            if (line.Length == 0) continue;
-
-            var parts = line.Split('\t');
-            if (parts.Length != 3 || parts[0].Length == 0 || parts[2].Length == 0)
-                throw new InvalidDataException(
-                    $"{path}:{lineNumber}: not a processed pronunciation file (expected word<TAB>/ipa/<TAB>language) — " +
-                    "build it with PackBuilder (docs/DATA.md).");
-
-            var ipa = parts[1].Trim().Trim('/');
-            if (ipa.Length == 0)
-                throw new InvalidDataException($"{path}:{lineNumber}: '{parts[0]}' has an empty pronunciation.");
-
-            yield return (parts[0], ipa, parts[2]);
-        }
-    }
-
     /// <summary>
     /// Raw open-dict-data/ipa-dict format: <c>word&lt;TAB&gt;/ipa/, /ipa2/</c> — every
     /// pronunciation of each line, in the order listed, cleaned like every source (PackBuilder only).

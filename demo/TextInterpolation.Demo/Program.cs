@@ -6,8 +6,8 @@ Console.WriteLine("VL.TextInterpolation — navigation model demo");
 Console.WriteLine();
 
 // Data locations are always explicit (run from the repo root; see docs/DATA.md).
-var enPack = Path.Combine("src", "Data", "processed", "numberbatch", "en.sempack");
-var enIpa = Path.Combine("src", "Data", "processed", "ipa-dict", "en.txt");
+var enPack = Path.Combine("src", "Data", "processed", "semantic", "en.sempack");
+var enIpa = Path.Combine("src", "Data", "processed", "phonetic", "en.txt");
 
 // Character space: walk each letter through the alphabet.
 Show("Alphabet (character space)  cat → dog",
@@ -49,7 +49,7 @@ if (File.Exists(enPack))
 }
 else
 {
-    Console.WriteLine("Semantic (word space) — drop ConceptNet Numberbatch data in src/Data/processed/numberbatch/ (see docs/DATA.md)");
+    Console.WriteLine("Semantic (word space) — drop ConceptNet Numberbatch data in src/Data/processed/semantic/ (see docs/DATA.md)");
 }
 Console.WriteLine();
 

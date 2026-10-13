@@ -13,7 +13,7 @@ public class PhoneticGradientTests
     [Fact]
     public void Phonetic_space_has_coordinates()
     {
-        var space = RealData.Sound("en");
+        var space = RealData.LoadPhonetic("en");
         Assert.IsAssignableFrom<ICoordinateSpace>(space);
         Assert.Equal(PhoneticCoordinate.Dimensions, space.Dimensions);
         Assert.True(space.Elements.Count > 10_000, $"only {space.Elements.Count} words with coordinates");
@@ -71,7 +71,7 @@ public class PhoneticGradientTests
     [Fact]
     public void Every_word_has_coordinates_data_words_and_unknown_words_alike()
     {
-        var space = RealData.Sound("en");
+        var space = RealData.LoadPhonetic("en");
         Assert.Empty(space.LanguagesOf("zzyzx")); // precondition: not in the data
 
         var known = Assert.Single(space.CoordinatesOf("night"));
@@ -86,7 +86,7 @@ public class PhoneticGradientTests
     [Fact]
     public void Coordinates_agree_with_the_coordinate_index()
     {
-        var space = RealData.Sound("en");
+        var space = RealData.LoadPhonetic("en");
         for (int i = 0; i < space.Elements.Count; i += space.Elements.Count / 500)
         {
             var byIndex = space.CoordinateAt(i);
@@ -98,7 +98,7 @@ public class PhoneticGradientTests
     [Fact]
     public void Gradient_travels_through_sound()
     {
-        var space = RealData.Sound("en");
+        var space = RealData.LoadPhonetic("en");
         var navigator = new Navigator(space,
             new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 6, MinStep: 0f));
 
@@ -119,7 +119,7 @@ public class PhoneticGradientTests
     {
         // "zarg" is not in the data; the fallback transcription still gives it coordinates,
         // so the gradient must plan rather than throw or degenerate.
-        var space = RealData.Sound("en");
+        var space = RealData.LoadPhonetic("en");
         Assert.Empty(space.LanguagesOf("zarg"));
         var navigator = new Navigator(space,
             new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 5, MinStep: 0f));
