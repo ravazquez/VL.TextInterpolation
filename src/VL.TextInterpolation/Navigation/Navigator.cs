@@ -244,9 +244,10 @@ public sealed class Navigator
     /// off-line = how far it sits from the line), split the line into StepBudget segments, and keep
     /// a small near-the-line candidate pool per segment (Drift widens it). The path is then the
     /// ADVANCING CHAIN through that corridor: a dynamic program picks at most one word per
-    /// segment such that every waypoint sits strictly closer to the goal than the one before
-    /// (no in-and-out wobble, no stepping away and back), keeping as many waypoints as can
-    /// advance (a journey covers its span), with mixed path length + affinities breaking ties.
+    /// segment such that, once the journey has left its start, every waypoint sits strictly
+    /// closer to the goal than the one before (no in-and-out wobble, no stepping away and back),
+    /// keeping as many waypoints as can advance (a journey covers its span), with mixed path
+    /// length + affinities breaking ties.
     /// </summary>
     private IReadOnlyList<string> GradientLeg(string from, string to, float[] vFrom, float[] vTo, ISet<string>? exclude = null)
     {
@@ -325,12 +326,14 @@ public sealed class Navigator
 
     /// <summary>
     /// The advancing chain through the corridor: dynamic programming over the per-segment
-    /// candidate stages, at most one word per stage. Every step must ADVANCE — each waypoint
-    /// sits strictly closer to the goal (mixed distance) than the one before, which is what
-    /// kills the in-and-out wobble and the step-away-and-come-back (a word farther from the
-    /// goal than its predecessor can never chain). Among advancing chains, the most waypoints
-    /// win (a journey covers its span — it is deliberately not a shortest path), and length
-    /// (+ relative affinities) breaks ties.
+    /// candidate stages, at most one word per stage. The journey LEAVES its start freely — the
+    /// start anchors the line, it is not a waypoint (requiring the first waypoint to be closer
+    /// to the goal than the start would collapse every close pair, e.g. king → queen, into one
+    /// jump). From then on every step must ADVANCE: each waypoint sits strictly closer to the
+    /// goal (mixed distance) than the one before, which is what kills the in-and-out wobble and
+    /// the step-away-and-come-back. Among advancing chains, the most waypoints win (a journey
+    /// covers its span — it is deliberately not a shortest path), and length (+ relative
+    /// affinities) breaks ties.
     /// </summary>
     private IReadOnlyList<string> SmoothestChain(string from, string to, IReadOnlyList<List<(string Word, float Affinity)>> stages)
     {
@@ -348,7 +351,6 @@ public sealed class Navigator
             for (int c = 0; c < stages[s].Count; c++)
                 remaining[s][c] = Distance(stages[s][c].Word, to);
         }
-        float remainingFrom = Distance(from, to);
 
         // Best known chain ending at stages[s][c]: waypoint count first, then length.
         var cost = new float[stages.Count][];
@@ -368,9 +370,9 @@ public sealed class Navigator
             {
                 var (word, affinity) = stage[c];
 
-                // Enter directly from the start (must advance from it)...
+                // Enter directly from the start — leaving the start is free...
                 float dFrom = Distance(from, word);
-                bool canStart = dFrom >= minStep && remaining[s][c] < remainingFrom;
+                bool canStart = dFrom >= minStep;
                 float best = canStart ? dFrom + affinity : float.PositiveInfinity;
                 int bestCount = canStart ? 1 : 0, bestS = -1, bestC = -1;
 

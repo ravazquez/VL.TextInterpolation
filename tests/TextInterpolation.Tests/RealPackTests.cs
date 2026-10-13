@@ -43,6 +43,30 @@ public class RealPackTests
     }
 
     [Fact]
+    public void Close_pairs_journey_and_every_journey_approaches_monotonically()
+    {
+        RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
+        var space = En.Value;
+        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 8));
+
+        // Close pairs (king~queen is 0.08 apart) must still be journeys, not a single jump.
+        foreach (var (a, b) in new[] { ("king", "queen"), ("cat", "dog"), ("day", "night") })
+        {
+            var path = nav.Travel(Route.Between(a, b));
+            Assert.True(path.Count >= 4, $"{a}→{b} collapsed: {string.Join(" → ", path)}");
+        }
+
+        // Once a journey has left its start, it never steps away from its destination again.
+        foreach (var (a, b) in new[] { ("king", "queen"), ("pencil", "ocean"), ("winter", "music"), ("love", "hate") })
+        {
+            var path = nav.Travel(Route.Between(a, b));
+            for (int i = 2; i < path.Count; i++)
+                Assert.True(space.Distance(path[i], b) < space.Distance(path[i - 1], b),
+                    $"{a}→{b} steps away from the goal at {path[i - 1]} → {path[i]}: {string.Join(" → ", path)}");
+        }
+    }
+
+    [Fact]
     public void English_pack_is_lemma_clean()
     {
         RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
