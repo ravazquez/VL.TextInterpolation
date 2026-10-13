@@ -35,52 +35,66 @@ Five nouns (full design in [docs/DESIGN.md](docs/DESIGN.md)):
 ```csharp
 using VL.TextInterpolation;
 using VL.TextInterpolation.Navigation;
+using Path = VL.Lib.IO.Path;
+
+string data = @"…\src\Data\processed";   // data lives outside the repo; paths are always explicit
 
 // Characters through the alphabet
-var lerp = new TextLerp("cat", "dog", new Navigator(new AlphabetSpace()));
-Console.WriteLine(lerp.Sample(0.5f).Text);
+var letters = new TextLerp("cat", "dog", new Navigator(new AlphabetSpace()));
 
-// Words through spelling (an orthographic ladder over a vocabulary)
-string[] vocab = { "cat", "cot", "cog", "dog", "the", /* … */ };
-var ladder = new TextLerp("the cat", "the dog",
-    new Navigator(new OrthographicSpace(vocab)));
+// Meaning: one pack per language, loaded together — order never matters
+var meaning = SemanticSpace.Load(new[] {
+    new Path(data + @"\numberbatch\en.sempack"),
+    new Path(data + @"\numberbatch\es.sempack") });
+var gradient = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 8);
+var royal = new TextLerp("king", "queen", new Navigator(meaning, gradient));
+var crossing = new TextLerp("night", "día", new Navigator(meaning, gradient));
 
-// Deep mix: spelling and sound vote together on each step
-var mix = new Navigator(
-    new ISpace[] { new OrthographicSpace(vocab), new PhoneticSpace() },
-    new[] { 0.6f, 0.4f });
+// Spelling and sound over the same curated vocabulary
+var words = meaning.Vectors.Words;
+var spelling = new OrthographicSpace(words);
+var sound = PhoneticSpace.Load(new Path(data + @"\ipa-dict"), words, files: new[] { "en.txt", "es.txt" });
 
-// Meaning, across languages (needs a semantic pack — see docs/DATA.md)
-var semantic = SemanticSpace.Load(@"src/Data/numberbatch/en-common.sempack");
-var journey = new TextLerp("king", "queen",
-    new Navigator(semantic, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f)));
+// Deep mix: the senses vote together on every step
+var mix = new Navigator(new ISpace[] { meaning, spelling, sound }, new[] { 0.5f, 0.3f, 0.2f });
+var blended = new TextLerp("cat", "dog", mix);
 
-// Behaviors shape how the path performs
+// Behaviors shape how the path performs over progress
 var typed = new TextLerp("hello", "world",
     new Navigator(new AlphabetSpace()),
     behaviors: new IBehavior[] { new Stagger(0.5f), new Wave() });
+
+// Plan once (above), then sample every frame
+Console.WriteLine(royal.Sample(0.5f).Text);
 ```
 
-`new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text`, plus per-character `CharacterCell`s (origin, local progress, source/target indexes) and, with a multilingual semantic space in the mix, per-word `LanguageResult` — ready-made per-glyph instance data for a renderer.
+What those journeys pass through on the real data:
+
+```
+royal     king → kingdom → reinar → royal → reina → queen
+crossing  night → atardecer → daytime → weekday → day → día
+```
+
+`new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text`, plus per-character `CharacterCell`s (origin, local progress, source/target indexes) and, when a language-aware space is in the mix, a `LanguageResult` giving each word's full set of languages — ready-made per-glyph instance data for a renderer.
 
 ## In vvvv gamma
 
-Reference the project (or NuGet package once published) and patch:
+Reference `src/VL.TextInterpolation/VL.TextInterpolation.csproj` (or the NuGet package once published) and patch:
 
-`Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes.
+`Load (SemanticSpace)` (a spread of pack Paths) / `Load (PhoneticSpace)` → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built and tested against vvvv gamma 7.4 (VL.Core 2025.7.4, .NET 8); the same build also compiles and passes its tests against the gamma 8.0 previews' VL.Core on .NET 10.
 
 ## Data
 
-The linguistic spaces are data-backed and the data is **not** in this repo (large, separately licensed):
+The linguistic spaces are data-backed and the data is **not** in this repo (large, separately licensed). Seven languages are supported with identical features — en, es, de, fr, it, ru, pt:
 
-- **PhoneticSpace** — IPA dictionaries ([open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict)).
-- **SemanticSpace** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), preprocessed into `.sempack` files with the `tools/PackBuilder` CLI.
+- **SemanticSpace** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one `.sempack` per language by the `tools/PackBuilder` CLI.
+- **PhoneticSpace** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian and Russian, [WikiPron](https://github.com/CUNY-CL/wikipron).
 
-See [docs/DATA.md](docs/DATA.md) for the full workflow. A space without its data is simply inert.
+`src/Data/sources/` holds the downloads as published (each folder has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds what the tools build from them. See [docs/DATA.md](docs/DATA.md) for the full workflow.
 
 ## Status
 
-Working, tested (190+ tests), pre-release (`0.1.0-alpha`, not yet on NuGet). The design document [docs/DESIGN.md](docs/DESIGN.md) is the source of truth for the model and what's still open.
+Pre-release (`0.1.0-alpha`, not yet on NuGet). The test suite runs against the real data and **fails** if it is missing — a green run means the real packs and pronunciation files were exercised. The design document [docs/DESIGN.md](docs/DESIGN.md) is the source of truth for the model and what's still open.
 
 ## License
 
