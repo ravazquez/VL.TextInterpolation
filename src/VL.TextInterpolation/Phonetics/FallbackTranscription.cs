@@ -1,11 +1,12 @@
 namespace VL.TextInterpolation.Phonetics;
 
 /// <summary>
-/// Last-resort transcription for words the loaded IPA data doesn't cover: a small table of
-/// verified transcriptions for high-frequency words, then a neutral letter-to-sound
-/// approximation (transparent-orthography rules — each letter maps to its most common
-/// IPA value; approximate for opaque orthographies like English or French). Real quality
-/// comes from DATA (docs/DATA.md); this only keeps distance working without it.
+/// Last-resort transcription for words the loaded pronunciation data doesn't cover: a small
+/// table of verified transcriptions for high-frequency words, then letter-to-sound rules —
+/// Latin letters with Spanish-style values (a transparent orthography: c/z → θ, j → x, …) and
+/// Cyrillic letters with Russian values (е/ё/ю/я iotated or palatalizing, ь → ʲ). Approximate
+/// for every language; real quality comes from DATA (docs/DATA.md). This only keeps distance
+/// and the chart total for words outside the loaded files.
 /// </summary>
 internal static class FallbackTranscription
 {
@@ -19,9 +20,8 @@ internal static class FallbackTranscription
         return s_verified.TryGetValue(word, out var ipa) ? ipa : LetterToSound(word);
     }
 
-    // A neutral grapheme-to-phoneme approximation. The rules follow the most transparent
-    // Latin-alphabet orthographies (each letter ≈ one sound), so they are exact for none
-    // and serviceable for all — the honest floor under the data.
+    // Grapheme-to-phoneme approximation: each letter ≈ one sound — exact for no language,
+    // serviceable for all — the honest floor under the data.
     private static string LetterToSound(string word)
     {
         var result = new System.Text.StringBuilder();
@@ -32,6 +32,13 @@ internal static class FallbackTranscription
             char c = word[i];
             char next = i + 1 < word.Length ? word[i + 1] : '\0';
             char prev = i > 0 ? word[i - 1] : '\0';
+
+            if (c >= '\u0430' && c <= '\u044F' || c == '\u0451')
+            {
+                AppendCyrillic(result, c, prev);
+                i++;
+                continue;
+            }
 
             switch (c)
             {
@@ -146,6 +153,25 @@ internal static class FallbackTranscription
 
     private static bool IsVowel(char c)
         => "aeiouàáâãäåæèéêëìíîïòóôõöùúûüýÿœ".Contains(char.ToLowerInvariant(c));
+
+    // Russian letter values. е ё ю я are iotated at a word start or after a vowel/ъ/ь, and
+    // palatalize the consonant before them otherwise; ь palatalizes, ъ is silent.
+    private static void AppendCyrillic(System.Text.StringBuilder result, char c, char prev)
+    {
+        bool iotated = prev == '\0' || "аеёиоуыэюяъь".Contains(prev);
+        string sound = c switch
+        {
+            'а' => "a", 'б' => "b", 'в' => "v", 'г' => "ɡ", 'д' => "d",
+            'е' => iotated ? "je" : "ʲe", 'ё' => iotated ? "jo" : "ʲo",
+            'ж' => "ʐ", 'з' => "z", 'и' => "i", 'й' => "j", 'к' => "k", 'л' => "l",
+            'м' => "m", 'н' => "n", 'о' => "o", 'п' => "p", 'р' => "r", 'с' => "s",
+            'т' => "t", 'у' => "u", 'ф' => "f", 'х' => "x", 'ц' => "ts", 'ч' => "tɕ",
+            'ш' => "ʂ", 'щ' => "ɕː", 'ъ' => "", 'ы' => "ɨ", 'ь' => "ʲ", 'э' => "e",
+            'ю' => iotated ? "ju" : "ʲu", 'я' => iotated ? "ja" : "ʲa",
+            _ => "",
+        };
+        result.Append(sound);
+    }
 
     // Verified transcriptions for high-frequency words where the letter-to-sound rules are
     // furthest off. Consulted only when the loaded data has no entry — data always wins.
