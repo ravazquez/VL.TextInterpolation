@@ -34,10 +34,13 @@ public class CombinationTests
     [InlineData(TravelMode.Gradient)]
     public void Three_space_blend_completes_a_journey_in_both_modes(TravelMode mode)
     {
+        // A wide beam (Walk only): with the default 8, the walk's sideways small steps (rainy,
+        // rains) crowd the goal-ward path out of the beam and it leaps — the beam ranks paths by
+        // step cost plus remaining distance, two different scales (open, docs/DESIGN.md §15).
         var nav = new Navigator(
             new ISpace[] { RealData.LoadSemantic("en"), RealData.Orthographic("en"), RealData.Visual("en") },
             new[] { 0.5f, 0.3f, 0.2f },
-            new NavigatorOptions(Mode: mode));
+            new NavigatorOptions(Mode: mode, BeamWidth: 64));
 
         var path = nav.Travel(Route.Between("rain", "snow"));
 

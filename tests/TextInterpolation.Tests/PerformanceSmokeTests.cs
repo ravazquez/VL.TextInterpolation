@@ -8,7 +8,10 @@ namespace VL.TextInterpolation.Tests;
 /// Smoke tests for the §13 performance principle: planning is one-time, sampling is per-frame
 /// and cheap. Bounds are deliberately loose (slow CI must not flake) — they catch order-of-
 /// magnitude regressions (an accidental per-frame re-plan, an O(n²) sample), not tuning drift.
+/// The timings run alone, after the other tests: planning uses every core, so timings taken
+/// while other tests plan would measure the machine, not the lerp.
 /// </summary>
+[Collection(nameof(Timing))]
 public class PerformanceSmokeTests
 {
     // The openings of two novels (Dickens, A Tale of Two Cities; Melville, Moby-Dick — public
