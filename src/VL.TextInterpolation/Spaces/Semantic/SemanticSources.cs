@@ -15,7 +15,7 @@ namespace VL.TextInterpolation.Spaces;
 /// Prefer building a pack once with the PackBuilder tool over loading raw text at runtime
 /// (docs/DESIGN.md §11, §13).
 /// </summary>
-public static class SemanticSources
+internal static class SemanticSources
 {
     /// <summary>Loads embeddings from a Numberbatch text file — plain, or gzip-compressed as published (.gz).</summary>
     /// <param name="path">Path to the Numberbatch .txt or .txt.gz file.</param>

@@ -42,8 +42,7 @@ else
 if (File.Exists(enPack))
 {
     var semantic = Semantic.Load(new[] { new VL.Lib.IO.Path(enPack) });
-    var vectors = semantic.Vectors;
-    Console.WriteLine($"Semantic (word space) — nearest by meaning   [{vectors.Count} words]");
+    Console.WriteLine($"Semantic (word space) — nearest by meaning   [{semantic.Elements.Count} words]");
     foreach (var word in new[] { "love", "cat", "water", "night" })
         Console.WriteLine($"  {word,-6} → {string.Join(", ", semantic.Propose(word, 6))}");
 }

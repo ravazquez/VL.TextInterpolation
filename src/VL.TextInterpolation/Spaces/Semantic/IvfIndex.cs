@@ -10,7 +10,7 @@ namespace VL.TextInterpolation.Spaces;
 /// near real-time while preserving the full vocabulary. Approximate (recall tuned by cluster count
 /// and probe count); a graph index (HNSW) is a possible future quality upgrade.
 /// </summary>
-public sealed class IvfIndex
+internal sealed class IvfIndex
 {
     private readonly WordVectors _store;
     private readonly float[][] _centroids;  // K × dim, normalized

@@ -9,7 +9,7 @@ namespace VL.TextInterpolation.Spaces;
 /// the mean and the top principal components spreads the space out — nearest neighbors
 /// sharpen and mid-path picks in Gradient travel stop collapsing onto hub words.
 /// </summary>
-public static class EmbeddingPostProcess
+internal static class EmbeddingPostProcess
 {
     /// <summary>
     /// Mean-centers the store and removes its top <paramref name="components"/> principal

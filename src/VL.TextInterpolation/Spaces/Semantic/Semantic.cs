@@ -7,11 +7,12 @@ namespace VL.TextInterpolation.Spaces;
 /// Semantic: closeness by meaning — semantic similarity via cross-lingual word embeddings
 /// (docs/DESIGN.md §11). <see cref="Distance"/> is cosine distance between word vectors and
 /// <see cref="Propose"/> returns the nearest words by meaning — so a journey crosses languages
-/// by meaning (e.g. amor → amour → amore → love) when the embeddings share one space. Backed by
-/// a <see cref="WordVectors"/> store (e.g. a ConceptNet Numberbatch subset). Siblings:
+/// by meaning (e.g. amor → amour → amore → love) when the embeddings share one space. Loaded from
+/// semantic packs (<see cref="Load"/>; ConceptNet Numberbatch, one pack per language). Siblings:
 /// <see cref="Orthographic"/> (spelling), <see cref="Visual"/> (look), <see cref="Phonetic"/> (sound);
-/// mixable with all of them. A coordinate space (<see cref="ICoordinateSpace"/>): every word has a coordinate, which is what
-/// lets a navigator in <see cref="TravelMode.Gradient"/> follow the straight meaning-line A → B.
+/// mixable with all of them. A coordinate space (<see cref="ICoordinateSpace"/>): every word has a
+/// coordinate, which is what lets a navigator in <see cref="TravelMode.Gradient"/> follow the
+/// straight meaning-line A → B.
 /// </summary>
 public sealed class Semantic : ICoordinateSpace, ILanguageAware
 {
@@ -25,14 +26,14 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
     /// approximate nearest-neighbor index ("preprocess the vocabulary") so per-query Propose stays
     /// fast (interactive); small stores use exact search.
     /// </summary>
-    public Semantic(WordVectors vectors, bool buildIndex = true)
+    internal Semantic(WordVectors vectors, bool buildIndex = true)
     {
         _vectors = vectors ?? throw new ArgumentNullException(nameof(vectors));
         _index = buildIndex && vectors.Count >= IndexThreshold ? new IvfIndex(vectors) : null;
     }
 
     /// <summary>Creates the space from a preprocessed pack (vectors + prebuilt index, e.g. from <see cref="SemanticPack.Load(string)"/>).</summary>
-    public Semantic(WordVectors vectors, IvfIndex index)
+    internal Semantic(WordVectors vectors, IvfIndex index)
     {
         _vectors = vectors ?? throw new ArgumentNullException(nameof(vectors));
         _index = index ?? throw new ArgumentNullException(nameof(index));
@@ -51,8 +52,8 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
         return languages is { Count: > 0 } ? space.ForLanguages(languages.ToArray()) : space;
     }
 
-    /// <summary>The underlying embedding store. Its <see cref="WordVectors.Words"/> feed Orthographic and Visual when spaces are mixed.</summary>
-    public WordVectors Vectors => _vectors;
+    /// <summary>The underlying embedding store (build time and tests).</summary>
+    internal WordVectors Vectors => _vectors;
 
     /// <summary>
     /// The same meaning-space restricted to the given languages: a new space whose store
@@ -60,9 +61,9 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
     /// different vocabulary). Selecting which languages a journey engages with is fundamental:
     /// an ["en"] selection gives monolingual journeys, ["es","en"] a two-language crossing —
     /// from one multilingual pack. Journeys cannot leak into unselected languages, because
-    /// their words are simply not in the space.
+    /// their words are simply not in the space. Reached through <see cref="Load"/>'s languages.
     /// </summary>
-    public Semantic ForLanguages(params string[] languages)
+    internal Semantic ForLanguages(params string[] languages)
     {
         ArgumentNullException.ThrowIfNull(languages);
         var allowed = new HashSet<string>(languages, StringComparer.OrdinalIgnoreCase);

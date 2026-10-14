@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Spaces;
 /// Numberbatch text, build the index, <see cref="Save"/>), then at runtime <see cref="Load(string)"/> the
 /// pack, which is a fast binary read instead of re-parsing megabytes of text and re-clustering.
 /// </summary>
-public static class SemanticPack
+internal static class SemanticPack
 {
     private const uint Magic = 0x564C5350; // "VLSP"
     private const int Version = 2;         // v2: each word carries a language code

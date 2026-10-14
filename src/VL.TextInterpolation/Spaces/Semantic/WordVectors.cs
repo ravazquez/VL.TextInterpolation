@@ -11,7 +11,7 @@ namespace VL.TextInterpolation.Spaces;
 /// trimming — lerp planning is one-time, so a few-ms-to-second scan is fine. (A graph ANN index is
 /// a future option only if per-frame or tens-of-millions-scale queries are needed.)
 /// </summary>
-public sealed class WordVectors
+internal sealed class WordVectors
 {
     private readonly Dictionary<string, List<int>> _index = new(StringComparer.OrdinalIgnoreCase); // spelling -> rows (one per language)
     private readonly List<string> _words = new();
