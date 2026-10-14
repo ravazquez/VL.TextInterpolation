@@ -75,7 +75,7 @@ public sealed class Rarity : IAffinity
     public string Name => $"Rarity ({Value:0.##})";
 
     /// <inheritdoc />
-    public float Penalty(string candidate)
+    public float Penalty(string candidate, IReadOnlyList<string> languages)
     {
         if (!_rarities.TryGetValue(candidate ?? string.Empty, out var rarities))
             return 1f - Value; // in no loaded pack: as rare as it gets

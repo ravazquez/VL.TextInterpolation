@@ -85,8 +85,8 @@ public class LanguageParityTests
         var everyday = Rarity.Load(RealData.RarityPackPath(lang).P1(), 0f);
         var mostCommon = lines[0].Split('\t')[0];
         var rarest = lines[^1].Split('\t')[0];
-        Assert.Equal(0f, everyday.Penalty(mostCommon));
-        Assert.True(everyday.Penalty(rarest) > 0.95f);
+        Assert.Equal(0f, everyday.Penalty(mostCommon, new[] { lang }));
+        Assert.True(everyday.Penalty(rarest, new[] { lang }) > 0.95f);
     }
 
     [Theory]

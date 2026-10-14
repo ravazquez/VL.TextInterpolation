@@ -13,6 +13,8 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class AffinityTests
 {
+    private static readonly string[] NoLanguages = Array.Empty<string>();
+
     // A fork: start → (mid) → goal, where the midpoint exists as a short word AND a long word
     // with IDENTICAL vectors. Distance cannot tell them apart; length can.
     private static Semantic ForkSpace()
@@ -74,10 +76,10 @@ public class AffinityTests
     public void Length_penalty_is_how_far_a_word_is_from_the_value()
     {
         var length = new Length(5);
-        Assert.Equal(0f, length.Penalty("piano"));
-        Assert.True(length.Penalty("pianos") < length.Penalty("go"));
-        Assert.True(length.Penalty("a-very-long-word-indeed") > 0.7f);
-        Assert.Equal(0f, new Length(2).Penalty("🐱🐶")); // letters are visible characters
+        Assert.Equal(0f, length.Penalty("piano", NoLanguages));
+        Assert.True(length.Penalty("pianos", NoLanguages) < length.Penalty("go", NoLanguages));
+        Assert.True(length.Penalty("a-very-long-word-indeed", NoLanguages) > 0.7f);
+        Assert.Equal(0f, new Length(2).Penalty("🐱🐶", NoLanguages)); // letters are visible characters
         Assert.Equal(1, new Length(0).Value);           // at least one letter
     }
 
@@ -131,13 +133,13 @@ public class AffinityTests
     public void Rarity_is_rank_ordered_and_unknown_words_are_rarest()
     {
         var everyday = new Rarity("en", new[] { "the", "cat", "gondola" }, value: 0f);
-        Assert.True(everyday.Penalty("the") < everyday.Penalty("cat"));
-        Assert.True(everyday.Penalty("cat") < everyday.Penalty("gondola"));
-        Assert.Equal(1f, everyday.Penalty("zzyzx")); // off the list = maximally rare
+        Assert.True(everyday.Penalty("the", NoLanguages) < everyday.Penalty("cat", NoLanguages));
+        Assert.True(everyday.Penalty("cat", NoLanguages) < everyday.Penalty("gondola", NoLanguages));
+        Assert.Equal(1f, everyday.Penalty("zzyzx", NoLanguages)); // off the list = maximally rare
 
         var rare = new Rarity("en", new[] { "the", "cat", "gondola" }, value: 1f);
-        Assert.Equal(0f, rare.Penalty("zzyzx"));
-        Assert.True(rare.Penalty("gondola") < rare.Penalty("the"));
+        Assert.Equal(0f, rare.Penalty("zzyzx", NoLanguages));
+        Assert.True(rare.Penalty("gondola", NoLanguages) < rare.Penalty("the", NoLanguages));
     }
 
     [Fact]
@@ -145,8 +147,8 @@ public class AffinityTests
     {
         var words = Enumerable.Range(0, 1000).Select(i => $"w{i}").ToArray();
         var middle = new Rarity("en", words, value: 0.5f);
-        Assert.True(middle.Penalty("w30") < middle.Penalty("w0"));   // log-rank ≈ 0.5 sits near rank 30
-        Assert.True(middle.Penalty("w30") < middle.Penalty("w999"));
+        Assert.True(middle.Penalty("w30", NoLanguages) < middle.Penalty("w0", NoLanguages));   // log-rank ≈ 0.5 sits near rank 30
+        Assert.True(middle.Penalty("w30", NoLanguages) < middle.Penalty("w999", NoLanguages));
     }
 
     [Fact]
@@ -163,11 +165,11 @@ public class AffinityTests
             var forward = Rarity.Load(new[] { en, de }.Ps(), value);
             var reversed = Rarity.Load(new[] { de, en }.Ps(), value);
             foreach (var word in new[] { "gift", "house", "haus", "the", "der", "zzyzx" })
-                Assert.Equal(forward.Penalty(word), reversed.Penalty(word));
+                Assert.Equal(forward.Penalty(word, NoLanguages), reversed.Penalty(word, NoLanguages));
         }
         var everyday = Rarity.Load(new[] { en, de }.Ps(), 0f);
-        Assert.True(everyday.Penalty("the") < everyday.Penalty("gondola"));
-        Assert.True(everyday.Penalty("der") < everyday.Penalty("gondola"));
+        Assert.True(everyday.Penalty("the", NoLanguages) < everyday.Penalty("gondola", NoLanguages));
+        Assert.True(everyday.Penalty("der", NoLanguages) < everyday.Penalty("gondola", NoLanguages));
     }
 
     [Fact]
@@ -181,5 +183,51 @@ public class AffinityTests
         Assert.Throws<InvalidDataException>(() => Rarity.Load(new[] { en, en }.Ps())); // the same language twice
         Assert.Throws<FileNotFoundException>(() => Rarity.Load(Path.Combine(RealData.Processed, "rarity", "xx.txt").P1()));
         Assert.Throws<ArgumentException>(() => Rarity.Load(Array.Empty<string>().Ps()));
+    }
+
+    // ── Language: prefer words of certain languages ──
+
+    // A fork whose two identical-vector midpoints differ only in language.
+    private static Semantic LanguageForkSpace()
+    {
+        var mid = new[] { 0.7071f, 0.7071f };
+        var v = new WordVectors();
+        v.Add("start", "en", new[] { 1f, 0f });
+        v.Add("middle", "en", (float[])mid.Clone());
+        v.Add("medio", "es", (float[])mid.Clone());
+        v.Add("goal", "en", new[] { 0f, 1f });
+        return new Semantic(v, buildIndex: false);
+    }
+
+    [Theory]
+    [InlineData(TravelMode.Walk, "es", "medio", "middle")]
+    [InlineData(TravelMode.Walk, "en", "middle", "medio")]
+    [InlineData(TravelMode.Gradient, "es", "medio", "middle")]
+    [InlineData(TravelMode.Gradient, "en", "middle", "medio")]
+    public void Language_picks_the_fork_in_the_preferred_language(TravelMode mode, string language, string chosen, string avoided)
+    {
+        var nav = new Navigator(
+            new[] { new WeightedSpace(LanguageForkSpace(), 1f) },
+            new[] { new WeightedAffinity(new Language(new[] { language }), 1f) },
+            new NavigatorOptions(Mode: mode));
+
+        var path = nav.Travel(Route.Between("start", "goal"));
+        Assert.Contains(chosen, path);
+        Assert.DoesNotContain(avoided, path);
+    }
+
+    [Fact]
+    public void Language_reads_the_languages_the_navigator_knows()
+    {
+        var language = new Language(new[] { "ES", "es", " fr " }); // trimmed, case-insensitive, once each
+        Assert.Equal(new[] { "ES", "fr" }.Length, language.Value.Count);
+        Assert.Equal(0f, language.Penalty("pain", new[] { "en", "fr" })); // one preferred reading is enough
+        Assert.Equal(1f, language.Penalty("night", new[] { "en" }));
+        Assert.Equal(1f, language.Penalty("zzyzx", NoLanguages));        // unknown to the mix
+
+        var nav = new Navigator(LanguageForkSpace());
+        Assert.Equal(new[] { "es" }, nav.LanguagesOf("medio"));
+        Assert.Empty(nav.LanguagesOf("zzyzx"));
+        Assert.Empty(new Navigator(new Orthographic(new[] { "medio" })).LanguagesOf("medio")); // no language-aware space
     }
 }

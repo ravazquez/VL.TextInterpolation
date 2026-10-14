@@ -17,6 +17,7 @@ public sealed class Navigator
     private readonly NavigatorOptions _options;
     private readonly float _totalSpaceWeight;
     private readonly ICoordinateSpace? _coordinateSpace; // highest-weighted coordinate space (gradient axis provider)
+    private readonly IReadOnlyList<ILanguageAware> _languageAware; // every language-aware space in the mix
 
     /// <summary>Creates a navigator over one or more weighted spaces and optional weighted affinities.</summary>
     public Navigator(
@@ -39,6 +40,8 @@ public sealed class Navigator
         foreach (var (space, _) in spaces)
             if (space.Granularity != Granularity)
                 throw new ArgumentException("All spaces in a navigator must share one granularity.", nameof(spaces));
+
+        _languageAware = spaces.Select(s => s.Space).OfType<ILanguageAware>().ToArray();
 
         _coordinateSpace = spaces
             .Where(s => s.Space is ICoordinateSpace)
@@ -471,11 +474,30 @@ public sealed class Navigator
         float G,
         float Remaining);
 
+    /// <summary>
+    /// An element's languages: the union over every language-aware space in the mix (Phonetic,
+    /// Semantic), in ordinal order — which space is listed first never matters. Empty when no
+    /// space in the mix knows the element, or none is language-aware.
+    /// </summary>
+    public IReadOnlyList<string> LanguagesOf(string element)
+    {
+        if (_languageAware.Count == 0) return Array.Empty<string>();
+        return _languageAware.SelectMany(space => space.LanguagesOf(element))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(l => l, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    /// <summary>Whether any space in the mix knows which languages its elements belong to.</summary>
+    public bool KnowsLanguages => _languageAware.Count > 0;
+
     private float AffinityPenalty(string candidate)
     {
+        if (_affinities.Count == 0) return 0f;
+        var languages = LanguagesOf(candidate);
         float sum = 0f;
         foreach (var (affinity, weight) in _affinities)
-            sum += weight * affinity.Penalty(candidate);
+            sum += weight * affinity.Penalty(candidate, languages);
         return sum;
     }
 }

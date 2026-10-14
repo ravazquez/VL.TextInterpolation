@@ -21,7 +21,7 @@ public sealed class Length : IAffinity
     public string Name => $"Length ({Value})";
 
     /// <inheritdoc />
-    public float Penalty(string candidate)
+    public float Penalty(string candidate, IReadOnlyList<string> languages)
     {
         int length = new StringInfo(candidate ?? string.Empty).LengthInTextElements;
         return Math.Abs(length - Value) / (float)Math.Max(length, Value);

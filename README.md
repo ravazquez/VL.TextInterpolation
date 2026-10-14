@@ -23,7 +23,7 @@ Five nouns (full design in [docs/DESIGN.md](docs/DESIGN.md)):
 | **Element**   | The thing being laid out: a character or a word. |
 | **Space**     | How elements are laid out in relation to each other — gives distance + neighbors (`ISpace`). |
 | **Navigator** | Moves between elements through one or more weighted spaces: plans the route (options + affinities), performs it (behaviors). |
-| **Affinity**  | Biases *which* elements are chosen (e.g. length, rarity). Stackable. |
+| **Affinity**  | Biases *which* elements are chosen (length, rarity, language). Stackable. |
 | **Behavior**  | Shapes *how* the path plays over progress (stagger, wave, typewriter, shuffle). Stackable. |
 
 An image that helps: the navigator is a creature walking from A to B, and each space you give it is like a *sense* — of sound, of spelling, of look, of meaning; its weight is how much the creature trusts that sense.
