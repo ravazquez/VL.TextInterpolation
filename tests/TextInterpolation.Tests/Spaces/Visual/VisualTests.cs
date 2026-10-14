@@ -26,6 +26,42 @@ public class VisualTests
         Assert.Equal(VisualDistance.Between('b', 'd'), VisualDistance.Between('d', 'b')); // symmetric
     }
 
+    public static IEnumerable<object[]> Languages =>
+        new[] { "en", "es", "de", "fr", "it", "ru", "pt" }.Select(l => new object[] { l });
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Every_languages_marked_letters_look_like_their_base(string language)
+    {
+        var letters = Alphabets.Of(language);
+        foreach (var letter in letters)
+        {
+            var decomposed = letter.ToString().Normalize(System.Text.NormalizationForm.FormD);
+            if (decomposed.Length < 2 || !letters.Contains(decomposed[0])) continue; // not a marked letter
+            Assert.True(VisualDistance.Between(letter, decomposed[0]) < 0.2f, $"{letter} should look like {decomposed[0]}");
+        }
+    }
+
+    [Fact]
+    public void Script_twins_look_the_same()
+    {
+        Assert.True(VisualDistance.Between('а', 'a') < 0.1f); // Cyrillic а, Latin a
+        Assert.True(VisualDistance.Between('р', 'p') < 0.1f);
+        Assert.True(VisualDistance.Between('Е', 'e') < 0.1f); // case-insensitive across scripts too
+        Assert.Equal(VisualDistance.Between('o', 'c'), VisualDistance.Between('о', 'с')); // twins share their look-alikes
+        Assert.True(new Visual(new[] { "cop" }).Distance("cop", "сор") < 0.1f); // "сор" is Cyrillic
+    }
+
+    [Fact]
+    public void Cyrillic_has_its_own_lookalikes()
+    {
+        Assert.True(VisualDistance.Between('ш', 'щ') < 0.3f);
+        Assert.True(VisualDistance.Between('ь', 'ъ') < 0.3f);
+        Assert.True(VisualDistance.Between('з', '3') < 0.3f);
+        var visual = new Visual(new[] { "щит" });
+        Assert.True(visual.Distance("щит", "шит") < visual.Distance("щит", "кит"));
+    }
+
     [Fact]
     public void Visual_sees_lookalikes_that_spelling_cannot()
     {
