@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// Tests run on the project's real data. Missing data is a FAILURE, never a skip — a green run
-/// must mean the real semantic and phonetic packs were actually exercised (docs/DATA.md).
+/// must mean the real semantic, phonetic and rarity packs were actually exercised (docs/DATA.md).
 /// </summary>
 internal static class RealData
 {
@@ -26,6 +26,8 @@ internal static class RealData
     public static string SemanticPackPath(string lang) => Path.Combine(Processed, "semantic", $"{lang}.sempack");
 
     public static string PhoneticPackPath(string lang) => Path.Combine(Processed, "phonetic", $"{lang}.txt");
+
+    public static string RarityPackPath(string lang) => Path.Combine(Processed, "rarity", $"{lang}.txt");
 
     private static readonly ConcurrentDictionary<string, Phonetic> SoundCache = new();
 

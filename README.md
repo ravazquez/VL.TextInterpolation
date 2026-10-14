@@ -94,6 +94,7 @@ The linguistic spaces are data-backed and the data is **not** in this repo (larg
 
 - **Semantic** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one semantic pack (`.sempack`) per language by the `tools/PackBuilder` CLI.
 - **Phonetic** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one phonetic pack per language by the same CLI with the same vocabulary curation.
+- **Rarity** (the affinity) — word rankings from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), built into one rarity pack per language.
 
 `src/Data/sources/` holds the downloads as published (each folder has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds what the tools build from them. See [docs/DATA.md](docs/DATA.md) for the full workflow.
 

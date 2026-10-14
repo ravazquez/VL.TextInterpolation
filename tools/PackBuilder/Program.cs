@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using VL.TextInterpolation.Affinities;
 using VL.TextInterpolation.Spaces;
 
 // PackBuilder — the preprocessing pipeline (docs/DESIGN.md §11, §13; docs/DATA.md). Builds, per
@@ -8,6 +9,9 @@ using VL.TextInterpolation.Spaces;
 //     (spelling, language) reading kept, each pack's nearest-neighbor index → {lang}.sempack
 //   • phonetic: each language's pronunciation source (ipa-dict or WikiPron), cleaned the same
 //     way for every language, one reading per word → {lang}.txt (word<TAB>/ipa/<TAB>lang)
+//   • rarity: each language's whole frequency list as a ranking for the Rarity affinity, most
+//     common first (cleaned and blocklisted, but not cut or lemma-filtered) → {lang}.txt
+//     (word<TAB>lang)
 // Languages are an unordered selection: nothing about one language depends on another or on
 // the order given. Nothing is written unless every requested output has data for every language.
 //
@@ -22,14 +26,15 @@ using VL.TextInterpolation.Spaces;
 //     --semantic-out src/Data/processed/semantic/{lang}.sempack \
 //     --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,es=src/Data/sources/ipa-dict/es_ES.txt,fr=src/Data/sources/ipa-dict/fr_FR.txt \
 //     --wikipron it=src/Data/sources/wikipron/ita_latn_broad.tsv,ru=src/Data/sources/wikipron/rus_cyrl_narrow.tsv,pt=src/Data/sources/wikipron/por_latn_bz_broad.tsv \
-//     --phonetic-out src/Data/processed/phonetic/{lang}.txt
+//     --phonetic-out src/Data/processed/phonetic/{lang}.txt \
+//     --rarity-out src/Data/processed/rarity/{lang}.txt
 //
 // Per-language curation files (each optional; a missing one is reported):
 //   wordlists/<lang>_50k.txt         frequency-ranked "word count" lines (hermitdave/FrequencyWords)
 //   lemmas/lemmatization-<lang>.txt  "lemma<TAB>form" lines (michmech/lemmatization-lists)
 //   blocklists/<lang>.txt            one vetoed word per line, # comments (ours, committed)
 
-string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out" };
+string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out", "rarity-out" };
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
@@ -38,7 +43,7 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 }
 
 Dictionary<string, string> args_;
-string? numberbatch, semanticOut, phoneticOut;
+string? numberbatch, semanticOut, phoneticOut, rarityOut;
 string[] langs;
 string? wordlistDir, lemmaDir, blocklistDir;
 int top;
@@ -51,6 +56,7 @@ try
     numberbatch = Get("numberbatch");
     semanticOut = Get("semantic-out");
     phoneticOut = Get("phonetic-out");
+    rarityOut = Get("rarity-out");
     wordlistDir = Get("wordlists");
     lemmaDir = Get("lemmas");
     blocklistDir = Get("blocklists");
@@ -64,8 +70,12 @@ try
         throw new ArgumentException("--langs must name at least one language (e.g. --langs en,es)");
     if ((numberbatch is null) != (semanticOut is null))
         throw new ArgumentException("--numberbatch and --semantic-out go together: the semantic stage needs both");
-    if (semanticOut is null && phoneticOut is null)
-        throw new ArgumentException("nothing to build: give --numberbatch/--semantic-out (semantic packs), --phonetic-out (phonetic packs), or both");
+    if (semanticOut is null && phoneticOut is null && rarityOut is null)
+        throw new ArgumentException("nothing to build: give --numberbatch/--semantic-out (semantic packs), --phonetic-out (phonetic packs) and/or --rarity-out (rarity packs)");
+    if (rarityOut is not null && Get("wordlists") is null)
+        throw new ArgumentException("--rarity-out ranks words from the frequency lists: give --wordlists too");
+    if (rarityOut is not null && langs.Length > 1 && !rarityOut.Contains("{lang}"))
+        throw new ArgumentException("--rarity-out must contain {lang} when building several languages — one pack per language (e.g. .../{lang}.txt)");
     if (numberbatch is not null && !File.Exists(numberbatch))
         throw new ArgumentException($"--numberbatch file not found: {numberbatch}");
     if (semanticOut is not null && langs.Length > 1 && !semanticOut.Contains("{lang}"))
@@ -243,6 +253,41 @@ if (phoneticOut is not null)
     }
 }
 
+// 2b. Rarity: each language's whole frequency list, most common first, cleaned like every word
+//     (lowercase, letters only, that language's blocklist), each word ranked once. No frequency
+//     cut and no lemma filter — a ranking must rank inflected forms too, or "cats" would count
+//     as the rarest of words.
+Dictionary<string, List<string>>? rankings = null;
+if (rarityOut is not null)
+{
+    rankings = new(StringComparer.OrdinalIgnoreCase);
+    foreach (var lang in langs)
+    {
+        var freqFile = Path.Combine(wordlistDir!, $"{lang}_50k.txt");
+        if (!File.Exists(freqFile))
+        {
+            Console.Error.WriteLine($"error: --rarity-out needs a frequency list for every language; missing {freqFile}. Nothing was written.");
+            return 1;
+        }
+        var vetoed = blocklists.TryGetValue(lang, out var b) ? b : null;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var ranked = new List<string>();
+        foreach (var line in File.ReadLines(freqFile))
+        {
+            var word = (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "").ToLowerInvariant();
+            if (IsWord(word) && (vetoed is null || !vetoed.Contains(word)) && seen.Add(word))
+                ranked.Add(word);
+        }
+        if (ranked.Count == 0)
+        {
+            Console.Error.WriteLine($"error: no words survived for [{lang}] in {freqFile}. Nothing was written.");
+            return 1;
+        }
+        rankings[lang] = ranked;
+        Console.WriteLine($"  [{lang}] rarity: {ranked.Count:N0} ranked words");
+    }
+}
+
 // 3. Semantic: one pass over the Numberbatch source, every requested language's readings, each
 //    kept as a (spelling, language) pair — nothing resolves across languages.
 Dictionary<string, WordVectors>? perLanguage = null;
@@ -268,7 +313,7 @@ if (numberbatch is not null)
     }
 }
 
-// 4. Write: a semantic and/or a phonetic pack per language.
+// 4. Write: the requested packs (semantic, phonetic, rarity) for every language.
 foreach (var lang in langs)
 {
     if (perLanguage is not null)
@@ -278,6 +323,12 @@ foreach (var lang in langs)
         var path = semanticOut!.Replace("{lang}", lang);
         SemanticPack.Save(path, store, new IvfIndex(store));
         Console.WriteLine($"  [{lang}] saved {path} ({new FileInfo(path).Length / (1024.0 * 1024.0):F0} MB, {store.Count:N0} words) in {sw.Elapsed.TotalSeconds:F1}s");
+    }
+    if (rankings is not null)
+    {
+        var path = rarityOut!.Replace("{lang}", lang);
+        RarityPack.Save(path, lang, rankings[lang]);
+        Console.WriteLine($"  [{lang}] saved {path} ({rankings[lang].Count:N0} words)");
     }
     if (pronunciations is not null)
     {
@@ -332,8 +383,8 @@ static void PrintUsage()
 {
     Console.WriteLine("""
         PackBuilder — build each language's packs: a semantic pack (.sempack) from ConceptNet
-        Numberbatch and/or a phonetic pack (.txt) from ipa-dict / WikiPron, with one shared
-        curation (docs/DATA.md).
+        Numberbatch, a phonetic pack (.txt) from ipa-dict / WikiPron and/or a rarity pack (.txt)
+        from the frequency lists, with one shared curation (docs/DATA.md).
 
         Usage:
           dotnet run --project tools/PackBuilder -c Release -- \
@@ -346,7 +397,8 @@ static void PrintUsage()
             --semantic-out src/Data/processed/semantic/{lang}.sempack \
             --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,... \
             --wikipron it=...ita_latn_broad.tsv,ru=...rus_cyrl_narrow.tsv,pt=...por_latn_bz_broad.tsv \
-            --phonetic-out src/Data/processed/phonetic/{lang}.txt
+            --phonetic-out src/Data/processed/phonetic/{lang}.txt \
+            --rarity-out src/Data/processed/rarity/{lang}.txt
 
         Required:
           --langs <l1,l2,..>      languages to build (an unordered selection)
@@ -359,6 +411,9 @@ static void PrintUsage()
           --ipa-dict <l=file,..>  open-dict-data/ipa-dict files ("word<TAB>/ipa/, /ipa2/")
           --wikipron <l=file,..>  WikiPron scrapes ("word<TAB>p h o n e s")
           --phonetic-out <path>   pack path; must contain {lang} when building several languages
+
+        Rarity packs (word rankings for the Rarity affinity, from --wordlists):
+          --rarity-out <path>     pack path; must contain {lang} when building several languages
 
         Curation, shared by both outputs (per-language files; a missing one is reported):
           --wordlists <dir>     <lang>_50k.txt frequency lists (hermitdave/FrequencyWords);

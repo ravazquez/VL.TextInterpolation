@@ -104,7 +104,7 @@ public class AffinityTests
     {
         var nav = new Navigator(
             new[] { new WeightedSpace(RegisterForkSpace(), 1f) },
-            new[] { new WeightedAffinity(new Rarity(RankedWords, value: 0f), 1f) },
+            new[] { new WeightedAffinity(new Rarity("en", RankedWords, value: 0f), 1f) },
             new NavigatorOptions(Mode: mode));
 
         var path = nav.Travel(Route.Between("start", "goal"));
@@ -119,7 +119,7 @@ public class AffinityTests
     {
         var nav = new Navigator(
             new[] { new WeightedSpace(RegisterForkSpace(), 1f) },
-            new[] { new WeightedAffinity(new Rarity(RankedWords, value: 1f), 1f) },
+            new[] { new WeightedAffinity(new Rarity("en", RankedWords, value: 1f), 1f) },
             new NavigatorOptions(Mode: mode));
 
         var path = nav.Travel(Route.Between("start", "goal"));
@@ -130,12 +130,12 @@ public class AffinityTests
     [Fact]
     public void Rarity_is_rank_ordered_and_unknown_words_are_rarest()
     {
-        var everyday = new Rarity(new[] { "the", "cat", "gondola" }, value: 0f);
+        var everyday = new Rarity("en", new[] { "the", "cat", "gondola" }, value: 0f);
         Assert.True(everyday.Penalty("the") < everyday.Penalty("cat"));
         Assert.True(everyday.Penalty("cat") < everyday.Penalty("gondola"));
         Assert.Equal(1f, everyday.Penalty("zzyzx")); // off the list = maximally rare
 
-        var rare = new Rarity(new[] { "the", "cat", "gondola" }, value: 1f);
+        var rare = new Rarity("en", new[] { "the", "cat", "gondola" }, value: 1f);
         Assert.Equal(0f, rare.Penalty("zzyzx"));
         Assert.True(rare.Penalty("gondola") < rare.Penalty("the"));
     }
@@ -144,38 +144,42 @@ public class AffinityTests
     public void A_middle_value_prefers_words_in_between()
     {
         var words = Enumerable.Range(0, 1000).Select(i => $"w{i}").ToArray();
-        var middle = new Rarity(words, value: 0.5f);
+        var middle = new Rarity("en", words, value: 0.5f);
         Assert.True(middle.Penalty("w30") < middle.Penalty("w0"));   // log-rank ≈ 0.5 sits near rank 30
         Assert.True(middle.Penalty("w30") < middle.Penalty("w999"));
     }
 
     [Fact]
-    public void Frequency_lists_combine_symmetrically()
+    public void Rarity_packs_combine_symmetrically()
     {
-        // "gift" is common in one list, rare in the other: judged by whichever rarity fits best,
-        // whatever order the lists are loaded in.
-        var dir = Path.Combine(Path.GetTempPath(), "rarity-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            var first = Path.Combine(dir, "a.txt");
-            var second = Path.Combine(dir, "b.txt");
-            File.WriteAllLines(first, new[] { "gift 900", "house 800" }.Concat(Enumerable.Range(0, 50).Select(i => $"x{i} 1")));
-            File.WriteAllLines(second, Enumerable.Range(0, 50).Select(i => $"y{i} 1").Append("gift 1"));
+        // Real packs: "gift" is ranked in English and in German (Gift = poison) — judged by
+        // whichever rarity fits best, whatever order the packs are loaded in.
+        var en = RealData.RarityPackPath("en");
+        var de = RealData.RarityPackPath("de");
+        RealData.Require(File.Exists(en) && File.Exists(de), "en/de rarity packs not built");
 
-            foreach (var value in new[] { 0f, 1f })
-            {
-                var forward = Rarity.Load(new[] { first, second }.Ps(), value);
-                var reversed = Rarity.Load(new[] { second, first }.Ps(), value);
-                foreach (var word in new[] { "gift", "house", "x10", "y10", "zzyzx" })
-                    Assert.Equal(forward.Penalty(word), reversed.Penalty(word));
-            }
-            Assert.Equal(0f, Rarity.Load(new[] { first, second }.Ps(), 0f).Penalty("gift")); // common in the first list
-            Assert.Throws<FileNotFoundException>(() => Rarity.Load(Path.Combine(dir, "missing.txt").P1()));
-        }
-        finally
+        foreach (var value in new[] { 0f, 0.5f, 1f })
         {
-            Directory.Delete(dir, recursive: true);
+            var forward = Rarity.Load(new[] { en, de }.Ps(), value);
+            var reversed = Rarity.Load(new[] { de, en }.Ps(), value);
+            foreach (var word in new[] { "gift", "house", "haus", "the", "der", "zzyzx" })
+                Assert.Equal(forward.Penalty(word), reversed.Penalty(word));
         }
+        var everyday = Rarity.Load(new[] { en, de }.Ps(), 0f);
+        Assert.True(everyday.Penalty("the") < everyday.Penalty("gondola"));
+        Assert.True(everyday.Penalty("der") < everyday.Penalty("gondola"));
+    }
+
+    [Fact]
+    public void Rarity_loads_packs_only_and_each_language_once()
+    {
+        var en = RealData.RarityPackPath("en");
+        var rawList = Path.Combine(RealData.Sources, "wordlists", "en_50k.txt");
+        RealData.Require(File.Exists(en) && File.Exists(rawList), "en rarity pack / en_50k.txt source missing");
+
+        Assert.Throws<InvalidDataException>(() => Rarity.Load(rawList.P1()));          // a raw list is not a pack
+        Assert.Throws<InvalidDataException>(() => Rarity.Load(new[] { en, en }.Ps())); // the same language twice
+        Assert.Throws<FileNotFoundException>(() => Rarity.Load(Path.Combine(RealData.Processed, "rarity", "xx.txt").P1()));
+        Assert.Throws<ArgumentException>(() => Rarity.Load(Array.Empty<string>().Ps()));
     }
 }

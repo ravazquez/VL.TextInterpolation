@@ -1,3 +1,4 @@
+using VL.TextInterpolation.Affinities;
 using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
 using Xunit;
@@ -70,5 +71,31 @@ public class LanguageParityTests
         Assert.Equal(space.Elements[0], path[0]);
         foreach (var word in path)
             Assert.Equal(lang, Assert.Single(space.LanguagesOf(word)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Rarity_pack_is_complete(string lang)
+    {
+        RealData.Require(File.Exists(RealData.RarityPackPath(lang)), $"{lang} rarity pack not built (see docs/DATA.md)");
+        var lines = File.ReadLines(RealData.RarityPackPath(lang)).ToList();
+        Assert.True(lines.Count >= 20_000, $"{lang}: only {lines.Count} ranked words");
+        Assert.All(lines.Take(200), line => Assert.EndsWith("\t" + lang, line)); // every line names its language
+
+        var everyday = Rarity.Load(RealData.RarityPackPath(lang).P1(), 0f);
+        var mostCommon = lines[0].Split('\t')[0];
+        var rarest = lines[^1].Split('\t')[0];
+        Assert.Equal(0f, everyday.Penalty(mostCommon));
+        Assert.True(everyday.Penalty(rarest) > 0.95f);
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Ordinal_alphabet_is_complete(string lang)
+    {
+        var alphabet = Ordinal.Alphabet(lang);
+        var letters = lang == "ru" ? "абвгдеёжзийклмнопрстуфхцчшщъыьэюя" : "abcdefghijklmnopqrstuvwxyz";
+        foreach (var letter in letters)
+            Assert.NotEmpty(alphabet.Propose(letter.ToString(), 1)); // every basic letter of the language moves
     }
 }

@@ -79,7 +79,7 @@ foreach (var probe in new[] { "night", "music", "king", "ocean" })
 }
 
 // ── The register dial: Rarity's Value slides journeys between everyday and rare words ──
-var wordlist = FindFile(Path.Combine("src", "Data", "sources", "wordlists", "en_50k.txt"));
+var wordlist = FindFile(Path.Combine("src", "Data", "processed", "rarity", "en.txt"));
 if (wordlist is not null)
 {
     Console.WriteLine();

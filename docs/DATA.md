@@ -1,6 +1,6 @@
 # External data
 
-The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus the **frequency and lemma lists** that curate the vocabulary of both. `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space, in a folder named after the space (`processed/phonetic/`, `processed/semantic/`) — the only files the spaces read. Paths are always explicit; nothing is auto-detected.
+The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus the **frequency and lemma lists** that curate the vocabulary of both. `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
 
 ## Phonetic packs
 
@@ -94,7 +94,7 @@ seven languages: ~2 s).
 
 PackBuilder expects, per language (each optional — a missing one is reported); the same curation feeds both the semantic and the phonetic packs:
 
-- `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`. The `Rarity` affinity reads the same lists (`Rarity.Load`, one per language, combined symmetrically).
+- `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`. The same lists also become the rarity packs (below).
 - `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).
 
 - `tools/PackBuilder/blocklists/<lang>.txt` — ours, committed: one vetoed word per line (`#` comments) — slurs, subtitle fragments, junk that real journeys surfaced. A veto applies **to that language only**: vetoing English *sotto* leaves Italian *sotto* ("under") alone.
@@ -102,6 +102,24 @@ PackBuilder expects, per language (each optional — a missing one is reported);
 A missing wordlist keeps all of that language's words; a missing lemma list keeps inflected forms.
 
 Note: `--top` is effectively capped by the wordlist's own length — with a `<lang>_50k.txt` list, `--top 100000` still yields at most ~50k words (PackBuilder prints a note when this happens). For a bigger cut, use a longer frequency list (hermitdave also publishes `_full` lists).
+
+## Rarity packs
+
+The `Rarity` affinity (the register dial) ranks words by how common they are. PackBuilder turns
+each language's whole frequency list into a **rarity pack**, `processed/rarity/{lang}.txt` — one
+word per line, most common first, every line naming its language (`word<TAB>lang`):
+
+    dotnet run --project tools/PackBuilder -c Release -- \
+      --langs en,es,de,fr,it,ru,pt \
+      --wordlists src/Data/sources/wordlists \
+      --blocklists tools/PackBuilder/blocklists \
+      --rarity-out src/Data/processed/rarity/{lang}.txt
+
+Words are cleaned like everywhere (lowercase, letters only, that language's blocklist) but **not**
+cut or lemma-filtered: a ranking has to rank inflected forms too, or *cats* would count as the
+rarest of words. At runtime, `Rarity.Load` takes a spread of rarity packs — one per language,
+combined symmetrically (a spelling ranked in several languages is judged by whichever rarity fits
+best) — and refuses raw frequency lists.
 
 ## Future
 
