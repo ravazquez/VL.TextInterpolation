@@ -71,7 +71,7 @@ path score = Σ step costs + remaining(head, goal)        // + Σ affinity penal
 
 ## 4. Affinities — *where it goes* **[decided]**
 
-- A preference that re-ranks candidates without proposing any. **Affinities are named after the quality they measure; their `Value` says where on it you want to be; their weight is how hard they pull.** **Built: `Length`** (Value = the preferred length in letters) and **`Rarity` — the register dial** (Value 0 = everyday words … 1 = the rarest; rarity packs — one ranking per language, built from frequency lists, combined symmetrically — with log-scaled rank) and **`Language`** (Value = the preferred languages; a word with a reading in one of them costs nothing). Every affinity judges a candidate together with its languages — the union over the language-aware spaces in the mix, as the navigator knows them (`Navigator.LanguagesOf`, the same union the result's `Languages` reports). Planned: prefer-letter.
+- A preference that re-ranks candidates without proposing any. **Affinities are named after the quality they measure; their setting says where on it you want to be (`Value` for a quantity, `Languages` for languages); their weight is how hard they pull.** **Built: `Length`** (Value = the preferred length in letters) and **`Rarity` — the register dial** (Value 0 = everyday words … 1 = the rarest; rarity packs — one ranking per language, built from frequency lists, combined symmetrically — with log-scaled rank) and **`Language`** (Languages = the preferred languages; a word with a reading in one of them costs nothing). Every affinity judges a candidate together with its languages — the union over the language-aware spaces in the mix, as the navigator knows them (`Navigator.LanguagesOf`, the same union the result's `Languages` reports). Planned: prefer-letter.
 - The "scenic tour through cousin languages" is just the **`Language`** affinity, not a mode.
 - Affinities are **weighted peer-scorers** added to the navigator's planning score. (Mathematically, "attach to a space" = a peer affinity sharing that space's weight, so there's just one level: stackable peers.)
 
@@ -166,7 +166,7 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 | Family | Rule | Members |
 |---|---|---|
 | Spaces | the adjective completing "___ distance" | `Ordinal` (created by `Alphabet`, `Ascii`, `Unicode`, `Sequence`), `Orthographic`, `Visual`, `Phonetic`, `Semantic` |
-| Affinities | the quality measured; a `Value` says where on it | `Length`, `Rarity`, `Language` |
+| Affinities | the quality measured; its setting says where on it (`Value`, or `Languages`) | `Length`, `Rarity`, `Language` |
 | Behaviors | the familiar motion imitated | `Stagger`, `Wave`, `Typewriter`, `Shuffle` |
 | Goals | the adjective completing "a ___ goal" | `Fixed`, `Open` |
 | Pairings | the adjective completing "___ pairing" | `Ordered` (later `Free`) |

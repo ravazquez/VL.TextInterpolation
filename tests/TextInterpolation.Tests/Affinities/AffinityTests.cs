@@ -220,7 +220,7 @@ public class AffinityTests
     public void Language_reads_the_languages_the_navigator_knows()
     {
         var language = new Language(new[] { "ES", "es", " fr " }); // trimmed, case-insensitive, once each
-        Assert.Equal(new[] { "ES", "fr" }.Length, language.Value.Count);
+        Assert.Equal(new[] { "ES", "fr" }.Length, language.Languages.Count);
         Assert.Equal(0f, language.Penalty("pain", new[] { "en", "fr" })); // one preferred reading is enough
         Assert.Equal(1f, language.Penalty("night", new[] { "en" }));
         Assert.Equal(1f, language.Penalty("zzyzx", NoLanguages));        // unknown to the mix
