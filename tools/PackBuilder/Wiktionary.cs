@@ -7,8 +7,11 @@ using System.Text.Json;
 /// entry per line, all languages; see docs/DATA.md) into the dictionary check: for each
 /// requested language, the words Wiktionary lists in THAT language as a real word — a noun,
 /// verb, adjective, … but not only a proper noun (names: Quinn, Judah) and not only a
-/// misspelling. Words are lowercased (Wiktionary keeps German nouns and names capitalized);
-/// Russian words also count with ё written as е, as everyday Russian text writes them.
+/// misspelling. Months and weekdays are the exception: English capitalizes them, so Wiktionary
+/// files April and Monday as proper nouns, yet they are everyday words (Spanish abril and lunes
+/// are plain nouns) — a proper noun in a language's Months or Days of the week counts.
+/// Words are lowercased (Wiktionary keeps German nouns and names capitalized); Russian words
+/// also count with ё written as е, as everyday Russian text writes them.
 /// </summary>
 static class Wiktionary
 {
@@ -30,10 +33,11 @@ static class Wiktionary
         using (stream)
             foreach (var line in Lines(stream))
             {
-                var (word, language, partOfSpeech, onlyMisspellings) = ReadEntry(line.Span);
+                var (word, language, partOfSpeech, onlyMisspellings, monthOrWeekday) = ReadEntry(line.Span);
                 if (word is null || language is null || partOfSpeech is null) continue;
                 if (!words.TryGetValue(language, out var set)) continue;
-                if (!WordPartsOfSpeech.Contains(partOfSpeech) || onlyMisspellings) continue;
+                bool isWord = WordPartsOfSpeech.Contains(partOfSpeech) || (partOfSpeech == "name" && monthOrWeekday);
+                if (!isWord || onlyMisspellings) continue;
 
                 var lower = word.ToLowerInvariant();
                 set.Add(lower);
@@ -42,12 +46,14 @@ static class Wiktionary
         return words;
     }
 
-    // The top-level word, lang_code and pos of one entry, and whether every one of its senses is
-    // tagged as a misspelling. Everything else in the (sometimes very large) entry is skipped.
-    private static (string? Word, string? Language, string? PartOfSpeech, bool OnlyMisspellings) ReadEntry(ReadOnlySpan<byte> json)
+    // The top-level word, lang_code and pos of one entry, whether every one of its senses is
+    // tagged as a misspelling, and whether it is filed under a language's Months or Days of the
+    // week. Everything else in the (sometimes very large) entry is skipped.
+    private static (string? Word, string? Language, string? PartOfSpeech, bool OnlyMisspellings, bool MonthOrWeekday) ReadEntry(ReadOnlySpan<byte> json)
     {
         string? word = null, language = null, partOfSpeech = null;
         int senses = 0, misspellings = 0;
+        bool monthOrWeekday = false;
         var reader = new Utf8JsonReader(json);
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return default;
 
@@ -80,13 +86,24 @@ static class Wiktionary
                     if (misspelling) misspellings++;
                 }
             }
+            else if (reader.ValueTextEquals("categories"u8))
+            {
+                reader.Read(); // [
+                while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+                {
+                    if (reader.TokenType == JsonTokenType.String)
+                        monthOrWeekday |= reader.ValueSpan.EndsWith(":Months"u8) || reader.ValueSpan.EndsWith(":Days of the week"u8);
+                    else
+                        reader.Skip();
+                }
+            }
             else
             {
                 reader.Read();
                 reader.Skip();
             }
         }
-        return (word, language, partOfSpeech, senses > 0 && misspellings == senses);
+        return (word, language, partOfSpeech, senses > 0 && misspellings == senses, monthOrWeekday);
     }
 
     // Splits the stream into lines as raw UTF-8 bytes (entries can be hundreds of kilobytes).

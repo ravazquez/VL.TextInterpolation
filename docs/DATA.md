@@ -10,7 +10,10 @@ names (*quinn*) and other languages' lines (*hora* in an English film) are frequ
 PackBuilder checks every word against Wiktionary first: **a word stays in a language only if
 Wiktionary lists it in that language as a real word** — a noun, verb, adjective, … — not only as a
 proper noun (a name) and not only as a misspelling. *Rose*, *will* and *grace* stay (they are also
-ordinary words); *quinn* and *judah* go. The frequency lists then only rank words.
+ordinary words); *quinn* and *judah* go. Months and weekdays are the one exception: English
+capitalizes them, so Wiktionary files *April* and *Monday* as proper nouns, but they are everyday
+words (Spanish *abril* and *lunes* are plain nouns) — a proper noun Wiktionary files under a
+language's Months or Days of the week counts as a word. The frequency lists then only rank words.
 
 Source: kaikki.org's machine-readable extract of the English-language Wiktionary
 (`sources/wiktionary/raw-wiktextract-data.jsonl.gz`, ~2.8 GB, read without unpacking): every
