@@ -2,6 +2,24 @@
 
 The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus the **frequency and lemma lists** that curate the vocabulary of both. `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
 
+## The dictionary check (Wiktionary)
+
+The frequency lists come from film and TV subtitles: good at telling how common a word is in
+everyday speech, bad at telling whether something is a word of that language at all — character
+names (*quinn*) and other languages' lines (*hora* in an English film) are frequent too. So
+PackBuilder checks every word against Wiktionary first: **a word stays in a language only if
+Wiktionary lists it in that language as a real word** — a noun, verb, adjective, … — not only as a
+proper noun (a name) and not only as a misspelling. *Rose*, *will* and *grace* stay (they are also
+ordinary words); *quinn* and *judah* go. The frequency lists then only rank words.
+
+Source: kaikki.org's machine-readable extract of the English-language Wiktionary
+(`sources/wiktionary/raw-wiktextract-data.jsonl.gz`, ~2.8 GB, read without unpacking): every
+language in one file with one part-of-speech scheme, so the check is the same for every
+language. License: CC BY-SA 4.0. Give it to any PackBuilder run with
+`--wiktionary src/Data/sources/wiktionary/raw-wiktextract-data.jsonl.gz`; it applies to every
+pack it builds (semantic, phonetic, rarity). Words are matched lowercased (Wiktionary keeps German
+nouns capitalized), Russian with ё read as е too.
+
 ## Phonetic packs
 
 One pronunciation source per language, all equal:

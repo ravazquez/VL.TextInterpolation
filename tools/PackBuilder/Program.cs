@@ -29,12 +29,16 @@ using VL.TextInterpolation.Spaces;
 //     --phonetic-out src/Data/processed/phonetic/{lang}.txt \
 //     --rarity-out src/Data/processed/rarity/{lang}.txt
 //
+// The dictionary check (optional, recommended): --wiktionary src/Data/sources/wiktionary/raw-wiktextract-data.jsonl.gz
+// keeps a word in a language only if Wiktionary lists it there as a real word (not only a name,
+// not only a misspelling) — for every pack.
+//
 // Per-language curation files (each optional; a missing one is reported):
 //   wordlists/<lang>_50k.txt         frequency-ranked "word count" lines (hermitdave/FrequencyWords)
 //   lemmas/lemmatization-<lang>.txt  "lemma<TAB>form" lines (michmech/lemmatization-lists)
 //   blocklists/<lang>.txt            one vetoed word per line, # comments (ours, committed)
 
-string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out", "rarity-out" };
+string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out", "rarity-out", "wiktionary" };
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
@@ -45,7 +49,7 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 Dictionary<string, string> args_;
 string? numberbatch, semanticOut, phoneticOut, rarityOut;
 string[] langs;
-string? wordlistDir, lemmaDir, blocklistDir;
+string? wordlistDir, lemmaDir, blocklistDir, wiktionaryFile;
 int top;
 var phoneticSources = new Dictionary<string, (string Format, string Path)>(StringComparer.OrdinalIgnoreCase);
 try
@@ -60,6 +64,7 @@ try
     wordlistDir = Get("wordlists");
     lemmaDir = Get("lemmas");
     blocklistDir = Get("blocklists");
+    wiktionaryFile = Get("wiktionary");
     top = Get("top") is { } t
         ? int.TryParse(t, out var parsed) && parsed > 0
             ? parsed
@@ -88,6 +93,8 @@ try
         throw new ArgumentException($"--lemmas directory not found: {lemmaDir}");
     if (blocklistDir is not null && !Directory.Exists(blocklistDir))
         throw new ArgumentException($"--blocklists directory not found: {blocklistDir}");
+    if (wiktionaryFile is not null && !File.Exists(wiktionaryFile))
+        throw new ArgumentException($"--wiktionary file not found: {wiktionaryFile}");
 
     // Pronunciation sources: exactly one per requested language, each in its own format.
     foreach (var format in new[] { "ipa-dict", "wikipron" })
@@ -123,6 +130,28 @@ catch (ArgumentException e)
 
 var sw = Stopwatch.StartNew();
 
+// 0. The dictionary check: a word belongs to a language only if Wiktionary lists it in that
+//    language as a real word — not only as a name (Quinn, Judah), not only as a misspelling.
+//    The frequency lists then only RANK words; they never decide what a word is.
+Dictionary<string, HashSet<string>>? dictionary = null;
+if (wiktionaryFile is not null)
+{
+    Console.WriteLine($"reading the dictionary check from {wiktionaryFile} ...");
+    dictionary = Wiktionary.ReadWords(wiktionaryFile, langs);
+    Console.WriteLine($"  {string.Join(", ", langs.Select(l => $"{l}:{dictionary[l].Count:N0}"))} words in {sw.Elapsed.TotalSeconds:F0}s");
+    var noWords = langs.Where(l => dictionary[l].Count == 0).ToArray();
+    if (noWords.Length > 0)
+    {
+        Console.Error.WriteLine($"error: Wiktionary lists no words for [{string.Join(", ", noWords)}]. Nothing was written.");
+        return 1;
+    }
+}
+else
+{
+    Console.WriteLine("  no --wiktionary: words are not checked against a dictionary (names and other languages' words can slip in)");
+}
+bool InDictionary(string lang, string word) => dictionary is null || dictionary[lang].Contains(word.ToLowerInvariant());
+
 // 1. Per-language curation: allowlist (top-N frequent minus inflected forms) and blocklist.
 Dictionary<string, ISet<string>>? allowlists = wordlistDir is null ? null : new(StringComparer.OrdinalIgnoreCase);
 var blocklists = new Dictionary<string, ISet<string>>(StringComparer.OrdinalIgnoreCase);
@@ -138,12 +167,17 @@ foreach (var lang in langs)
         else
         {
             var allow = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var notWords = new List<string>(); // frequent, but not a word of this language per the dictionary check
             foreach (var line in File.ReadLines(freqFile))
             {
                 if (allow.Count >= top) break;
                 var word = line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "";
-                if (IsWord(word)) allow.Add(word);
+                if (!IsWord(word)) continue;
+                if (InDictionary(lang, word)) allow.Add(word);
+                else notWords.Add(word);
             }
+            if (dictionary is not null)
+                Console.WriteLine($"  [{lang}] dictionary check: {notWords.Count:N0} frequent non-words left out, e.g. {string.Join(", ", notWords.Take(25))}");
             int beforeLemma = allow.Count;
             if (beforeLemma < top)
                 Console.WriteLine($"  [{lang}] note: wordlist yields only {beforeLemma:N0} usable words — below --top {top:N0}; a longer frequency list would widen the vocabulary");
@@ -229,6 +263,7 @@ if (phoneticOut is not null)
             {
                 if (rank == 2 && (allow is null || folded == lower)) continue; // the fold only meets the vocabulary's spelling
                 if (!IsWord(spelling) || (allow is not null && !allow.Contains(spelling))) continue;
+                if (!InDictionary(lang, spelling)) continue;
                 if (vetoed is not null && vetoed.Contains(spelling)) continue;
                 if (!candidates.TryGetValue(spelling, out var current) || rank < current.Rank)
                     candidates[spelling] = current = (rank, new List<string>());
@@ -275,7 +310,7 @@ if (rarityOut is not null)
         foreach (var line in File.ReadLines(freqFile))
         {
             var word = (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "").ToLowerInvariant();
-            if (IsWord(word) && (vetoed is null || !vetoed.Contains(word)) && seen.Add(word))
+            if (IsWord(word) && InDictionary(lang, word) && (vetoed is null || !vetoed.Contains(word)) && seen.Add(word))
                 ranked.Add(word);
         }
         if (ranked.Count == 0)
@@ -294,7 +329,10 @@ Dictionary<string, WordVectors>? perLanguage = null;
 if (numberbatch is not null)
 {
     Console.WriteLine($"loading vectors from {numberbatch} ...");
-    var vectors = SemanticSources.ReadNumberbatch(numberbatch, langs, wordsByLanguage: allowlists, excludeByLanguage: blocklists);
+    // The vocabulary (allowlists) already passed the dictionary check; without frequency lists,
+    // the dictionary itself is the allowlist.
+    var vocabulary = allowlists ?? dictionary?.ToDictionary(kv => kv.Key, kv => (ISet<string>)kv.Value, StringComparer.OrdinalIgnoreCase);
+    var vectors = SemanticSources.ReadNumberbatch(numberbatch, langs, wordsByLanguage: vocabulary, excludeByLanguage: blocklists);
 
     perLanguage = langs.ToDictionary(l => l, _ => new WordVectors(), StringComparer.OrdinalIgnoreCase);
     for (int row = 0; row < vectors.Count; row++)
@@ -422,6 +460,9 @@ static void PrintUsage()
                                 missing = inflected forms stay
           --blocklists <dir>    <lang>.txt, one vetoed word per line (# comments) — vetoes
                                 apply to that language only
+          --wiktionary <file>   the Wiktionary extract (kaikki.org, .jsonl or .jsonl.gz): a word
+                                stays only if Wiktionary lists it in that language as a real
+                                word — not only a name, not only a misspelling
           --top <n>             frequency cut per language (default 50000). NOTE: capped by the
                                 wordlist file's own length — a _50k list caps the cut at ~50k.
         """);
