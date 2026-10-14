@@ -29,9 +29,11 @@ using VL.TextInterpolation.Spaces;
 //     --phonetic-out src/Data/processed/phonetic/{lang}.txt \
 //     --rarity-out src/Data/processed/rarity/{lang}.txt
 //
-// The dictionary check (optional, recommended): --wiktionary src/Data/sources/wiktionary/raw-wiktextract-data.jsonl.gz
-// keeps a word in a language only if Wiktionary lists it there as a real word (not only a name,
-// not only a misspelling) — for every pack.
+// The dictionary check (optional, recommended): --wiktionary <edition>=<file>,..., e.g.
+//   --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,de=src/Data/sources/wiktionary/de/raw-wiktextract-data.jsonl.gz,...
+// keeps a word in a language only if the English edition or the language's own edition lists it
+// there as a real word or one of its inflected forms (not only a name, not only a misspelling) —
+// for every pack.
 //
 // Per-language curation files (each optional; a missing one is reported):
 //   wordlists/<lang>_50k.txt         frequency-ranked "word count" lines (hermitdave/FrequencyWords)
@@ -49,7 +51,8 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 Dictionary<string, string> args_;
 string? numberbatch, semanticOut, phoneticOut, rarityOut;
 string[] langs;
-string? wordlistDir, lemmaDir, blocklistDir, wiktionaryFile;
+string? wordlistDir, lemmaDir, blocklistDir;
+var wiktionaryEditions = new List<(string Edition, string Path)>();
 int top;
 var phoneticSources = new Dictionary<string, (string Format, string Path)>(StringComparer.OrdinalIgnoreCase);
 try
@@ -64,7 +67,13 @@ try
     wordlistDir = Get("wordlists");
     lemmaDir = Get("lemmas");
     blocklistDir = Get("blocklists");
-    wiktionaryFile = Get("wiktionary");
+    foreach (var entry in Get("wiktionary")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>())
+    {
+        var eq = entry.IndexOf('=');
+        if (eq <= 0 || eq == entry.Length - 1)
+            throw new ArgumentException($"--wiktionary entries are edition=path (the edition's language, e.g. de=.../de/raw-wiktextract-data.jsonl.gz), got '{entry}'");
+        wiktionaryEditions.Add((entry[..eq].Trim().ToLowerInvariant(), entry[(eq + 1)..].Trim()));
+    }
     top = Get("top") is { } t
         ? int.TryParse(t, out var parsed) && parsed > 0
             ? parsed
@@ -93,8 +102,9 @@ try
         throw new ArgumentException($"--lemmas directory not found: {lemmaDir}");
     if (blocklistDir is not null && !Directory.Exists(blocklistDir))
         throw new ArgumentException($"--blocklists directory not found: {blocklistDir}");
-    if (wiktionaryFile is not null && !File.Exists(wiktionaryFile))
-        throw new ArgumentException($"--wiktionary file not found: {wiktionaryFile}");
+    foreach (var (edition, file) in wiktionaryEditions)
+        if (!File.Exists(file))
+            throw new ArgumentException($"--wiktionary file not found for the '{edition}' edition: {file}");
 
     // Pronunciation sources: exactly one per requested language, each in its own format.
     foreach (var format in new[] { "ipa-dict", "wikipron" })
@@ -130,14 +140,23 @@ catch (ArgumentException e)
 
 var sw = Stopwatch.StartNew();
 
-// 0. The dictionary check: a word belongs to a language only if Wiktionary lists it in that
-//    language as a real word — not only as a name (Quinn, Judah), not only as a misspelling.
-//    The frequency lists then only RANK words; they never decide what a word is.
+// 0. The dictionary check: a word belongs to a language only if a Wiktionary edition lists it
+//    (the English edition, or the language's own) in that language as a real word or one of its inflected forms — not only as a name (Quinn,
+//    Judah), not only as a misspelling. The frequency lists then only RANK words; they never
+//    decide what a word is. Only the frequency lists' words are looked up (the inflection tables
+//    alone run to millions of forms).
 Dictionary<string, HashSet<string>>? dictionary = null;
-if (wiktionaryFile is not null)
+if (wiktionaryEditions.Count > 0)
 {
-    Console.WriteLine($"reading the dictionary check from {wiktionaryFile} ...");
-    dictionary = Wiktionary.ReadWords(wiktionaryFile, langs);
+    var candidates = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+    foreach (var lang in langs)
+        if (wordlistDir is not null && Path.Combine(wordlistDir, $"{lang}_50k.txt") is var freqFile && File.Exists(freqFile))
+            candidates[lang] = File.ReadLines(freqFile)
+                .Select(line => (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "").ToLowerInvariant())
+                .Where(IsWord)
+                .ToHashSet(StringComparer.Ordinal);
+    Console.WriteLine($"reading the dictionary check from the Wiktionary editions [{string.Join(", ", wiktionaryEditions.Select(e => e.Edition))}] ...");
+    dictionary = Wiktionary.ReadWords(wiktionaryEditions, langs, candidates);
     Console.WriteLine($"  {string.Join(", ", langs.Select(l => $"{l}:{dictionary[l].Count:N0}"))} words in {sw.Elapsed.TotalSeconds:F0}s");
     var noWords = langs.Where(l => dictionary[l].Count == 0).ToArray();
     if (noWords.Length > 0)
@@ -460,9 +479,11 @@ static void PrintUsage()
                                 missing = inflected forms stay
           --blocklists <dir>    <lang>.txt, one vetoed word per line (# comments) — vetoes
                                 apply to that language only
-          --wiktionary <file>   the Wiktionary extract (kaikki.org, .jsonl or .jsonl.gz): a word
-                                stays only if Wiktionary lists it in that language as a real
-                                word — not only a name, not only a misspelling
+          --wiktionary <e=file,..>  Wiktionary extracts, edition=file (kaikki.org, .jsonl or
+                                .jsonl.gz): a word stays only if the English edition (en=) or
+                                the language's own edition lists it in that language as a real
+                                word or one of its inflected forms — not only a name, not only
+                                a misspelling
           --top <n>             frequency cut per language (default 50000). NOTE: capped by the
                                 wordlist file's own length — a _50k list caps the cut at ~50k.
         """);

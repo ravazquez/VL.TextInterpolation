@@ -8,20 +8,39 @@ The frequency lists come from film and TV subtitles: good at telling how common 
 everyday speech, bad at telling whether something is a word of that language at all — character
 names (*quinn*) and other languages' lines (*hora* in an English film) are frequent too. So
 PackBuilder checks every word against Wiktionary first: **a word stays in a language only if
-Wiktionary lists it in that language as a real word** — a noun, verb, adjective, … — not only as a
-proper noun (a name) and not only as a misspelling. *Rose*, *will* and *grace* stay (they are also
-ordinary words); *quinn* and *judah* go. Months and weekdays are the one exception: English
-capitalizes them, so Wiktionary files *April* and *Monday* as proper nouns, but they are everyday
-words (Spanish *abril* and *lunes* are plain nouns) — a proper noun Wiktionary files under a
-language's Months or Days of the week counts as a word. The frequency lists then only rank words.
+Wiktionary lists it in that language as a real word or as one of a real word's inflected forms**
+— a noun, verb, adjective, … — not only as a proper noun (a name) and not only as a misspelling.
+*Rose*, *will* and *grace* stay (they are also ordinary words); *quinn* and *judah* go. Months and
+weekdays are the one exception: English capitalizes them, so Wiktionary files *April* and *Monday*
+as proper nouns, but they are everyday words (Spanish *abril* and *lunes* are plain nouns) — a
+proper noun Wiktionary files under a language's Months or Days of the week counts as a word. The
+frequency lists then only rank words.
 
-Source: kaikki.org's machine-readable extract of the English-language Wiktionary
-(`sources/wiktionary/raw-wiktextract-data.jsonl.gz`, ~2.8 GB, read without unpacking): every
-language in one file with one part-of-speech scheme, so the check is the same for every
-language. License: CC BY-SA 4.0. Give it to any PackBuilder run with
-`--wiktionary src/Data/sources/wiktionary/raw-wiktextract-data.jsonl.gz`; it applies to every
-pack it builds (semantic, phonetic, rarity). Words are matched lowercased (Wiktionary keeps German
-nouns capitalized), Russian with ё read as е too.
+Sources: kaikki.org's machine-readable extracts of **seven Wiktionary editions** — English,
+Spanish, German, French, Italian, Russian and Portuguese — one folder each
+(`sources/wiktionary/<edition>/raw-wiktextract-data.jsonl.gz`, ~4.5 GB together, read without
+unpacking), all in one shared part-of-speech scheme. **Every language is checked against the
+English edition and against its own edition**, so the check is the same for every language. The
+English edition, which describes every language with the same care, decides every spelling it
+knows — word, inflected form, name or misspelling. A language's own edition adds only the words
+the English one does not know at all — German compounds like *Krankenakte*, Portuguese
+derivations like *clandestinidade* — and only for its own language: the native editions file
+names as plain nouns (the Russian edition's *Джон*, *Москва*; so a capitalized headword counts
+there only in German, which capitalizes every noun), keep oddities (the French edition's *the*, a
+colloquial anglicism), and their pages about other languages are thin. Only true inflections
+count as forms — forms tagged with what they inflect for (case, number, tense, person) — not the
+alternative spellings and abbreviations the tables also list (*Black Jack* for *Blackjack*, *OK*). Inflected forms
+come from the editions' inflection tables (*хорошего*, *liberi*, *lisons*), so the rarity packs
+keep ranking inflected words (an expression's table — *John Doe*, *London Eye* — adds nothing).
+License: CC BY-SA 4.0. Give all seven to any PackBuilder run, each as edition=file:
+
+    --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=src/Data/sources/wiktionary/es/raw-wiktextract-data.jsonl.gz,de=src/Data/sources/wiktionary/de/raw-wiktextract-data.jsonl.gz,fr=src/Data/sources/wiktionary/fr/raw-wiktextract-data.jsonl.gz,it=src/Data/sources/wiktionary/it/raw-wiktextract-data.jsonl.gz,ru=src/Data/sources/wiktionary/ru/raw-wiktextract-data.jsonl.gz,pt=src/Data/sources/wiktionary/pt/raw-wiktextract-data.jsonl.gz
+
+It applies to every pack the run builds (semantic, phonetic, rarity). Words are matched lowercased
+(Wiktionary keeps German nouns capitalized) and without stress marks (Russian tables mark stress:
+*хоро́шего*), Russian with ё read as е too. A spelling the subtitles mean in another language can
+still pass when it is also a word here: *hora* and *gato* stay English (Wiktionary lists both as
+English nouns) — the blocklists are for those.
 
 ## Phonetic packs
 

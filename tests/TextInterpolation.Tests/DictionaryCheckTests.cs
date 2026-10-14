@@ -5,9 +5,10 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// The dictionary check on the real packs (docs/DATA.md): a word stays in a language only if
-/// Wiktionary lists it in that language as a word. Names leave every kind of pack — semantic,
-/// phonetic and rarity — while ordinary words that are also names stay, and so do months and
-/// weekdays, which English capitalizes.
+/// Wiktionary — the English edition, or the language's own — lists it in that language as a word
+/// or an inflected form. Names leave every kind of pack — semantic, phonetic and rarity — while
+/// ordinary words that are also names stay, and so do months and weekdays, which English
+/// capitalizes.
 /// </summary>
 public class DictionaryCheckTests
 {
@@ -43,5 +44,38 @@ public class DictionaryCheckTests
         Assert.DoesNotContain("caliente", RealData.LoadSemantic("en").Elements);
         Assert.Equal(new[] { "es" }, RealData.LoadSemantic("en", "es").LanguagesOf("caliente"));
         Assert.DoesNotContain("the", RealData.LoadSemantic("de").Elements);
+    }
+
+    [Fact]
+    public void A_languages_own_edition_brings_back_the_words_the_english_one_misses()
+    {
+        var german = new HashSet<string>(RealData.LoadSemantic("de").Elements);
+        foreach (var compound in new[] { "entziehungskur", "hausbesitzer", "ersatzschlüssel" })
+            Assert.Contains(compound, german);
+        var portuguese = new HashSet<string>(RealData.LoadSemantic("pt").Elements);
+        foreach (var word in new[] { "clandestinidade", "despedimento", "incorrigível" })
+            Assert.Contains(word, portuguese);
+    }
+
+    [Fact]
+    public void Names_a_native_edition_files_as_nouns_stay_out()
+    {
+        // The Russian edition files Джон and Сара as plain nouns; the English edition knows them
+        // as names and decides. The French edition's "the" (a colloquial anglicism) is English.
+        var russian = new HashSet<string>(RealData.LoadSemantic("ru").Elements);
+        foreach (var name in new[] { "джон", "майкл", "сара", "джейн" })
+            Assert.DoesNotContain(name, russian);
+        Assert.DoesNotContain("the", RealData.LoadSemantic("fr").Elements);
+    }
+
+    [Fact]
+    public void Inflected_forms_are_ranked()
+    {
+        // A text's words are ranked as written: Russian хорошего, маленькая are forms of
+        // хороший, маленький, listed in the editions' inflection tables.
+        RealData.Require(File.Exists(RealData.RarityPackPath("ru")), "ru rarity pack not built");
+        var rarity = Rarity.Load(RealData.RarityPackPath("ru").P1(), value: 0f);
+        foreach (var form in new[] { "хорошего", "маленькая", "единственная" })
+            Assert.True(rarity.Penalty(form, Array.Empty<string>()) < 1f, $"'{form}' should be ranked");
     }
 }
