@@ -6,6 +6,8 @@ namespace VL.TextInterpolation.Affinities;
 /// Affinities are weighted peer-scorers added into the navigator's score; the only
 /// difference from a space is that an affinity cannot propose candidates. Each is named after
 /// the quality it measures (<see cref="Length"/>, <see cref="Rarity"/>, <see cref="Language"/>).
+/// Like a space, an affinity is asked from several threads at once while a lerp plans, so it
+/// must be safe to read concurrently.
 /// </summary>
 /// <remarks>
 /// Scale note: the penalty joins a different score per mode — Walk adds it to

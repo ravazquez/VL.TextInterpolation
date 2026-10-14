@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using VL.TextInterpolation.Behaviors;
 using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Pairings;
@@ -8,8 +9,9 @@ namespace VL.TextInterpolation;
 /// <summary>
 /// A planned interpolation (lerp) between two texts through a navigator (docs/DESIGN.md §13). The
 /// expensive work — parse structure, tokenize, pair, and find every track's route — happens once
-/// in the constructor; <see cref="Sample"/> only reads that plan, so animating progress is cheap
-/// and real-time. Rebuild a TextLerp when the text or the navigator changes, not per frame.
+/// in the constructor (the routes in parallel, one per core); <see cref="Sample"/> only reads
+/// that plan, so animating progress is cheap and real-time. Rebuild a TextLerp when the text or
+/// the navigator changes, not per frame.
 /// The navigator's granularity decides whether the elements are characters or words.
 /// Structure is honoured at every granularity (docs/DESIGN.md §7): blocks (paragraphs
 /// separated by blank lines) and lines are paired as units of their own level, so a count
@@ -71,12 +73,13 @@ public sealed class TextLerp
             targetBlocks.Select(b => string.Join('\n', b)).ToArray());
 
         var blocks = new List<BlockPlan>(blockTracks.Count);
+        var traveling = new List<TrackPlan>();
         int elementCount = 0;
         foreach (var blockTrack in blockTracks)
         {
             if (!blockTrack.IsPaired)
             {
-                blocks.Add(BlockPlan.Unit(new TrackPlan(blockTrack, new[] { blockTrack.Source ?? blockTrack.Target! }, null)));
+                blocks.Add(BlockPlan.Unit(new TrackPlan(blockTrack, blockTrack.Source ?? blockTrack.Target!)));
                 elementCount++;
                 continue;
             }
@@ -91,30 +94,37 @@ public sealed class TextLerp
             {
                 if (!lineTrack.IsPaired)
                 {
-                    lines.Add(LinePlan.Unit(new TrackPlan(lineTrack, new[] { lineTrack.Source ?? lineTrack.Target! }, null)));
+                    lines.Add(LinePlan.Unit(new TrackPlan(lineTrack, lineTrack.Source ?? lineTrack.Target!)));
                     elementCount++;
                     continue;
                 }
 
                 lines.Add(LinePlan.Paired(PlanLine(
                     sourceLines[lineTrack.SourceIndex], targetLines[lineTrack.TargetIndex],
-                    navigator, elementPairing, via, ref elementCount)));
+                    navigator.Granularity, elementPairing, via, traveling, ref elementCount)));
             }
             blocks.Add(BlockPlan.Paired(lines));
         }
+
+        // Find every traveling track's path. Paths do not depend on each other, so they are
+        // found in parallel (a long text plans on every core), and a route that repeats in the
+        // text is found once.
+        var found = new ConcurrentDictionary<Route, Lazy<(IReadOnlyList<string>, float[]?)>>(new RouteComparer());
+        Parallel.ForEach(traveling, plan => plan.Travel(navigator, found));
 
         _blocks = blocks;
         _elementCount = elementCount;
     }
 
     // Tokenize a paired line at the navigator's granularity, pair the elements, and plan each
-    // track's route. Punctuation is decoration on the word (docs/DESIGN.md §7) — the journey
+    // track; a traveling track's route is collected in <paramref name="traveling"/>, its path
+    // found afterwards. Punctuation is decoration on the word (docs/DESIGN.md §7) — the journey
     // runs on the element, and the decoration switches from source's to target's mid-element.
-    private static List<TrackPlan> PlanLine(string sourceLine, string targetLine,
-        Navigator navigator, IPairing pairing, string[]? via, ref int elementCount)
+    private static List<TrackPlan> PlanLine(string sourceLine, string targetLine, Granularity granularity,
+        IPairing pairing, string[]? via, List<TrackPlan> traveling, ref int elementCount)
     {
-        var sourceTokens = Tokenize(sourceLine, navigator.Granularity);
-        var targetTokens = Tokenize(targetLine, navigator.Granularity);
+        var sourceTokens = Tokenize(sourceLine, granularity);
+        var targetTokens = Tokenize(targetLine, granularity);
 
         var tracks = pairing.Pair(
             sourceTokens.Select(t => t.Element).ToArray(),
@@ -134,15 +144,16 @@ public sealed class TextLerp
                     new Track(track.Source is not null ? decorated : null,
                               track.Target is not null ? decorated : null,
                               track.SourceIndex, track.TargetIndex),
-                    new[] { decorated }, null));
+                    decorated));
             }
             else
             {
-                IReadOnlyList<string> path = navigator.Travel(RouteFor(track, via));
                 var src = sourceTokens[track.SourceIndex];
                 var tgt = targetTokens[track.TargetIndex];
-                plans.Add(new TrackPlan(track, path, ArrivalTimes(path, navigator),
-                    src.Prefix, src.Suffix, tgt.Prefix, tgt.Suffix));
+                var plan = new TrackPlan(track, RouteFor(track, via),
+                    src.Prefix, src.Suffix, tgt.Prefix, tgt.Suffix);
+                plans.Add(plan);
+                traveling.Add(plan);
             }
             elementCount++;
         }
@@ -309,25 +320,62 @@ public sealed class TextLerp
         public static LinePlan Unit(TrackPlan plan) => new() { UnitPlan = plan };
     }
 
+    /// <summary>Two routes are the same when they pass through the same anchors, in order.</summary>
+    private sealed class RouteComparer : IEqualityComparer<Route>
+    {
+        public bool Equals(Route? a, Route? b)
+            => ReferenceEquals(a, b) || (a is not null && b is not null && a.Anchors.SequenceEqual(b.Anchors, StringComparer.Ordinal));
+
+        public int GetHashCode(Route route)
+        {
+            var hash = new HashCode();
+            foreach (var anchor in route.Anchors)
+                hash.Add(anchor, StringComparer.Ordinal);
+            return hash.ToHashCode();
+        }
+    }
+
     /// <summary>A track plus its precomputed route — the per-track part of the plan.</summary>
     private sealed class TrackPlan
     {
         private readonly Track _track;
-        private readonly IReadOnlyList<string> _path;
-        private readonly float[]? _arrival; // cumulative distance fractions; null = uniform
-        private readonly string _sourcePrefix, _sourceSuffix, _targetPrefix, _targetSuffix;
+        private readonly Route? _route;      // a traveling track's route, until Travel finds its path
+        private IReadOnlyList<string> _path;
+        private float[]? _arrival;           // cumulative distance fractions; null = uniform
+        private readonly string _sourcePrefix = "", _sourceSuffix = "", _targetPrefix = "", _targetSuffix = "";
 
-        public TrackPlan(Track track, IReadOnlyList<string> path, float[]? arrival,
-            string sourcePrefix = "", string sourceSuffix = "",
-            string targetPrefix = "", string targetSuffix = "")
+        /// <summary>A unit appearing or disappearing whole: its path is the unit itself.</summary>
+        public TrackPlan(Track track, string unit)
         {
             _track = track;
-            _path = path;
-            _arrival = arrival;
+            _path = new[] { unit };
+        }
+
+        /// <summary>A traveling track: its path is found by <see cref="Travel"/>.</summary>
+        public TrackPlan(Track track, Route route,
+            string sourcePrefix, string sourceSuffix, string targetPrefix, string targetSuffix)
+        {
+            _track = track;
+            _route = route;
+            _path = Array.Empty<string>();
             _sourcePrefix = sourcePrefix;
             _sourceSuffix = sourceSuffix;
             _targetPrefix = targetPrefix;
             _targetSuffix = targetSuffix;
+        }
+
+        /// <summary>
+        /// Finds this track's path; called once, while planning, from several threads at once.
+        /// <paramref name="found"/> is shared by the whole plan, so a route is traveled once.
+        /// </summary>
+        public void Travel(Navigator navigator, ConcurrentDictionary<Route, Lazy<(IReadOnlyList<string>, float[]?)>> found)
+        {
+            var route = _route!;
+            (_path, _arrival) = found.GetOrAdd(route, _ => new Lazy<(IReadOnlyList<string>, float[]?)>(() =>
+            {
+                var path = navigator.Travel(route);
+                return (path, ArrivalTimes(path, navigator));
+            })).Value;
         }
 
         /// <summary>Index of this track's unit in the source sequence, or -1 (appearing).</summary>

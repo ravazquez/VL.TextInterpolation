@@ -57,6 +57,32 @@ public class TextLerpTests
     }
 
     [Fact]
+    public void Planning_in_parallel_gives_the_same_lerp_every_time()
+    {
+        // Tracks are planned in parallel — the plan must not depend on which thread got there first.
+        const string source = "the cat sat on the mat\nthe big dog ran";
+        const string target = "a dog lay by the door\nthe old cat slept";
+        var first = new TextLerp(source, target, Nav());
+        for (int run = 0; run < 3; run++)
+        {
+            var again = new TextLerp(source, target, Nav());
+            for (int i = 0; i <= 20; i++)
+                Assert.Equal(first.Sample(i / 20f).Text, again.Sample(i / 20f).Text);
+        }
+    }
+
+    [Fact]
+    public void A_repeated_pair_travels_one_path()
+    {
+        var lerp = new TextLerp("the cat and the cat", "the dog and the dog", Nav());
+        for (int i = 0; i <= 20; i++)
+        {
+            var words = lerp.Sample(i / 20f).Text.Split(' ');
+            Assert.Equal(words[1], words[4]);
+        }
+    }
+
+    [Fact]
     public void Plan_is_reusable_across_many_samples()
     {
         // Planning once, sampling a whole timeline (the real-time path).

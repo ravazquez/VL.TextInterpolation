@@ -12,7 +12,9 @@ namespace VL.TextInterpolation.Spaces;
 /// A space: how elements (characters or words) are laid out in relation to each other
 /// (docs/DESIGN.md §2) — the layout the navigator moves across. A space measures how far
 /// apart two elements are and proposes neighbors to step to. It does <b>not</b> decide
-/// the step-vs-progress balance — that is the <see cref="Navigator"/>'s job.
+/// the step-vs-progress balance — that is the <see cref="Navigator"/>'s job. A lerp plans its
+/// tracks in parallel, so a space is asked from several threads at once: it must be safe to
+/// read concurrently (the built-in spaces are — they do not change once built).
 /// </summary>
 public interface ISpace
 {
