@@ -114,8 +114,8 @@ language) reading kept, a nearest-neighbor index per pack:
 
 `--langs` is an unordered selection; nothing about one language depends on another or on the
 order given. A language with no vectors in the source is an error and **no packs are written** —
-a build never silently produces an empty pack. Adding a language = fetch its wordlist and lemma
-list into `sources/`, add `tools/PackBuilder/blocklists/<lang>.txt`, and include it in `--langs`.
+a build never silently produces an empty pack. Adding a language: see
+[Adding a language, or your own data](#adding-a-language-or-your-own-data).
 
 At runtime (or in a patch) you reference exactly the languages a piece engages — one `Load`, a
 spread of pack Paths:
@@ -160,6 +160,80 @@ cut or lemma-filtered: a ranking has to rank inflected forms too, or *cats* woul
 rarest of words. At runtime, `Rarity.Load` takes a spread of rarity packs — one per language,
 combined symmetrically (a spelling ranked in several languages is judged by whichever rarity fits
 best) — and refuses raw frequency lists.
+
+## Adding a language, or your own data
+
+Every supported language has the same features — packs for every space, an alphabet, look-alikes,
+letter-to-sound — and the tests hold every language to that. Adding one means giving it all of
+them; the tests tell you what is still missing.
+
+### 1. The data
+
+Download into `src/Data/sources/` (gitignored; note the source, date and license in the folder's
+`SOURCES.txt`), using the language's code (ISO 639-1, as Numberbatch and Wiktionary use it):
+
+| what | where | from |
+| --- | --- | --- |
+| frequency list (ranks words — decides nothing) | `wordlists/<lang>_50k.txt`, `word count` lines | [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) |
+| lemma list (keeps inflected forms out of the vocabulary) | `lemmas/lemmatization-<lang>.txt`, `lemma<TAB>form` lines | [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) |
+| pronunciations | `ipa-dict/…` or `wikipron/…` | [ipa-dict](https://github.com/open-dict-data/ipa-dict), else [WikiPron](https://github.com/CUNY-CL/wikipron) — whichever has the basic words |
+| meaning | nothing new, if Numberbatch covers the language (~78 do) | the Numberbatch file you already have |
+| dictionary check | the English edition you already have, plus `wiktionary/<lang>/raw-wiktextract-data.jsonl.gz` if kaikki.org publishes the language's own edition | [kaikki.org](https://kaikki.org) |
+
+…and one committed file: `tools/PackBuilder/blocklists/<lang>.txt` (it may start empty). Then
+run PackBuilder with the language in `--langs` and its sources in every flag (`--ipa-dict` or
+`--wikipron`, `--wiktionary <lang>=…`), which builds its semantic, phonetic and rarity packs.
+
+### 2. What the code knows about each language
+
+A few facts about a language's writing live in code, because the engines need them:
+
+- **its alphabet** — `Spaces/Ordinal/Alphabets.cs`: the letters in the language's own order; a
+  marked letter right after its base letter, unless the language treats it as a letter of its own
+  (Spanish *ñ*);
+- **its script's look-alikes** — `Spaces/Visual/VisualDistance.cs`: a new script needs its twins
+  with Latin (Cyrillic *а* = Latin *a*) and its own look-alike pairs. Marked Latin letters (*é*,
+  *ä*) need nothing — Visual sees their base letter;
+- **its letter-to-sound rules** — `Spaces/Phonetic/FallbackTranscription.cs` (how a word with no
+  pronunciation is still heard), and, for sounds the engine does not know yet, their features in
+  `Spaces/Phonetic/PhoneticDistance.cs`;
+- **for the dictionary check** — `tools/PackBuilder/Wiktionary.cs`: a language that writes every
+  noun capitalized (German) belongs in `CapitalizeNouns`; a letter that everyday writing leaves out
+  (Russian *ё*, written *е*) is folded there and in the phonetic stage of `tools/PackBuilder/Program.cs`.
+
+### 3. The tests
+
+Add the code to `RealData.Languages` (`tests/TextInterpolation.Tests/RealData.cs`). The parity
+tests then check the new language like every other — a substantial vocabulary in each pack, every
+word tagged with its language, journeys that stay inside it, a complete alphabet, marked letters
+that look like their base — and they **fail** until it has everything. Never skip them.
+
+### Names, in a language you add
+
+The dictionary check keeps names out of every pack it builds, the same way for every language:
+
+1. **Give it the editions.** Always `--wiktionary en=…`; add `<lang>=…` when the language's own
+   edition exists — it adds the words the English edition does not know (compounds,
+   derivations), never overrules it. Without its own edition the English edition is the whole
+   check: names still go, fewer rare words stay.
+2. **Read PackBuilder's report.** Each language prints `dictionary check: N frequent non-words
+   left out, e.g. …` — these should be names, other languages' words and fragments (*michael,
+   london, the, didn*). Real words there mean the check is missing something: usually the
+   language's own edition, or a language that capitalizes its nouns but is not in
+   `CapitalizeNouns` (its own edition's nouns are then taken for names).
+3. **Look at what stayed.** Run a few journeys and skim the most frequent words. What a
+   dictionary cannot catch is a real word that the subtitles mean as a name or as another
+   language: English *hora* (a dance) and *zheng* (a zither) are in the dictionary, but films
+   mean the Spanish word and the surname. Those go in the language's blocklist.
+
+### Your own word lists
+
+- **At runtime**, `Orthographic` and `Visual` take any word list — no check runs there. Build them
+  from a pack (`new Orthographic(meaning.Elements)`), whose words are checked; a list of your own
+  is yours to check.
+- **Your own frequency list or pronunciation source** for a language: put it where the table
+  above says, in the same format, and rebuild — the dictionary check applies to it like to any
+  source.
 
 ## Future
 
