@@ -39,7 +39,10 @@ public sealed class TextLerp
     /// <param name="source">Source text.</param>
     /// <param name="target">Target text.</param>
     /// <param name="navigator">The configured navigator (its space-mix, affinities, dials).</param>
-    /// <param name="pairing">How to pair elements; defaults to ordered pairing using the navigator's distance.</param>
+    /// <param name="pairing">
+    /// How to pair elements: <see cref="Ordered"/> by default (each word pairs with the word in its
+    /// place; words both texts share stay still), or <see cref="Positional"/> or <see cref="Closest"/>.
+    /// </param>
     /// <param name="behaviors">
     /// Optional stack of behaviors shaping each element's local progress (stagger, wave, shuffle,
     /// typewriter — docs/DESIGN.md §5). Applied in order; null = all elements move together.
@@ -61,14 +64,13 @@ public sealed class TextLerp
         _navigator = navigator;
 
         var via = waypoints?.Where(w => !string.IsNullOrWhiteSpace(w)).ToArray();
-        var elementPairing = pairing ?? new Ordered(substitutionCost: navigator.Distance);
-        var structural = new Ordered(substitutionCost: (a, b) => TextStructure.NormalizedEditDistance(a, b));
+        var elementPairing = pairing ?? new Ordered();
 
         var sourceBlocks = TextStructure.Parse(Source);
         var targetBlocks = TextStructure.Parse(Target);
 
         // Pair blocks by their whole text; a mismatched block appears/disappears as a block.
-        var blockTracks = structural.Pair(
+        var blockTracks = PairStructure(
             sourceBlocks.Select(b => string.Join('\n', b)).ToArray(),
             targetBlocks.Select(b => string.Join('\n', b)).ToArray());
 
@@ -87,7 +89,7 @@ public sealed class TextLerp
             // Pair this block's lines; a mismatched line appears/disappears as a line.
             var sourceLines = sourceBlocks[blockTrack.SourceIndex];
             var targetLines = targetBlocks[blockTrack.TargetIndex];
-            var lineTracks = structural.Pair(sourceLines, targetLines);
+            var lineTracks = PairStructure(sourceLines, targetLines);
 
             var lines = new List<LinePlan>(lineTracks.Count);
             foreach (var lineTrack in lineTracks)
@@ -101,7 +103,7 @@ public sealed class TextLerp
 
                 lines.Add(LinePlan.Paired(PlanLine(
                     sourceLines[lineTrack.SourceIndex], targetLines[lineTrack.TargetIndex],
-                    navigator.Granularity, elementPairing, via, traveling, ref elementCount)));
+                    navigator, elementPairing, via, traveling, ref elementCount)));
             }
             blocks.Add(BlockPlan.Paired(lines));
         }
@@ -120,15 +122,16 @@ public sealed class TextLerp
     // track; a traveling track's route is collected in <paramref name="traveling"/>, its path
     // found afterwards. Punctuation is decoration on the word (docs/DESIGN.md §7) — the journey
     // runs on the element, and the decoration switches from source's to target's mid-element.
-    private static List<TrackPlan> PlanLine(string sourceLine, string targetLine, Granularity granularity,
+    private static List<TrackPlan> PlanLine(string sourceLine, string targetLine, Navigator navigator,
         IPairing pairing, string[]? via, List<TrackPlan> traveling, ref int elementCount)
     {
-        var sourceTokens = Tokenize(sourceLine, granularity);
-        var targetTokens = Tokenize(targetLine, granularity);
+        var sourceTokens = Tokenize(sourceLine, navigator.Granularity);
+        var targetTokens = Tokenize(targetLine, navigator.Granularity);
 
         var tracks = pairing.Pair(
             sourceTokens.Select(t => t.Element).ToArray(),
-            targetTokens.Select(t => t.Element).ToArray());
+            targetTokens.Select(t => t.Element).ToArray(),
+            navigator);
 
         var plans = new List<TrackPlan>(tracks.Count);
         foreach (var track in tracks)
@@ -275,6 +278,11 @@ public sealed class TextLerp
             arrival[i] /= total;
         return arrival;
     }
+
+    // Blocks and lines pair by how alike their texts are; one with no counterpart appears or
+    // disappears whole.
+    private static IReadOnlyList<Track> PairStructure(IReadOnlyList<string> source, IReadOnlyList<string> target)
+        => Alignment.Pair(source, target, (a, b) => TextStructure.NormalizedEditDistance(a, b), unpairedCost: 1.0);
 
     // Waypoints detour only pairs that actually travel — "the"→"the" must not take a
     // round trip through the waypoints while the words around it journey.
