@@ -10,8 +10,7 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class OrdinalTests
 {
-    public static IEnumerable<object[]> Languages =>
-        new[] { "en", "es", "de", "fr", "it", "ru", "pt" }.Select(l => new object[] { l });
+    public static IEnumerable<object[]> Languages => RealData.Languages.Select(l => new object[] { l });
 
     [Fact]
     public void Ordinal_spaces_declare_character_granularity()

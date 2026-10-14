@@ -15,8 +15,7 @@ public class LanguageParityTests
 {
     private static string Pack(string lang) => RealData.SemanticPackPath(lang);
 
-    public static IEnumerable<object[]> Languages =>
-        new[] { "en", "es", "de", "fr", "it", "ru", "pt" }.Select(l => new object[] { l });
+    public static IEnumerable<object[]> Languages => RealData.Languages.Select(l => new object[] { l });
 
     [Theory]
     [MemberData(nameof(Languages))]

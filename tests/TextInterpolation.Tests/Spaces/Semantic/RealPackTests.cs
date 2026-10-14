@@ -12,16 +12,14 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class RealPackTests
 {
-    private static readonly string[] Languages = { "en", "es", "de", "fr", "it", "ru", "pt" };
-
-    private static string[] AllPacks => Languages.Select(RealData.SemanticPackPath).ToArray();
+    private static string[] AllPacks => RealData.Languages.Select(RealData.SemanticPackPath).ToArray();
 
     // ── loading ──
 
     [Fact]
     public void Pack_order_never_changes_real_journeys()
     {
-        var forward = RealData.LoadSemantic(Languages);
+        var forward = RealData.LoadSemantic(RealData.Languages);
         var reversed = Semantic.Load(AllPacks.Reverse().ToArray().Ps());
 
         Assert.Equal(forward.Elements, reversed.Elements);
@@ -155,7 +153,7 @@ public class RealPackTests
     [Fact]
     public void Journeys_bridge_across_languages()
     {
-        var space = RealData.LoadSemantic(Languages);
+        var space = RealData.LoadSemantic(RealData.Languages);
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
 
         // Journeys between different-language endpoints must produce real bridges…
@@ -175,14 +173,14 @@ public class RealPackTests
     [Fact]
     public void All_seven_languages_are_substantially_present_and_lemma_filtered()
     {
-        var space = RealData.LoadSemantic(Languages);
+        var space = RealData.LoadSemantic(RealData.Languages);
 
         // Every language contributes a real share of the vocabulary (same pipeline as English).
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var word in space.Elements)
             foreach (var lang in space.LanguagesOf(word))
                 counts[lang] = counts.GetValueOrDefault(lang) + 1;
-        foreach (var lang in Languages)
+        foreach (var lang in RealData.Languages)
             Assert.True(counts.GetValueOrDefault(lang) >= 10_000,
                 $"{lang}: only {counts.GetValueOrDefault(lang)} words made it into the pack");
 
@@ -200,7 +198,7 @@ public class RealPackTests
     [Fact]
     public void Every_word_reports_its_languages()
     {
-        var space = RealData.LoadSemantic(Languages);
+        var space = RealData.LoadSemantic(RealData.Languages);
 
         Assert.Contains("de", space.LanguagesOf("hund"));
         Assert.Contains("it", space.LanguagesOf("gatto"));

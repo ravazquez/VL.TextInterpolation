@@ -22,8 +22,7 @@ public class VisualTests
         Assert.Equal(VisualDistance.Between('b', 'd'), VisualDistance.Between('d', 'b')); // symmetric
     }
 
-    public static IEnumerable<object[]> Languages =>
-        new[] { "en", "es", "de", "fr", "it", "ru", "pt" }.Select(l => new object[] { l });
+    public static IEnumerable<object[]> Languages => RealData.Languages.Select(l => new object[] { l });
 
     [Theory]
     [MemberData(nameof(Languages))]

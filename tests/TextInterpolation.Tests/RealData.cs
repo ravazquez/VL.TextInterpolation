@@ -10,6 +10,13 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 internal static class RealData
 {
+    /// <summary>
+    /// The supported languages. Every one has the same features — packs for every space, an
+    /// alphabet, look-alikes, letter-to-sound — and the parity tests check each one; adding a
+    /// language starts here (docs/DATA.md).
+    /// </summary>
+    public static readonly string[] Languages = { "en", "es", "de", "fr", "it", "ru", "pt" };
+
     public static void Require(bool present, string message)
     {
         if (!present)
