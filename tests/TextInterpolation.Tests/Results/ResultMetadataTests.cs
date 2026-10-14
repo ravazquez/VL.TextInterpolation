@@ -9,14 +9,15 @@ namespace VL.TextInterpolation.Tests;
 /// <summary>
 /// The per-character metadata a renderer consumes (docs/DESIGN.md §10, §13): character origins tell
 /// where each character came from, and behaviors write each element's LOCAL progress into its characters —
-/// exactly the per-character instance data a shader needs.
+/// exactly the per-character instance data a shader needs. Words journey through the real
+/// English vocabulary.
 /// </summary>
 public class ResultMetadataTests
 {
-    private static readonly string[] Ladder = { "cat", "cot", "cog", "dog", "the" };
+    private static Navigator Nav() => new(RealData.Orthographic("en"));
 
     private static TextLerp CatDog(IBehavior[]? behaviors = null)
-        => new("cat", "dog", new Navigator(new Orthographic(Ladder)), behaviors: behaviors);
+        => new("cat", "dog", Nav(), behaviors: behaviors);
 
     [Fact]
     public void At_the_endpoints_no_character_comes_from_the_other_side()
@@ -32,7 +33,7 @@ public class ResultMetadataTests
     {
         var lerp = CatDog();
 
-        // Somewhere mid-journey the rendered word is neither source nor target (cot/cog)…
+        // Somewhere mid-journey the rendered word is neither source nor target…
         bool sawInvented = false;
         for (int s = 1; s < 20; s++)
         {
@@ -49,9 +50,7 @@ public class ResultMetadataTests
     [Fact]
     public void Behaviors_write_local_progress_into_the_characters()
     {
-        var vocab = new[] { "aa", "bb", "xx", "yy" };
-        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
-        var lerp = new TextLerp("aa bb", "xx yy", nav, behaviors: new IBehavior[] { new Typewriter() });
+        var lerp = new TextLerp("big cat", "old dog", Nav(), behaviors: new IBehavior[] { new Typewriter() });
 
         // At 0.5 with a typewriter: the first word's characters are DONE (local 1), the second's
         // haven't started (local 0) — per-element local progress, not the global 0.5.
@@ -66,9 +65,7 @@ public class ResultMetadataTests
     [Fact]
     public void Characters_link_back_to_their_source_and_target_elements()
     {
-        var vocab = new[] { "aa", "bb", "xx", "yy" };
-        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
-        var lerp = new TextLerp("aa bb", "xx yy", nav);
+        var lerp = new TextLerp("big cat", "old dog", Nav());
 
         var characters = lerp.Sample(0.5f).Characters;
         var firstWord = characters.TakeWhile(c => c.Text != " ").ToList();
@@ -81,7 +78,7 @@ public class ResultMetadataTests
         Assert.Equal(-1, space.TargetIndex);
 
         // A disappearing unit keeps its source linkage and has no target.
-        var shrinking = new TextLerp("aa bb", "xx", nav);
+        var shrinking = new TextLerp("big cat", "old", Nav());
         var early = shrinking.Sample(0.1f).Characters;
         Assert.Contains(early, c => c.Text != " " && c.SourceIndex >= 0 && c.TargetIndex == -1);
     }
@@ -89,9 +86,7 @@ public class ResultMetadataTests
     [Fact]
     public void The_space_between_words_is_an_invented_character()
     {
-        var vocab = new[] { "aa", "bb", "xx", "yy" };
-        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
-        var lerp = new TextLerp("aa bb", "xx yy", nav);
+        var lerp = new TextLerp("big cat", "old dog", Nav());
 
         var space = lerp.Sample(0.5f).Characters.Single(c => c.Text == " ");
         Assert.Equal(CharacterOrigin.Invented, space.Origin);

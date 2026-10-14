@@ -8,16 +8,11 @@ namespace VL.TextInterpolation.Tests;
 /// <summary>
 /// End-to-end lerp through the new model (docs/DESIGN.md §13): plan once, sample per
 /// progress. Covers endpoints, real in-betweens, per-character origin, and word-count change.
+/// Words journey through the real English vocabulary.
 /// </summary>
 public class TextLerpTests
 {
-    private static readonly string[] Ladder =
-    {
-        "the", "cat", "cot", "cog", "dog", "cob", "bog", "dot",
-        "big", "dig", "bug", "bag", "bad", "dad",
-    };
-
-    private static Navigator Nav() => new(new Orthographic(Ladder));
+    private static Navigator Nav() => new(RealData.Orthographic("en"));
 
     [Fact]
     public void Endpoints_render_source_and_target()
@@ -36,6 +31,7 @@ public class TextLerpTests
         Assert.StartsWith("the ", mid);
         Assert.NotEqual("the cat", mid);
         Assert.NotEqual("the dog", mid);
+        Assert.Contains(mid["the ".Length..], RealData.Vocabulary("en"));
     }
 
     [Fact]

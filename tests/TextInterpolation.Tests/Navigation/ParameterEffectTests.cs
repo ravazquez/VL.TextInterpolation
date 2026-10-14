@@ -175,15 +175,12 @@ public class ParameterEffectTests
     [Fact]
     public void Beam_width_changes_walks_on_a_real_vocabulary()
     {
-        var pack = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-            "src", "Data", "processed", "semantic", "en.sempack");
-        RealData.Require(File.Exists(pack), "en.sempack not built (see docs/DATA.md)");
-        var space = Semantic.Load(pack.P1());
+        var space = RealData.LoadSemantic("en");
 
         var greedy = Travel(space, new NavigatorOptions(BeamWidth: 1, MinStep: 0.15f), "cat", "moon");
         var wide = Travel(space, new NavigatorOptions(BeamWidth: 32, MinStep: 0.15f), "cat", "moon");
 
-        Assert.NotEqual(greedy, wide); // on 34k words a wider beam finds a different (better) route
+        Assert.NotEqual(greedy, wide); // over a real vocabulary a wider beam finds a different (better) route
     }
 
     // ── Mode-awareness: Walk-only dials must do NOTHING in Gradient ──────────────

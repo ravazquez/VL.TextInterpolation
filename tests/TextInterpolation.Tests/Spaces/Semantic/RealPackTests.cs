@@ -5,28 +5,23 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Quality checks against the REAL semantic packs (gitignored; skipped when absent). These are the
-/// tests that say how good the actual results are: lemma-clean vocabulary, structurally sound
-/// gradient journeys, and cross-lingual bridges on the 5-language pack.
+/// Loading and quality of the real semantic packs. Loading: packs combine symmetrically whatever
+/// their order, each language loads once, a selection narrows what was loaded, and a spelling
+/// shared by two languages keeps both readings. Quality: a lemma-clean vocabulary, structurally
+/// sound journeys, and bridges across all seven languages.
 /// </summary>
 public class RealPackTests
 {
-    private static readonly string PackDir = Path.Combine(
-        AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "processed", "semantic");
+    private static readonly string[] Languages = { "en", "es", "de", "fr", "it", "ru", "pt" };
 
-    private static string EnPack => Path.Combine(PackDir, "en.sempack");
-    private static string[] AllPacks => new[] { "en", "es", "de", "fr", "it", "ru", "pt" }
-        .Select(l => Path.Combine(PackDir, $"{l}.sempack")).ToArray();
+    private static string[] AllPacks => Languages.Select(RealData.SemanticPackPath).ToArray();
 
-    // Load each pack at most once for the whole class.
-    private static readonly Lazy<Semantic> En = new(() => Semantic.Load(EnPack.P1()));
-    private static readonly Lazy<Semantic> Multi = new(() => Semantic.Load(AllPacks.Ps()));
+    // ── loading ──
 
     [Fact]
     public void Pack_order_never_changes_real_journeys()
     {
-        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
-        var forward = Multi.Value;
+        var forward = RealData.LoadSemantic(Languages);
         var reversed = Semantic.Load(AllPacks.Reverse().ToArray().Ps());
 
         Assert.Equal(forward.Elements, reversed.Elements);
@@ -44,10 +39,56 @@ public class RealPackTests
     }
 
     [Fact]
+    public void Loading_the_same_language_twice_is_refused()
+    {
+        string en = RealData.SemanticPackPath("en"), de = RealData.SemanticPackPath("de");
+        RealData.Require(File.Exists(en) && File.Exists(de), "en/de semantic packs not built");
+
+        Assert.Throws<InvalidDataException>(() => Semantic.Load(new[] { en, de, en }.Ps()));
+    }
+
+    [Fact]
+    public void A_languages_selection_narrows_what_was_loaded()
+    {
+        string en = RealData.SemanticPackPath("en"), es = RealData.SemanticPackPath("es"), de = RealData.SemanticPackPath("de");
+        RealData.Require(new[] { en, es, de }.All(File.Exists), "en/es/de semantic packs not built");
+
+        var spanish = Semantic.Load(new[] { en, es }.Ps(), languages: new[] { "es" });
+        Assert.Equal(RealData.LoadSemantic("es").Elements.Count, spanish.Elements.Count);
+        Assert.All(spanish.Elements, w => Assert.Equal("es", Assert.Single(spanish.LanguagesOf(w))));
+
+        // German cannot leak into a Spanish and English selection: its words are not in the space…
+        var spanishAndEnglish = Semantic.Load(new[] { en, es, de }.Ps(), languages: new[] { "es", "en" });
+        Assert.All(spanishAndEnglish.Elements,
+            w => Assert.All(spanishAndEnglish.LanguagesOf(w), l => Assert.True(l is "es" or "en", $"{w} is {l}")));
+
+        // …and the selection keeps the same vectors: a selection, not a different vocabulary.
+        Assert.Equal(RealData.LoadSemantic("en", "es").Distance("cat", "gato"), spanishAndEnglish.Distance("cat", "gato"));
+    }
+
+    [Fact]
+    public void A_shared_spelling_engages_the_reading_that_fits_the_journey()
+    {
+        // "gift" is English (a present) and German (Gift = poison). Loading German brings the
+        // spelling next to poison, while the English reading still sits by present.
+        var english = RealData.LoadSemantic("en");
+        var englishAndGerman = RealData.LoadSemantic("en", "de");
+
+        Assert.True(englishAndGerman.Distance("gift", "poison") < english.Distance("gift", "poison"));
+        Assert.Equal(english.Distance("gift", "present"), englishAndGerman.Distance("gift", "present"));
+
+        // A journey from gift to poison runs along the German reading, through German words.
+        var path = new Navigator(englishAndGerman, new NavigatorOptions(Mode: TravelMode.Gradient))
+            .Travel(Route.Between("gift", "poison"));
+        Assert.Contains(path.Skip(1).SkipLast(1), w => englishAndGerman.LanguagesOf(w).Contains("de"));
+    }
+
+    // ── quality ──
+
+    [Fact]
     public void Close_pairs_journey_and_every_journey_approaches_monotonically()
     {
-        RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
-        var space = En.Value;
+        var space = RealData.LoadSemantic("en");
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 8));
 
         // Close pairs (king~queen is 0.08 apart) must still be journeys, not a single jump.
@@ -70,28 +111,26 @@ public class RealPackTests
     [Fact]
     public void English_pack_is_lemma_clean()
     {
-        RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
-        var vectors = En.Value.Vectors;
+        var words = new HashSet<string>(RealData.LoadSemantic("en").Elements);
 
         // Lemmas present…
         foreach (var w in new[] { "cat", "dog", "house", "run", "night" })
-            Assert.True(vectors.Contains(w), $"expected lemma '{w}' in the pack");
+            Assert.Contains(w, words);
 
         // …their inflected forms filtered out by the data pipeline (no stemming in the engine),
         // including irregulars like "ran". (Forms that are ALSO lemmas — "running" the noun —
         // rightly survive: that's the homograph rule.)
         foreach (var w in new[] { "cats", "dogs", "houses", "ran", "nights" })
-            Assert.False(vectors.Contains(w), $"inflected form '{w}' leaked into the pack");
+            Assert.DoesNotContain(w, words);
 
         // …and no ConceptNet compound nodes.
-        Assert.False(vectors.Contains("pet_animal"));
+        Assert.DoesNotContain("pet_animal", words);
     }
 
     [Fact]
     public void English_gradient_journeys_are_structurally_sound()
     {
-        RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
-        var space = En.Value;
+        var space = RealData.LoadSemantic("en");
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
 
         foreach (var (a, b) in new[] { ("cat", "dog"), ("day", "night"), ("water", "fire") })
@@ -114,14 +153,13 @@ public class RealPackTests
     }
 
     [Fact]
-    public void Multilingual_pack_bridges_across_languages()
+    public void Journeys_bridge_across_languages()
     {
-        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
-        var space = Multi.Value;
+        var space = RealData.LoadSemantic(Languages);
         var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
 
         // Journeys between different-language endpoints must produce real bridges…
-        foreach (var (a, b) in new[] { ("hund", "gatto"), ("agua", "feuer") })
+        foreach (var (a, b) in new[] { ("hund", "gatto"), ("agua", "feuer"), ("собака", "cachorro") })
         {
             var path = nav.Travel(Route.Between(a, b));
             Assert.True(path.Count >= 5, $"{a}→{b} found no bridge: {string.Join(" → ", path)}");
@@ -135,42 +173,38 @@ public class RealPackTests
     }
 
     [Fact]
-    public void All_five_languages_are_substantially_present_and_lemma_filtered()
+    public void All_seven_languages_are_substantially_present_and_lemma_filtered()
     {
-        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
-        var vectors = Multi.Value.Vectors;
+        var space = RealData.LoadSemantic(Languages);
 
         // Every language contributes a real share of the vocabulary (same pipeline as English).
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var word in vectors.Words)
-        {
-            var lang = vectors.LanguagesOf(word).FirstOrDefault(string.Empty);
-            counts[lang] = counts.GetValueOrDefault(lang) + 1;
-        }
-        foreach (var lang in new[] { "en", "es", "de", "it", "fr" })
+        foreach (var word in space.Elements)
+            foreach (var lang in space.LanguagesOf(word))
+                counts[lang] = counts.GetValueOrDefault(lang) + 1;
+        foreach (var lang in Languages)
             Assert.True(counts.GetValueOrDefault(lang) >= 10_000,
                 $"{lang}: only {counts.GetValueOrDefault(lang)} words made it into the pack");
 
+        var words = new HashSet<string>(space.Elements);
+
         // Everyday words from each language are present…
-        foreach (var w in new[] { "perro", "hund", "gatto", "chien", "agua", "feuer" })
-            Assert.True(vectors.Contains(w), $"expected '{w}' in the pack");
+        foreach (var w in new[] { "dog", "perro", "hund", "chien", "cane", "собака", "cachorro" })
+            Assert.Contains(w, words);
 
         // …and each language's lemma list filtered its plurals, same as English.
-        foreach (var w in new[] { "gatos", "gatti", "hunde", "chiens" })
-            Assert.False(vectors.Contains(w), $"inflected form '{w}' leaked into the pack");
+        foreach (var w in new[] { "dogs", "perros", "hunde", "chiens", "cani", "собаки", "cachorros" })
+            Assert.DoesNotContain(w, words);
     }
 
     [Fact]
-    public void Multilingual_pack_tags_languages()
+    public void Every_word_reports_its_languages()
     {
-        RealData.Require(AllPacks.All(File.Exists), "per-language packs not built (see docs/DATA.md)");
-        var vectors = Multi.Value.Vectors;
+        var space = RealData.LoadSemantic(Languages);
 
-        // A spelling used by several languages honestly reports "mul" — languages are
-        // symmetric, no one owns a spelling. Unambiguous spellings report their language.
-        Assert.Contains("de", vectors.LanguagesOf("hund"));
-        Assert.Contains("it", vectors.LanguagesOf("gatto"));
-        Assert.Contains("en", vectors.LanguagesOf("dog"));
-        Assert.Equal("ru", Assert.Single(vectors.LanguagesOf("собака"))); // Cyrillic cannot collide
+        Assert.Contains("de", space.LanguagesOf("hund"));
+        Assert.Contains("it", space.LanguagesOf("gatto"));
+        Assert.Contains("en", space.LanguagesOf("dog"));
+        Assert.Equal("ru", Assert.Single(space.LanguagesOf("собака"))); // Cyrillic cannot collide
     }
 }

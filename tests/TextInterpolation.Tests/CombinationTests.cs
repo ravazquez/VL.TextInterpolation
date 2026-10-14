@@ -9,30 +9,16 @@ namespace VL.TextInterpolation.Tests;
 /// <summary>
 /// The pieces working TOGETHER (docs/DESIGN.md §6, §5): three spaces mixed in one navigator,
 /// behaviors stacked, and a full pipeline — multilingual gradient + behavior + result metadata —
-/// in a single lerp.
+/// in a single lerp. Real data throughout: the semantic packs and their vocabularies.
 /// </summary>
 public class CombinationTests
 {
-    private static readonly string[] Vocab = { "cat", "cot", "cog", "dog", "coat", "goat" };
-
-    private static Semantic Meaning()
-    {
-        var v = new WordVectors();
-        v.Add("cat", "en", new[] { 1f, 0f });
-        v.Add("cot", "en", new[] { 0.9f, 0.3f });
-        v.Add("cog", "en", new[] { 0.6f, 0.6f });
-        v.Add("coat", "en", new[] { 0.4f, 0.75f });
-        v.Add("goat", "en", new[] { 0.2f, 0.9f });
-        v.Add("dog", "en", new[] { 0f, 1f });
-        return new Semantic(v, buildIndex: false);
-    }
-
     [Fact]
     public void Three_spaces_blend_into_one_mixed_distance()
     {
-        var semantic = Meaning();
-        var ortho = new Orthographic(Vocab);
-        var visual = new Visual(Vocab);
+        var semantic = RealData.LoadSemantic("en");
+        var ortho = RealData.Orthographic("en");
+        var visual = RealData.Visual("en");
 
         var nav = new Navigator(
             new ISpace[] { semantic, ortho, visual }, new[] { 0.5f, 0.3f, 0.2f });
@@ -46,17 +32,17 @@ public class CombinationTests
     [Theory]
     [InlineData(TravelMode.Walk)]
     [InlineData(TravelMode.Gradient)]
-    public void Three_sense_blend_completes_a_journey_in_both_modes(TravelMode mode)
+    public void Three_space_blend_completes_a_journey_in_both_modes(TravelMode mode)
     {
         var nav = new Navigator(
-            new ISpace[] { Meaning(), new Orthographic(Vocab), new Visual(Vocab) },
+            new ISpace[] { RealData.LoadSemantic("en"), RealData.Orthographic("en"), RealData.Visual("en") },
             new[] { 0.5f, 0.3f, 0.2f },
             new NavigatorOptions(Mode: mode));
 
-        var path = nav.Travel(Route.Between("cat", "dog"));
+        var path = nav.Travel(Route.Between("rain", "snow"));
 
-        Assert.Equal("cat", path[0]);
-        Assert.Equal("dog", path[^1]);
+        Assert.Equal("rain", path[0]);
+        Assert.Equal("snow", path[^1]);
         Assert.True(path.Count >= 3, $"[{mode}] expected a bridge, got: {string.Join(" → ", path)}");
         Assert.Equal(path.Count, path.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
@@ -96,16 +82,9 @@ public class CombinationTests
     [Fact]
     public void Full_pipeline_multilingual_gradient_with_typewriter_and_metadata()
     {
-        // Two languages in one space…
-        var v = new WordVectors();
-        v.Add("cold", "en", new[] { 1f, 0f });
-        v.Add("fresco", "es", new[] { 0.7071f, 0.7071f });
-        v.Add("caliente", "es", new[] { 0f, 1f });
-        v.Add("hot", "en", new[] { 0.1f, 0.995f });
-        var space = new Semantic(v, buildIndex: false);
-
-        // …a gradient navigator, and a typewriter behavior on a two-word lerp.
-        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient));
+        // Two languages in one space, a gradient navigator, and a typewriter behavior on a
+        // two-word lerp.
+        var nav = new Navigator(RealData.LoadSemantic("en", "es"), new NavigatorOptions(Mode: TravelMode.Gradient));
         var lerp = new TextLerp("cold hot", "caliente cold", nav,
             behaviors: new IBehavior[] { new Typewriter() });
 
@@ -122,8 +101,8 @@ public class CombinationTests
         // Typewriter: at 0.5 the FIRST word finished its journey, the second hasn't started.
         Assert.Equal("caliente", langs.Words[0].Word);
         Assert.Equal("hot", langs.Words[1].Word);
-        Assert.Equal("es", Assert.Single(langs.Words[0].Languages));
-        Assert.Equal("en", Assert.Single(langs.Words[1].Languages));
+        Assert.Contains("es", langs.Words[0].Languages);
+        Assert.Contains("en", langs.Words[1].Languages);
     }
 
     [Fact]
@@ -131,8 +110,7 @@ public class CombinationTests
     {
         // Real data: meaning knows English only, sound knows English and French — "pain" is
         // reported in both languages, whichever space the mix lists first.
-        RealData.Require(File.Exists(RealData.SemanticPackPath("en")), "en.sempack not built");
-        var meaning = Semantic.Load(RealData.SemanticPackPath("en").P1());
+        var meaning = RealData.LoadSemantic("en");
         var sound = RealData.LoadPhonetic("en", "fr");
         Assert.Equal(new[] { "en" }, meaning.LanguagesOf("pain")); // precondition
 

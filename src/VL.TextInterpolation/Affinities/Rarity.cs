@@ -33,10 +33,6 @@ public sealed class Rarity : IAffinity
         }
     }
 
-    /// <summary>One language's ranking, most common word first — for building in memory (tests).</summary>
-    internal Rarity(string language, IReadOnlyList<string> wordsByRank, float value = 0f)
-        : this(new Dictionary<string, List<string>> { [language] = wordsByRank.ToList() }, value) { }
-
     /// <summary>
     /// THE one Load: one or more rarity packs (one per language — e.g. <c>en.txt</c>,
     /// <c>es.txt</c>, built by PackBuilder; see docs/DATA.md) combined symmetrically into one

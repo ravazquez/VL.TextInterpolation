@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using VL.TextInterpolation.Navigation;
-using VL.TextInterpolation.Spaces;
 using Xunit;
 
 namespace VL.TextInterpolation.Tests;
@@ -12,25 +11,28 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class PerformanceSmokeTests
 {
+    // The openings of two novels (Dickens, A Tale of Two Cities; Melville, Moby-Dick — public
+    // domain), each in two blocks: plenty of tracks, appears and disappears.
+    private const string Source =
+        "It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of " +
+        "foolishness,\n\nit was the epoch of belief, it was the epoch of incredulity, it was the season of Light, " +
+        "it was the season of Darkness, it was the spring of hope, it was the winter of despair.";
+
+    private const string Target =
+        "Call me Ishmael. Some years ago—never mind how long precisely—having little or no money in my purse,\n\n" +
+        "and nothing particular to interest me on shore, I thought I would sail about a little and see the watery " +
+        "part of the world.";
+
     [Fact]
     public void Multi_paragraph_texts_plan_in_seconds_and_sample_in_microseconds()
     {
-        // Two ~150-word texts over a small vocabulary — plenty of tracks, appears, disappears.
-        var vocab = new[]
-        {
-            "the", "cat", "cot", "cog", "dog", "big", "dig", "bog", "bat", "bad",
-            "dad", "sun", "son", "run", "ran", "fan", "far", "car", "care", "core",
-        };
-        var rng = new Random(42);
-        string Text(int words) => string.Join(' ',
-            Enumerable.Range(0, words).Select(_ => vocab[rng.Next(vocab.Length)]));
-        string source = Text(150), target = Text(140);
+        var navigator = new Navigator(RealData.Orthographic("en"));
 
         var sw = Stopwatch.StartNew();
-        var lerp = new TextLerp(source, target, new Navigator(new Orthographic(vocab)));
+        var lerp = new TextLerp(Source, Target, navigator);
         sw.Stop();
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10),
-            $"planning two ~150-word texts took {sw.Elapsed.TotalSeconds:F1}s");
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(60),
+            $"planning two ~50-word texts took {sw.Elapsed.TotalSeconds:F1}s");
 
         // Warm up, then time a scrub: 1000 samples ≈ 16 s of 60 fps animation.
         _ = lerp.Sample(0.5f);

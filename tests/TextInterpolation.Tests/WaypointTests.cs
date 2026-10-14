@@ -6,17 +6,12 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// Waypoint routing through TextLerp (docs/DESIGN.md §8): extra anchors every traveling
-/// pair must pass through, in order. Pairs that don't travel take no detour.
+/// pair must pass through, in order. Pairs that don't travel take no detour. Words journey
+/// through the real English vocabulary.
 /// </summary>
 public class WaypointTests
 {
-    private static readonly string[] Ladder =
-    {
-        "cat", "cot", "cog", "dog", "hat", "hot", "hog", "bat", "bag", "big",
-        "the", "fog", "log", "dot", "bad", "dad",
-    };
-
-    private static Navigator Nav() => new(new Orthographic(Ladder));
+    private static Navigator Nav() => new(RealData.Orthographic("en"));
 
     [Fact]
     public void The_journey_passes_through_the_waypoint_in_order()

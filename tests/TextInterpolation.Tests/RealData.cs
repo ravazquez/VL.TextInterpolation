@@ -30,6 +30,9 @@ internal static class RealData
     public static string RarityPackPath(string lang) => Path.Combine(Processed, "rarity", $"{lang}.txt");
 
     private static readonly ConcurrentDictionary<string, Phonetic> SoundCache = new();
+    private static readonly ConcurrentDictionary<string, Semantic> MeaningCache = new();
+    private static readonly ConcurrentDictionary<(string, int), Orthographic> SpellingCache = new();
+    private static readonly ConcurrentDictionary<(string, int), Visual> LookCache = new();
 
     /// <summary>
     /// The phonetic space over exactly these languages' real phonetic packs, loaded once per
@@ -39,7 +42,39 @@ internal static class RealData
     {
         foreach (var lang in langs)
             Require(File.Exists(PhoneticPackPath(lang)), $"{lang}.txt phonetic pack not built");
-        return SoundCache.GetOrAdd(string.Join(",", langs.OrderBy(l => l, StringComparer.Ordinal)),
+        return SoundCache.GetOrAdd(SelectionKey(langs),
             _ => Phonetic.Load(langs.Select(PhoneticPackPath).ToArray().Ps()));
     }
+
+    /// <summary>
+    /// The semantic space over exactly these languages' real semantic packs, loaded once per
+    /// language set for the whole run (order-invariance tests call <see cref="Semantic.Load"/> themselves).
+    /// </summary>
+    public static Semantic LoadSemantic(params string[] langs)
+    {
+        foreach (var lang in langs)
+            Require(File.Exists(SemanticPackPath(lang)), $"{lang}.sempack semantic pack not built");
+        return MeaningCache.GetOrAdd(SelectionKey(langs),
+            _ => Semantic.Load(langs.Select(SemanticPackPath).ToArray().Ps()));
+    }
+
+    /// <summary>
+    /// A language's real vocabulary: the words of its semantic pack — what a patch hands
+    /// <see cref="Spaces.Orthographic"/> and <see cref="Spaces.Visual"/> (README).
+    /// </summary>
+    public static IReadOnlyList<string> Vocabulary(string lang) => LoadSemantic(lang).Elements;
+
+    /// <summary>Orthographic over a language's real vocabulary, built once per setting for the whole run.</summary>
+    public static Orthographic Orthographic(string lang, int maxEditDistance = 1)
+        => SpellingCache.GetOrAdd((lang, maxEditDistance), _ => new Orthographic(Vocabulary(lang), maxEditDistance));
+
+    /// <summary>Visual over a language's real vocabulary, built once per setting for the whole run.</summary>
+    public static Visual Visual(string lang, int maxEditDistance = 1)
+        => LookCache.GetOrAdd((lang, maxEditDistance), _ => new Visual(Vocabulary(lang), maxEditDistance));
+
+    /// <summary>How many letters change between two words — an Orthographic distance in letters.</summary>
+    public static int LetterEdits(string a, string b)
+        => (int)Math.Round(Orthographic("en").Distance(a, b) * Math.Max(a.Length, b.Length));
+
+    private static string SelectionKey(string[] langs) => string.Join(",", langs.OrderBy(l => l, StringComparer.Ordinal));
 }

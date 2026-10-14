@@ -9,16 +9,11 @@ namespace VL.TextInterpolation.Tests;
 /// Structural pairing (docs/DESIGN.md §7): blocks (paragraphs separated by blank lines) and
 /// lines are paired as units of their own level — count mismatches appear/disappear whole
 /// lines/blocks — and punctuation rides its word as decoration. Works at both granularities.
+/// Words journey through the real English vocabulary.
 /// </summary>
 public class StructureTests
 {
-    private static readonly string[] Ladder =
-    {
-        "aa", "ab", "bb", "xx", "xy", "yy", "cc", "cd", "dd", "zz", "zw", "ww",
-        "cat", "cot", "cog", "dog", "the",
-    };
-
-    private static Navigator WordNav() => new(new Orthographic(Ladder, maxEditDistance: 2));
+    private static Navigator WordNav() => new(RealData.Orthographic("en"));
     private static Navigator CharNav() => new(Ordinal.Alphabet("en"));
 
     // ── lines & blocks ──
@@ -26,10 +21,10 @@ public class StructureTests
     [Fact]
     public void Line_structure_survives_a_word_lerp()
     {
-        var lerp = new TextLerp("aa bb\ncc dd", "xx yy\nzz ww", WordNav());
+        var lerp = new TextLerp("cold moon\nlong night", "warm sun\nbright day", WordNav());
 
-        Assert.Equal("aa bb\ncc dd", lerp.Sample(0f).Text);
-        Assert.Equal("xx yy\nzz ww", lerp.Sample(1f).Text);
+        Assert.Equal("cold moon\nlong night", lerp.Sample(0f).Text);
+        Assert.Equal("warm sun\nbright day", lerp.Sample(1f).Text);
         for (int i = 0; i <= 20; i++)
         {
             var lines = lerp.Sample(i / 20f).Text.Split('\n');
@@ -42,8 +37,8 @@ public class StructureTests
     public void Five_lines_two_blocks_versus_one_block()
     {
         // The user's case: 2 lines + blank + 2 lines (two blocks) vs a single block.
-        var source = "aa bb\ncc dd\n\nthe cat\nthe dog";
-        var target = "xx yy";
+        var source = "cold moon\nlong night\n\nthe cat\nthe dog";
+        var target = "warm sun";
         var lerp = new TextLerp(source, target, WordNav());
 
         Assert.Equal(source, lerp.Sample(0f).Text);
@@ -60,10 +55,10 @@ public class StructureTests
     [Fact]
     public void Extra_lines_appear_and_disappear_as_lines()
     {
-        var lerp = new TextLerp("aa bb", "aa bb\ncc dd", WordNav());
+        var lerp = new TextLerp("cold moon", "cold moon\nlong night", WordNav());
 
-        Assert.Equal("aa bb", lerp.Sample(0f).Text);
-        Assert.Equal("aa bb\ncc dd", lerp.Sample(1f).Text);
+        Assert.Equal("cold moon", lerp.Sample(0f).Text);
+        Assert.Equal("cold moon\nlong night", lerp.Sample(1f).Text);
         // Early on the second line does not exist at all — no stray newline.
         Assert.DoesNotContain('\n', lerp.Sample(0.2f).Text);
         // Late, it is fully there.
@@ -74,10 +69,10 @@ public class StructureTests
     public void Block_break_can_heal_into_one_block()
     {
         // Same lines, but the source splits them into two blocks; the target joins them.
-        var lerp = new TextLerp("aa bb\n\ncc dd", "aa bb\ncc dd", WordNav());
+        var lerp = new TextLerp("cold moon\n\nlong night", "cold moon\nlong night", WordNav());
 
-        Assert.Equal("aa bb\n\ncc dd", lerp.Sample(0f).Text);
-        Assert.Equal("aa bb\ncc dd", lerp.Sample(1f).Text);
+        Assert.Equal("cold moon\n\nlong night", lerp.Sample(0f).Text);
+        Assert.Equal("cold moon\nlong night", lerp.Sample(1f).Text);
     }
 
     [Fact]
@@ -94,9 +89,9 @@ public class StructureTests
     [Fact]
     public void Crlf_and_cr_line_endings_are_normalized()
     {
-        var lerp = new TextLerp("aa bb\r\ncc dd", "xx yy\rzz ww", WordNav());
-        Assert.Equal("aa bb\ncc dd", lerp.Sample(0f).Text);
-        Assert.Equal("xx yy\nzz ww", lerp.Sample(1f).Text);
+        var lerp = new TextLerp("cold moon\r\nlong night", "warm sun\rbright day", WordNav());
+        Assert.Equal("cold moon\nlong night", lerp.Sample(0f).Text);
+        Assert.Equal("warm sun\nbright day", lerp.Sample(1f).Text);
     }
 
     // ── punctuation as decoration ──
@@ -109,7 +104,7 @@ public class StructureTests
         Assert.Equal("cat,", lerp.Sample(0f).Text);
         Assert.Equal("dog!", lerp.Sample(1f).Text);
 
-        // Mid-journey the element is a real ladder word and the decoration is one of the two.
+        // Mid-journey the element is a real word and the decoration is one of the two.
         bool sawInBetween = false;
         for (int i = 1; i < 20; i++)
         {
@@ -117,10 +112,10 @@ public class StructureTests
             char last = text[^1];
             Assert.True(last is ',' or '!', $"unexpected decoration in '{text}'");
             var word = text[..^1];
-            Assert.Contains(word, Ladder);
+            Assert.Contains(word, RealData.Vocabulary("en"));
             if (word != "cat" && word != "dog") sawInBetween = true;
         }
-        Assert.True(sawInBetween, "the decorated word should still journey through the ladder");
+        Assert.True(sawInBetween, "the decorated word should still journey through real words");
     }
 
     [Fact]
@@ -152,7 +147,7 @@ public class StructureTests
         // The source's second block (two lines!) must vanish; while it hides char by char,
         // its reveal can land exactly on the internal newline — which must never stack with
         // the structural block separator into \n\n\n.
-        var lerp = new TextLerp("aa bb\n\ncc dd\nthe cat", "xx yy", WordNav());
+        var lerp = new TextLerp("cold moon\n\nlong night\nthe cat", "warm sun", WordNav());
 
         for (int i = 0; i <= 200; i++)
         {
@@ -161,8 +156,8 @@ public class StructureTests
             Assert.Equal(r.Text, string.Concat(r.Characters.Select(c => c.Text))); // the characters spell the text exactly
             Assert.False(r.Text.EndsWith('\n'), $"trailing newline at {i / 200f:F3}: '{r.Text}'");
         }
-        Assert.Equal("aa bb\n\ncc dd\nthe cat", lerp.Sample(0f).Text);
-        Assert.Equal("xx yy", lerp.Sample(1f).Text);
+        Assert.Equal("cold moon\n\nlong night\nthe cat", lerp.Sample(0f).Text);
+        Assert.Equal("warm sun", lerp.Sample(1f).Text);
     }
 
     // ── whole-text sanity ──

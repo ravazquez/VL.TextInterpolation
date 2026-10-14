@@ -13,12 +13,6 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class RealPoemTests
 {
-    private static string EnPack => RealData.SemanticPackPath("en");
-    private static string[] EsEnPacks => new[] { RealData.SemanticPackPath("es"), RealData.SemanticPackPath("en") };
-
-    private static readonly Lazy<Semantic> En = new(() => Semantic.Load(EnPack.P1()));
-    private static readonly Lazy<Semantic> EsEn = new(() => Semantic.Load(EsEnPacks.Ps()));
-
     private const string EnSource = "the cold moon\nthe long night";
     private const string EnTarget = "a warm sun,\nthe bright day";
     private const string EsSource = "la luna blanca\nla noche negra";
@@ -33,12 +27,10 @@ public class RealPoemTests
     [Fact]
     public void English_poem_to_english_poem_by_meaning()
     {
-        RealData.Require(File.Exists(EnPack), "en.sempack not built (see docs/DATA.md)");
-
-        var lerp = new TextLerp(EnSource, EnTarget, new Navigator(En.Value, Meaning));
+        var lerp = new TextLerp(EnSource, EnTarget, new Navigator(RealData.LoadSemantic("en"), Meaning));
         var journeyWords = SweepAndCheck(lerp, EnSource, EnTarget);
 
-        AssertLanguages(journeyWords, En.Value, "en");
+        AssertLanguages(journeyWords, RealData.LoadSemantic("en"), "en");
         Assert.True(journeyWords.Count > 0, "a meaning journey between these poems should pass through real words");
     }
 
@@ -57,14 +49,12 @@ public class RealPoemTests
     [Fact]
     public void Spanish_poem_to_english_poem_by_meaning()
     {
-        RealData.Require(EsEnPacks.All(File.Exists), "es/en packs not built (see docs/DATA.md)");
-
-        var lerp = new TextLerp(EsSource, EnTarget, new Navigator(EsEn.Value, Meaning));
+        var lerp = new TextLerp(EsSource, EnTarget, new Navigator(RealData.LoadSemantic("es", "en"), Meaning));
         var journeyWords = SweepAndCheck(lerp, EsSource, EnTarget);
 
         // Every in-between word belongs to Spanish or English — no third language can leak,
         // because the space itself only contains those two.
-        AssertLanguages(journeyWords, EsEn.Value, "es", "en");
+        AssertLanguages(journeyWords, RealData.LoadSemantic("es", "en"), "es", "en");
         Assert.True(journeyWords.Count > 0, "the crossing should pass through real words");
     }
 

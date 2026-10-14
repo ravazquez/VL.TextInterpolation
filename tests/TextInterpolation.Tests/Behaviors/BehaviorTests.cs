@@ -138,16 +138,15 @@ public class BehaviorTests
     [Fact]
     public void Stacked_behaviors_run_end_to_end_through_a_lerp()
     {
-        var vocab = new[] { "aa", "bb", "cc", "xx", "yy", "zz" };
-        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
+        var nav = new Navigator(RealData.Orthographic("en"));
 
-        var plain = new TextLerp("aa bb cc", "xx yy zz", nav);
-        var stacked = new TextLerp("aa bb cc", "xx yy zz", nav,
+        var plain = new TextLerp("cold dark night", "warm bright day", nav);
+        var stacked = new TextLerp("cold dark night", "warm bright day", nav,
             behaviors: new IBehavior[] { new Stagger(0.6f), new Wave(0.3f) });
 
         // The stack keeps the endpoint contract...
-        Assert.Equal("aa bb cc", stacked.Sample(0f).Text);
-        Assert.Equal("xx yy zz", stacked.Sample(1f).Text);
+        Assert.Equal("cold dark night", stacked.Sample(0f).Text);
+        Assert.Equal("warm bright day", stacked.Sample(1f).Text);
 
         // ...and actually shapes the middle (differs from no behaviors somewhere).
         bool differs = false;
@@ -155,34 +154,30 @@ public class BehaviorTests
             differs = stacked.Sample(i / 20f).Text != plain.Sample(i / 20f).Text;
         Assert.True(differs, "a Stagger+Wave stack should change how the middle plays");
 
-        // Per-element local progress stays monotonic under the stack.
-        var last = new float[3];
+        // Per-element local progress stays monotonic under the stack. An element is known by its
+        // source and target indices (a word may also appear or disappear); joiners belong to none.
+        var last = new Dictionary<(int, int), float>();
         for (int i = 0; i <= 20; i++)
-        {
-            var characters = stacked.Sample(i / 20f).Characters;
-            var perWord = characters.Where(c => c.Text != " ").Select(c => c.LocalProgress).ToArray();
-            // The first character of each word carries that word's local progress.
-            for (int w = 0, c = 0; w < 3; w++, c += perWord.Length / 3)
+            foreach (var c in stacked.Sample(i / 20f).Characters.Where(c => c.SourceIndex >= 0 || c.TargetIndex >= 0))
             {
-                Assert.True(perWord[c] >= last[w] - 1e-5f, $"word {w} moved backwards");
-                last[w] = perWord[c];
+                var element = (c.SourceIndex, c.TargetIndex);
+                Assert.True(c.LocalProgress >= last.GetValueOrDefault(element) - 1e-5f, $"element {element} moved backwards");
+                last[element] = c.LocalProgress;
             }
-        }
     }
 
     [Fact]
     public void Typewriter_on_a_lerp_changes_the_first_word_first()
     {
-        var vocab = new[] { "aa", "bb", "xx", "yy" };
-        var nav = new Navigator(new Orthographic(vocab, maxEditDistance: 2));
-        var lerp = new TextLerp("aa bb", "xx yy", nav, behaviors: new IBehavior[] { new Typewriter() });
+        var nav = new Navigator(RealData.Orthographic("en"));
+        var lerp = new TextLerp("big cat", "old dog", nav, behaviors: new IBehavior[] { new Typewriter() });
 
-        Assert.Equal("aa bb", lerp.Sample(0f).Text);
-        Assert.Equal("xx yy", lerp.Sample(1f).Text);
+        Assert.Equal("big cat", lerp.Sample(0f).Text);
+        Assert.Equal("old dog", lerp.Sample(1f).Text);
 
-        // Just after the first element's window: word 1 already resolved, word 2 untouched.
-        var mid = lerp.Sample(0.55f).Text.Split(' ');
-        Assert.Equal("xx", mid[0]);
-        Assert.Equal("bb", mid[1]);
+        // As the first element's window closes: word 1 already resolved, word 2 untouched.
+        var mid = lerp.Sample(0.5f).Text.Split(' ');
+        Assert.Equal("old", mid[0]);
+        Assert.Equal("cat", mid[1]);
     }
 }

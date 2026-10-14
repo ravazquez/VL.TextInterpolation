@@ -57,9 +57,7 @@ public class GradientTravelTests
     [Fact]
     public void Gradient_mode_requires_a_coordinate_space()
     {
-        var ortho = new Orthographic(new[] { "cat", "cot", "dog" });
-
-        Assert.Throws<ArgumentException>(() => new Navigator(ortho, Gradient));
+        Assert.Throws<ArgumentException>(() => new Navigator(RealData.Orthographic("en"), Gradient));
     }
 
     [Fact]
@@ -78,9 +76,8 @@ public class GradientTravelTests
     public void Gradient_blend_still_completes_with_ordered_endpoints()
     {
         var semantic = ArcSpace();
-        var ortho = new Orthographic(new[] { "start", "early", "middle", "late", "end" });
         var nav = new Navigator(
-            new ISpace[] { semantic, ortho }, new[] { 0.7f, 0.3f }, Gradient);
+            new ISpace[] { semantic, RealData.Orthographic("en") }, new[] { 0.7f, 0.3f }, Gradient);
 
         var path = nav.Travel(Route.Between("start", "end"));
 

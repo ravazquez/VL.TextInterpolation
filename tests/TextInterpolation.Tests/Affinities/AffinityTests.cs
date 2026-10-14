@@ -9,7 +9,8 @@ namespace VL.TextInterpolation.Tests;
 /// Affinities (docs/DESIGN.md §4): weighted preferences that re-rank candidates without proposing
 /// any — each named after the quality it measures, with a Value saying where on it you want to
 /// be. Verified in BOTH travel modes with a forked road: two words sit at the exact same spot in
-/// meaning-space, so only the affinity can break the tie.
+/// meaning-space, so only the affinity can break the tie. The forks are built geometry; the
+/// rankings come from the real rarity packs.
 /// </summary>
 public class AffinityTests
 {
@@ -85,19 +86,24 @@ public class AffinityTests
 
     // ── Rarity: the register dial ──
 
-    // A fork where the two identical-vector midpoints differ only in frequency rank.
+    // A fork where the two identical-vector midpoints are synonyms that differ only in how common
+    // they are: everyday "get" and formal "obtain".
     private static Semantic RegisterForkSpace()
     {
         var mid = new[] { 0.7071f, 0.7071f };
         var v = new WordVectors();
         v.Add("start", "en", new[] { 1f, 0f });
-        v.Add("plain", "en", (float[])mid.Clone());
-        v.Add("arcane", "en", (float[])mid.Clone());
+        v.Add("get", "en", (float[])mid.Clone());
+        v.Add("obtain", "en", (float[])mid.Clone());
         v.Add("goal", "en", new[] { 0f, 1f });
         return new Semantic(v, buildIndex: false);
     }
 
-    private static readonly string[] RankedWords = { "plain", "start", "goal", "arcane" };
+    private static Rarity EnglishRarity(float value)
+    {
+        RealData.Require(File.Exists(RealData.RarityPackPath("en")), "en rarity pack not built");
+        return Rarity.Load(RealData.RarityPackPath("en").P1(), value);
+    }
 
     [Theory]
     [InlineData(TravelMode.Walk)]
@@ -106,12 +112,12 @@ public class AffinityTests
     {
         var nav = new Navigator(
             new[] { new WeightedSpace(RegisterForkSpace(), 1f) },
-            new[] { new WeightedAffinity(new Rarity("en", RankedWords, value: 0f), 1f) },
+            new[] { new WeightedAffinity(EnglishRarity(0f), 1f) },
             new NavigatorOptions(Mode: mode));
 
         var path = nav.Travel(Route.Between("start", "goal"));
-        Assert.Contains("plain", path);
-        Assert.DoesNotContain("arcane", path);
+        Assert.Contains("get", path);
+        Assert.DoesNotContain("obtain", path);
     }
 
     [Theory]
@@ -121,23 +127,23 @@ public class AffinityTests
     {
         var nav = new Navigator(
             new[] { new WeightedSpace(RegisterForkSpace(), 1f) },
-            new[] { new WeightedAffinity(new Rarity("en", RankedWords, value: 1f), 1f) },
+            new[] { new WeightedAffinity(EnglishRarity(1f), 1f) },
             new NavigatorOptions(Mode: mode));
 
         var path = nav.Travel(Route.Between("start", "goal"));
-        Assert.Contains("arcane", path);
-        Assert.DoesNotContain("plain", path);
+        Assert.Contains("obtain", path);
+        Assert.DoesNotContain("get", path);
     }
 
     [Fact]
     public void Rarity_is_rank_ordered_and_unknown_words_are_rarest()
     {
-        var everyday = new Rarity("en", new[] { "the", "cat", "gondola" }, value: 0f);
+        var everyday = EnglishRarity(0f);
         Assert.True(everyday.Penalty("the", NoLanguages) < everyday.Penalty("cat", NoLanguages));
         Assert.True(everyday.Penalty("cat", NoLanguages) < everyday.Penalty("gondola", NoLanguages));
         Assert.Equal(1f, everyday.Penalty("zzyzx", NoLanguages)); // off the list = maximally rare
 
-        var rare = new Rarity("en", new[] { "the", "cat", "gondola" }, value: 1f);
+        var rare = EnglishRarity(1f);
         Assert.Equal(0f, rare.Penalty("zzyzx", NoLanguages));
         Assert.True(rare.Penalty("gondola", NoLanguages) < rare.Penalty("the", NoLanguages));
     }
@@ -145,10 +151,11 @@ public class AffinityTests
     [Fact]
     public void A_middle_value_prefers_words_in_between()
     {
-        var words = Enumerable.Range(0, 1000).Select(i => $"w{i}").ToArray();
-        var middle = new Rarity("en", words, value: 0.5f);
-        Assert.True(middle.Penalty("w30", NoLanguages) < middle.Penalty("w0", NoLanguages));   // log-rank ≈ 0.5 sits near rank 30
-        Assert.True(middle.Penalty("w30", NoLanguages) < middle.Penalty("w999", NoLanguages));
+        // Rarity is the log of the rank, so the middle of the dial sits among words like "start",
+        // far from both the most common ("the") and the rare ("arcane").
+        var middle = EnglishRarity(0.5f);
+        Assert.True(middle.Penalty("start", NoLanguages) < middle.Penalty("the", NoLanguages));
+        Assert.True(middle.Penalty("start", NoLanguages) < middle.Penalty("arcane", NoLanguages));
     }
 
     [Fact]
@@ -228,6 +235,6 @@ public class AffinityTests
         var nav = new Navigator(LanguageForkSpace());
         Assert.Equal(new[] { "es" }, nav.LanguagesOf("medio"));
         Assert.Empty(nav.LanguagesOf("zzyzx"));
-        Assert.Empty(new Navigator(new Orthographic(new[] { "medio" })).LanguagesOf("medio")); // no language-aware space
+        Assert.Empty(new Navigator(RealData.Orthographic("en")).LanguagesOf("medio")); // no language-aware space
     }
 }
