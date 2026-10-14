@@ -20,7 +20,7 @@ public class QualityInvariantTests
         for (int i = 0; i < words.Length; i++)
         {
             double angle = i * 10 * Math.PI / 180; // 0°..90°
-            v.Add(words[i], new[] { (float)Math.Cos(angle), (float)Math.Sin(angle) });
+            v.Add(words[i], "en", new[] { (float)Math.Cos(angle), (float)Math.Sin(angle) });
         }
         return new Semantic(v, buildIndex: false);
     }
@@ -69,9 +69,9 @@ public class QualityInvariantTests
         // Three words: ice→cold is a tiny step (18°), cold→hot a big one (72°). With
         // distance-weighted pacing, "hot" must take over well before the uniform 0.75 mark.
         var v = new WordVectors();
-        v.Add("ice", new[] { 1f, 0f });
-        v.Add("cold", new[] { (float)Math.Cos(18 * Math.PI / 180), (float)Math.Sin(18 * Math.PI / 180) });
-        v.Add("hot", new[] { 0f, 1f });
+        v.Add("ice", "en", new[] { 1f, 0f });
+        v.Add("cold", "en", new[] { (float)Math.Cos(18 * Math.PI / 180), (float)Math.Sin(18 * Math.PI / 180) });
+        v.Add("hot", "en", new[] { 0f, 1f });
         var nav = new Navigator(new Semantic(v, buildIndex: false), new NavigatorOptions(Mode: TravelMode.Gradient));
 
         var lerp = new TextLerp("ice", "hot", nav);

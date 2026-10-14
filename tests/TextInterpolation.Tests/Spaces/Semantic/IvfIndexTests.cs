@@ -28,7 +28,7 @@ public class IvfIndexTests
             int g = rng.Next(groups);
             var v = new float[dim];
             for (int d = 0; d < dim; d++) v[d] = centers[g][d] + (float)(rng.NextDouble() * 0.2 - 0.1);
-            store.Add($"w{i}", v);
+            store.Add($"w{i}", "en", v);
         }
         return store;
     }

@@ -24,7 +24,7 @@ public class EmbeddingPostProcessTests
             var v = new float[dim];
             for (int d = 0; d < dim; d++)
                 v[d] = common[d] * 5f + (float)(rng.NextDouble() * 2 - 1); // dominated by the shared part
-            store.Add($"w{i}", v);
+            store.Add($"w{i}", "en", v);
         }
         return store;
     }

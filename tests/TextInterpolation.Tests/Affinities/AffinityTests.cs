@@ -19,10 +19,10 @@ public class AffinityTests
     {
         var mid = new[] { 0.7071f, 0.7071f };
         var v = new WordVectors();
-        v.Add("start", new[] { 1f, 0f });
-        v.Add("go", (float[])mid.Clone());
-        v.Add("gooooooooo", (float[])mid.Clone());
-        v.Add("goal", new[] { 0f, 1f });
+        v.Add("start", "en", new[] { 1f, 0f });
+        v.Add("go", "en", (float[])mid.Clone());
+        v.Add("gooooooooo", "en", (float[])mid.Clone());
+        v.Add("goal", "en", new[] { 0f, 1f });
         return new Semantic(v, buildIndex: false);
     }
 
@@ -88,10 +88,10 @@ public class AffinityTests
     {
         var mid = new[] { 0.7071f, 0.7071f };
         var v = new WordVectors();
-        v.Add("start", new[] { 1f, 0f });
-        v.Add("plain", (float[])mid.Clone());
-        v.Add("arcane", (float[])mid.Clone());
-        v.Add("goal", new[] { 0f, 1f });
+        v.Add("start", "en", new[] { 1f, 0f });
+        v.Add("plain", "en", (float[])mid.Clone());
+        v.Add("arcane", "en", (float[])mid.Clone());
+        v.Add("goal", "en", new[] { 0f, 1f });
         return new Semantic(v, buildIndex: false);
     }
 

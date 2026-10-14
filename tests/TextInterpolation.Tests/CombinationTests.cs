@@ -18,12 +18,12 @@ public class CombinationTests
     private static Semantic Meaning()
     {
         var v = new WordVectors();
-        v.Add("cat", new[] { 1f, 0f });
-        v.Add("cot", new[] { 0.9f, 0.3f });
-        v.Add("cog", new[] { 0.6f, 0.6f });
-        v.Add("coat", new[] { 0.4f, 0.75f });
-        v.Add("goat", new[] { 0.2f, 0.9f });
-        v.Add("dog", new[] { 0f, 1f });
+        v.Add("cat", "en", new[] { 1f, 0f });
+        v.Add("cot", "en", new[] { 0.9f, 0.3f });
+        v.Add("cog", "en", new[] { 0.6f, 0.6f });
+        v.Add("coat", "en", new[] { 0.4f, 0.75f });
+        v.Add("goat", "en", new[] { 0.2f, 0.9f });
+        v.Add("dog", "en", new[] { 0f, 1f });
         return new Semantic(v, buildIndex: false);
     }
 

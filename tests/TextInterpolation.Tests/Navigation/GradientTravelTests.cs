@@ -17,12 +17,12 @@ public class GradientTravelTests
     private static Semantic ArcSpace()
     {
         var v = new WordVectors();
-        v.Add("start", new[] { 1f, 0f });
-        v.Add("early", new[] { 0.95f, 0.31f });
-        v.Add("middle", new[] { 0.7071f, 0.7071f });
-        v.Add("late", new[] { 0.31f, 0.95f });
-        v.Add("end", new[] { 0f, 1f });
-        v.Add("off", new[] { -1f, 0f }); // projects outside the A→B span
+        v.Add("start", "en", new[] { 1f, 0f });
+        v.Add("early", "en", new[] { 0.95f, 0.31f });
+        v.Add("middle", "en", new[] { 0.7071f, 0.7071f });
+        v.Add("late", "en", new[] { 0.31f, 0.95f });
+        v.Add("end", "en", new[] { 0f, 1f });
+        v.Add("off", "en", new[] { -1f, 0f }); // projects outside the A→B span
         return new Semantic(v, buildIndex: false);
     }
 

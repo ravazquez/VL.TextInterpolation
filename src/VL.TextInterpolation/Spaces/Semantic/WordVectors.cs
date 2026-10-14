@@ -15,7 +15,7 @@ public sealed class WordVectors
 {
     private readonly Dictionary<string, List<int>> _index = new(StringComparer.OrdinalIgnoreCase); // spelling -> rows (one per language)
     private readonly List<string> _words = new();
-    private readonly List<string> _langs = new();    // ISO code per word ("" = unknown), parallel to _words
+    private readonly List<string> _langs = new();    // ISO code per word, parallel to _words
     private readonly List<float[]> _vectors = new(); // unit-normalized, parallel to _words
     private int _dim = -1;
 
@@ -46,25 +46,24 @@ public sealed class WordVectors
     public IReadOnlyList<string> LanguagesOf(string word)
     {
         if (!_index.TryGetValue(word, out var rows)) return Array.Empty<string>();
-        return rows.Select(r => _langs[r]).Where(l => l.Length > 0)
+        return rows.Select(r => _langs[r])
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    /// <summary>Language at a row index ("" = unknown).</summary>
+    /// <summary>Language at a row index.</summary>
     internal string LanguageAt(int row) => _langs[row];
-
-    /// <summary>Adds a word with an unknown language. See <see cref="Add(string, string, float[])"/>.</summary>
-    public void Add(string word, float[] vector) => Add(word, string.Empty, vector);
 
     /// <summary>
     /// Adds a word, its language, and its vector (stored normalized). A word is a
     /// (spelling, language) pair: the same spelling in several languages keeps EVERY
     /// reading — languages combine symmetrically, load order means nothing. Re-adding the
-    /// same (spelling, language) replaces that reading's vector. No-op for empty/zero
-    /// input or a dimension mismatch.
+    /// same (spelling, language) replaces that reading's vector. Every reading has a language;
+    /// no-op for an empty word, a zero vector or a dimension mismatch.
     /// </summary>
     public void Add(string word, string language, float[] vector)
     {
+        if (string.IsNullOrWhiteSpace(language))
+            throw new ArgumentException($"'{word}' has no language — every reading names its language.", nameof(language));
         if (string.IsNullOrEmpty(word) || vector is null || vector.Length == 0) return;
         var unit = Normalize(vector);
         if (unit is null) return;

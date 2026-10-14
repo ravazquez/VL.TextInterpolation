@@ -19,7 +19,7 @@ public class ParameterEffectTests
         for (int i = 0; i < 10; i++)
         {
             double angle = i * 10 * Math.PI / 180;
-            v.Add($"a{i}", new[] { (float)Math.Cos(angle), (float)Math.Sin(angle), 0f });
+            v.Add($"a{i}", "en", new[] { (float)Math.Cos(angle), (float)Math.Sin(angle), 0f });
         }
         return new Semantic(v, buildIndex: false);
     }
@@ -96,10 +96,10 @@ public class ParameterEffectTests
         // is (a ground-losing step). Low drift forbids it; high drift takes it (it is much
         // smoother overall than the direct leap).
         var v = new WordVectors();
-        v.Add("start", new[] { 1f, 0f, 0f });
-        v.Add("valley", new[] { 0.55f, -0.1f, 0.83f });
-        v.Add("rise", new[] { -0.05f, 0.6f, 0.798f });
-        v.Add("goal", new[] { 0f, 1f, 0f });
+        v.Add("start", "en", new[] { 1f, 0f, 0f });
+        v.Add("valley", "en", new[] { 0.55f, -0.1f, 0.83f });
+        v.Add("rise", "en", new[] { -0.05f, 0.6f, 0.798f });
+        v.Add("goal", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
         var strict = Travel(space, new NavigatorOptions(Drift: 0.02f, ProposalsPerStep: 2), "start", "goal");
@@ -120,10 +120,10 @@ public class ParameterEffectTests
         // the straighter END-TO-END chain (two even steps, shorter total). Drift 0 must take
         // "online"; a wide Drift admits "smooth" into the pool, where the straighter chain wins.
         var v = new WordVectors();
-        v.Add("a", new[] { 1f, 0f, 0f });
-        v.Add("online", new[] { 0.75f, 0.25f, 0f });
-        v.Add("smooth", new[] { 0.75f, 0.75f, 0.2f });
-        v.Add("b", new[] { 0f, 1f, 0f });
+        v.Add("a", "en", new[] { 1f, 0f, 0f });
+        v.Add("online", "en", new[] { 0.75f, 0.25f, 0f });
+        v.Add("smooth", "en", new[] { 0.75f, 0.75f, 0.2f });
+        v.Add("b", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
         var strict = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 1, Drift: 0f), "a", "b");
@@ -145,7 +145,7 @@ public class ParameterEffectTests
         for (int i = 0; i < angles.Length; i++)
         {
             double a = angles[i] * Math.PI / 180;
-            v.Add($"w{i}", new[] { (float)Math.Cos(a), (float)Math.Sin(a), 0f });
+            v.Add($"w{i}", "en", new[] { (float)Math.Cos(a), (float)Math.Sin(a), 0f });
         }
         var space = new Semantic(v, buildIndex: false);
 

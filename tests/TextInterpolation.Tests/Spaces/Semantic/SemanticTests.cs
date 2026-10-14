@@ -14,11 +14,11 @@ public class SemanticTests
     {
         var v = new WordVectors();
         // x = "animal-ness", y = "vehicle-ness"
-        v.Add("cat", new[] { 1f, 0f });
-        v.Add("dog", new[] { 0.9f, 0.1f });
-        v.Add("kitten", new[] { 0.95f, 0.05f });
-        v.Add("car", new[] { 0f, 1f });
-        v.Add("truck", new[] { 0.1f, 0.9f });
+        v.Add("cat", "en", new[] { 1f, 0f });
+        v.Add("dog", "en", new[] { 0.9f, 0.1f });
+        v.Add("kitten", "en", new[] { 0.95f, 0.05f });
+        v.Add("car", "en", new[] { 0f, 1f });
+        v.Add("truck", "en", new[] { 0.1f, 0.9f });
         return v;
     }
 
@@ -52,8 +52,8 @@ public class SemanticTests
     public void Lerps_through_meaning_to_the_target()
     {
         var v = Sample();
-        v.Add("pet", new[] { 0.7f, 0.3f });       // bridge words between the clusters
-        v.Add("vehicle", new[] { 0.3f, 0.7f });
+        v.Add("pet", "en", new[] { 0.7f, 0.3f });       // bridge words between the clusters
+        v.Add("vehicle", "en", new[] { 0.3f, 0.7f });
 
         var lerp = new TextLerp("cat", "car", new Navigator(new Semantic(v)));
         Assert.Equal("cat", lerp.Sample(0f).Text);
@@ -273,5 +273,19 @@ public class SemanticTests
         var store2 = SemanticSources.ReadNumberbatch(reader2, languages: new[] { "de", "en" });
         Assert.Equal(store.Distance("gift", "present"), store2.Distance("gift", "present"));
         Assert.Equal(store.Distance("gift", "poison"), store2.Distance("gift", "poison"));
+    }
+
+    [Fact]
+    public void Every_reading_names_its_language()
+    {
+        var store = new WordVectors();
+        Assert.Throws<ArgumentException>(() => store.Add("cat", "", new[] { 1f, 0f }));
+        Assert.Throws<ArgumentException>(() => store.Add("cat", "  ", new[] { 1f, 0f }));
+
+        // A Numberbatch key without a language (the per-language releases' bare terms) is refused.
+        using var bare = new StringReader("cat 1 0\n");
+        Assert.Throws<InvalidDataException>(() => SemanticSources.ReadNumberbatch(bare));
+        using var noTerm = new StringReader("/c/en 1 0\n");
+        Assert.Throws<InvalidDataException>(() => SemanticSources.ReadNumberbatch(noTerm));
     }
 }

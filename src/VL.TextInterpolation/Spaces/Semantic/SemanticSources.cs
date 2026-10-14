@@ -7,8 +7,8 @@ namespace VL.TextInterpolation.Spaces;
 /// Reads the downloaded semantic source — ConceptNet Numberbatch embeddings (CC BY-SA 4.0) —
 /// into <see cref="WordVectors"/>; build time only: PackBuilder curates it into
 /// <see cref="SemanticPack"/>s, the only semantic files the runtime reads.
-/// The multilingual file uses keys like <c>/c/en/cat</c>; the per-language files use bare terms.
-/// Both are handled. Words keep their language code, and languages combine SYMMETRICALLY: a
+/// It reads the multilingual file, whose keys carry their language (<c>/c/en/cat</c>); a key without
+/// a language (the per-language releases' bare terms) is refused — every reading names its language. Words keep their language code, and languages combine SYMMETRICALLY: a
 /// spelling that exists in several languages (en <i>gift</i> vs de <i>Gift</i>) keeps every
 /// reading — no priority, no owner, load order means nothing. The journey engages whichever
 /// reading fits, by proximity.
@@ -23,7 +23,7 @@ public static class SemanticSources
     /// <param name="maxWords">If given, stop after loading this many words (a simple top-of-file subset).</param>
     /// <param name="wordsByLanguage">
     /// Optional per-language allowlists: a word is kept only if its language's set contains it
-    /// (key "" = entries with unknown language). A language with no entry keeps everything. This is
+    /// A language with no entry keeps everything. This is
     /// where vocabulary curation lives — the frequency cut and lemma filtering are applied by
     /// building these sets (see the PackBuilder tool), keeping word quality a DATA decision rather
     /// than engine code.
@@ -139,13 +139,13 @@ public static class SemanticSources
     private static void ParseKey(string key, out string lang, out string word)
     {
         // "/c/<lang>/<term>" (multilingual), optionally "/c/<lang>/<term>/<pos>" (POS-tagged
-        // ConceptNet exports — the trailing sense segment is dropped, keeping the term), or a
-        // bare term (per-language files, language unknown).
+        // ConceptNet exports — the trailing sense segment is dropped, keeping the term). Anything
+        // else has no language and is refused.
         if (key.StartsWith("/c/", StringComparison.Ordinal))
         {
             var body = key.Substring(3);
             int slash = body.IndexOf('/');
-            if (slash > 0)
+            if (slash > 0 && slash < body.Length - 1)
             {
                 lang = body[..slash];
                 word = body[(slash + 1)..];
@@ -153,13 +153,9 @@ public static class SemanticSources
                 if (pos > 0) word = word[..pos];
                 return;
             }
-
-            lang = string.Empty;
-            word = body;
-            return;
         }
 
-        lang = string.Empty;
-        word = key;
+        throw new InvalidDataException(
+            $"'{key}' carries no language — read the multilingual Numberbatch file, whose keys are /c/<language>/<term> (docs/DATA.md).");
     }
 }

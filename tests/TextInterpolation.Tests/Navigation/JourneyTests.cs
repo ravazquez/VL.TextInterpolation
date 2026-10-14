@@ -17,13 +17,13 @@ public class JourneyTests
     private static Semantic MonarchSpace()
     {
         var v = new WordVectors();
-        v.Add("king", new[] { 1.0f, 0.0f });
-        v.Add("prince", new[] { 0.9f, 0.2f });
-        v.Add("noble", new[] { 0.6f, 0.5f });
-        v.Add("lady", new[] { 0.3f, 0.8f });
-        v.Add("queen", new[] { 0.0f, 1.0f });
-        v.Add("rock", new[] { -1.0f, -1.0f });
-        v.Add("tree", new[] { -1.0f, 0.2f });
+        v.Add("king", "en", new[] { 1.0f, 0.0f });
+        v.Add("prince", "en", new[] { 0.9f, 0.2f });
+        v.Add("noble", "en", new[] { 0.6f, 0.5f });
+        v.Add("lady", "en", new[] { 0.3f, 0.8f });
+        v.Add("queen", "en", new[] { 0.0f, 1.0f });
+        v.Add("rock", "en", new[] { -1.0f, -1.0f });
+        v.Add("tree", "en", new[] { -1.0f, 0.2f });
         return new Semantic(v); // small store → exact search, no index
     }
 
@@ -48,10 +48,10 @@ public class JourneyTests
 
         // Semantic: a meaning chain cat → pet → hound → dog (unrelated to spelling).
         var vectors = new WordVectors();
-        vectors.Add("cat", new[] { 1.0f, 0.0f });
-        vectors.Add("pet", new[] { 0.7f, 0.4f });
-        vectors.Add("hound", new[] { 0.3f, 0.8f });
-        vectors.Add("dog", new[] { 0.0f, 1.0f });
+        vectors.Add("cat", "en", new[] { 1.0f, 0.0f });
+        vectors.Add("pet", "en", new[] { 0.7f, 0.4f });
+        vectors.Add("hound", "en", new[] { 0.3f, 0.8f });
+        vectors.Add("dog", "en", new[] { 0.0f, 1.0f });
         var semantic = new Semantic(vectors);
 
         var spellingPath = new Navigator(ortho).Travel(Route.Between("cat", "dog"));
@@ -74,9 +74,9 @@ public class JourneyTests
     {
         var ortho = new Orthographic(new[] { "cat", "cot", "cog", "dog" });
         var vectors = new WordVectors();
-        vectors.Add("cat", new[] { 1.0f, 0.0f });
-        vectors.Add("pet", new[] { 0.6f, 0.5f });
-        vectors.Add("dog", new[] { 0.0f, 1.0f });
+        vectors.Add("cat", "en", new[] { 1.0f, 0.0f });
+        vectors.Add("pet", "en", new[] { 0.6f, 0.5f });
+        vectors.Add("dog", "en", new[] { 0.0f, 1.0f });
         var semantic = new Semantic(vectors);
 
         var blend = new Navigator(new ISpace[] { semantic, ortho }, new[] { 0.5f, 0.5f });
