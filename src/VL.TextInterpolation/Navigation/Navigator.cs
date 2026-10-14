@@ -188,6 +188,10 @@ public sealed class Navigator
 
                     if (goal.IsReached(candidate, Distance))
                     {
+                        // Stepping from the start straight onto the goal is no journey. If no path
+                        // through real words arrives, the graceful arrival below still ends there.
+                        if (node.Parent is null)
+                            continue;
                         // Natural arrival (the goal turned up as a real neighbor). Keep the cheapest.
                         if (bestArrival is null || g < bestArrival.G)
                             bestArrival = next;

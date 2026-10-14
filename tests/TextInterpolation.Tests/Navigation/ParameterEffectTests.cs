@@ -54,8 +54,22 @@ public class ParameterEffectTests
         var tight = Travel(space, new NavigatorOptions(Stride: 0.13f, StepBudget: 1), w[0], w[^1]);
         var roomy = Travel(space, new NavigatorOptions(Stride: 0.13f, StepBudget: 24), w[0], w[^1]);
 
-        Assert.Equal(2, tight.Count);            // one step is only enough to jump/arrive directly
+        Assert.Equal(3, tight.Count);            // one step through a word, then the arrival
         Assert.True(roomy.Count >= 6, $"expected a long crawl, got {string.Join(" → ", roomy)}");
+    }
+
+    // ── Never straight to the goal ──────────────────────────────────────────────
+
+    [Fact]
+    public void A_walk_never_leaps_from_the_start_onto_the_goal()
+    {
+        // In meaning, dog is one of cat's own neighbors — the walk still journeys through a word.
+        var meaning = RealData.LoadSemantic("en");
+        foreach (var (from, to) in new[] { ("cat", "dog"), ("king", "queen"), ("black", "white"), ("house", "home") })
+        {
+            var path = Travel(meaning, new NavigatorOptions(), from, to);
+            Assert.True(path.Count >= 3, $"{from} → {to} leapt: {string.Join(" → ", path)}");
+        }
     }
 
     [Fact]

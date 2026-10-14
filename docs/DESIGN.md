@@ -67,7 +67,7 @@ path score = Σ step costs + remaining(head, goal)        // + Σ affinity penal
 | **Short stride** | smooth crawl *(default)* | scenic ramble, still arrives |
 | **Long stride** | abrupt beeline | chaotic hopping |
 
-**Graceful arrival:** in Walk the goal is reached only when it surfaces as a real neighbor (cheapest arrival wins); otherwise the closest attempt plus a final jump to the target.
+**No leap, graceful arrival:** in Walk the goal is reached only when it surfaces as a real neighbor of a word on the way — stepping from the start straight onto the goal never counts as arriving (a journey passes through at least one word: *cat → pet → dog*, *king → monarch → queen*, not *cat → dog*). Cheapest arrival wins; if none arrives, the closest attempt plus a final jump to the target.
 
 ## 4. Affinities — *where it goes* **[decided]**
 
@@ -181,6 +181,6 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 - **[open]** gradient refinements: an absolute off-line cap (a hard "corridor" for antipodal pairs), arc (slerp) instead of chord sampling.
 - **[open]** phonetic coordinate refinements: voicing/place features per phoneme (b vs p currently identical), tri-gram context.
 - **[open]** a shared affinity-penalty scale across travel modes — Walk adds penalties to (d ÷ Stride)², Gradient to raw d, so one weight bites differently per mode (§3, §4).
-- **[open]** the Walk beam's ranking mixes two scales: Σ (d ÷ Stride)² step costs + the raw remaining distance. At the default width 8, cheap sideways steps can crowd the goal-ward path out of the beam and the walk leaps (blended rain → snow: a direct jump at width 8, rain → snowfall → snow at 64) (§3).
+- **[open]** the Walk beam's ranking mixes two scales: Σ (d ÷ Stride)² step costs + the raw remaining distance, so cheap sideways steps can crowd goal-ward paths out of the beam. Tried 2026-10-14: measuring the remaining distance in strides too shortened some walks (sound: rain → sane → snow, was 26 steps) and sent others wandering (sound: sun → moon 16 steps, was 3) — not adopted; needs a proper study (§3).
 - **[open]** names still to settle: the results family (component names), the remaining options (BeamWidth, ProposalsPerStep, StepBudget, MinStep) and `Track`, by the readability test.
 - **[open]** data/perf runway: HNSW upgrade for Propose recall/speed, sub-step character lerping between path words (§9).
