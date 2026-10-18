@@ -22,7 +22,7 @@ internal static class SemanticSources
     /// <param name="languages">Languages to keep (an unordered selection). Null = all languages.</param>
     /// <param name="maxWords">If given, stop after loading this many words (a simple top-of-file subset).</param>
     /// <param name="wordsByLanguage">
-    /// Optional per-language allowlists: a word is kept only if its language's set contains it
+    /// Optional per-language vocabularies: a word is kept only if its language's set contains it.
     /// A language with no entry keeps everything. This is
     /// where vocabulary curation lives — the frequency cut and lemma filtering are applied by
     /// building these sets (see the PackBuilder tool), keeping word quality a DATA decision rather
@@ -98,8 +98,8 @@ internal static class SemanticSources
                 continue;
 
             if (wordsByLanguage is not null &&
-                wordsByLanguage.TryGetValue(lang, out var allow) &&
-                !allow.Contains(word))
+                wordsByLanguage.TryGetValue(lang, out var vocabulary) &&
+                !vocabulary.Contains(word))
                 continue;
 
             var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);

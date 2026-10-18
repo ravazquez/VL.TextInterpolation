@@ -227,12 +227,12 @@ bool InDictionary(string lang, string word)
         && !(writtenAsNames.TryGetValue(lang, out var names) && names.Contains(lower));
 }
 
-// 1. Per-language curation: allowlist (top-N frequent minus inflected forms) and blocklist.
-Dictionary<string, ISet<string>>? allowlists = wordlistDir is null ? null : new(StringComparer.OrdinalIgnoreCase);
+// 1. Per-language curation: the vocabulary (top-N frequent minus inflected forms) and the blocklist.
+Dictionary<string, ISet<string>>? vocabularies = wordlistDir is null ? null : new(StringComparer.OrdinalIgnoreCase);
 var blocklists = new Dictionary<string, ISet<string>>(StringComparer.OrdinalIgnoreCase);
 foreach (var lang in langs)
 {
-    if (allowlists is not null)
+    if (vocabularies is not null)
     {
         var freqFile = Path.Combine(wordlistDir!, $"{lang}_50k.txt");
         if (!File.Exists(freqFile))
@@ -241,19 +241,19 @@ foreach (var lang in langs)
         }
         else
         {
-            var allow = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var vocabulary = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var notWords = new List<string>(); // frequent, but not a word of this language per the dictionary check
             foreach (var line in File.ReadLines(freqFile))
             {
-                if (allow.Count >= top) break;
+                if (vocabulary.Count >= top) break;
                 var word = line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "";
                 if (!IsWord(word)) continue;
-                if (InDictionary(lang, word)) allow.Add(word);
+                if (InDictionary(lang, word)) vocabulary.Add(word);
                 else notWords.Add(word);
             }
             if (dictionary is not null)
                 Console.WriteLine($"  [{lang}] dictionary check: {notWords.Count:N0} frequent non-words left out, e.g. {string.Join(", ", notWords.Take(25))}");
-            int beforeLemma = allow.Count;
+            int beforeLemma = vocabulary.Count;
             if (beforeLemma < top)
                 Console.WriteLine($"  [{lang}] note: wordlist yields only {beforeLemma:N0} usable words — below --top {top:N0}; a longer frequency list would widen the vocabulary");
 
@@ -275,15 +275,15 @@ foreach (var lang in langs)
                 }
                 foreach (var (lemma, form) in forms)
                     if (!form.Equals(lemma, StringComparison.OrdinalIgnoreCase) && !lemmas.Contains(form))
-                        allow.Remove(form);
+                        vocabulary.Remove(form);
             }
             else
             {
                 Console.WriteLine($"  [{lang}] no lemma list — inflected forms stay in the vocabulary");
             }
 
-            allowlists[lang] = allow;
-            Console.WriteLine($"  [{lang}] allowlist: {allow.Count:N0} words (top {top:N0} frequent, {beforeLemma - allow.Count:N0} inflected forms removed)");
+            vocabularies[lang] = vocabulary;
+            Console.WriteLine($"  [{lang}] vocabulary: {vocabulary.Count:N0} words (top {top:N0} frequent, {beforeLemma - vocabulary.Count:N0} inflected forms removed)");
         }
     }
 
@@ -325,7 +325,7 @@ if (phoneticOut is not null)
     {
         var (format, path) = phoneticSources[lang];
         var raw = format == "wikipron" ? PhoneticSources.ReadWikiPron(path) : PhoneticSources.ReadIpaDict(path);
-        var allow = allowlists is not null && allowlists.TryGetValue(lang, out var a) ? a : null;
+        var vocabulary = vocabularies is not null && vocabularies.TryGetValue(lang, out var a) ? a : null;
         var vetoed = blocklists.TryGetValue(lang, out var b) ? b : null;
         var candidates = new SortedDictionary<string, (int Rank, List<string> Ipas)>(StringComparer.Ordinal);
         int read = 0;
@@ -336,8 +336,8 @@ if (phoneticOut is not null)
             var folded = lower.Replace('ё', 'е');
             foreach (var (spelling, rank) in new[] { (lower, word == lower ? 0 : 1), (folded, 2) })
             {
-                if (rank == 2 && (allow is null || folded == lower)) continue; // the fold only meets the vocabulary's spelling
-                if (!IsWord(spelling) || (allow is not null && !allow.Contains(spelling))) continue;
+                if (rank == 2 && (vocabulary is null || folded == lower)) continue; // the fold only meets the vocabulary's spelling
+                if (!IsWord(spelling) || (vocabulary is not null && !vocabulary.Contains(spelling))) continue;
                 if (!InDictionary(lang, spelling)) continue;
                 if (vetoed is not null && vetoed.Contains(spelling)) continue;
                 if (!candidates.TryGetValue(spelling, out var current) || rank < current.Rank)
@@ -350,7 +350,7 @@ if (phoneticOut is not null)
         foreach (var (spelling, (_, ipas)) in candidates)
             kept[spelling] = Consensus(ipas);
         pronunciations[lang] = kept;
-        var coverage = allow is not null ? $", {100.0 * kept.Count / Math.Max(1, allow.Count):F0}% of the allowlist" : "";
+        var coverage = vocabulary is not null ? $", {100.0 * kept.Count / Math.Max(1, vocabulary.Count):F0}% of the vocabulary" : "";
         Console.WriteLine($"  [{lang}] pronunciations: {kept.Count:N0} words from {read:N0} {format} entries{coverage}");
     }
 
@@ -404,10 +404,10 @@ Dictionary<string, WordVectors>? perLanguage = null;
 if (numberbatch is not null)
 {
     Console.WriteLine($"loading vectors from {numberbatch} ...");
-    // The vocabulary (allowlists) already passed the dictionary check; without frequency lists,
-    // the dictionary itself is the allowlist.
-    var vocabulary = allowlists ?? dictionary?.ToDictionary(kv => kv.Key, kv => (ISet<string>)kv.Value, StringComparer.OrdinalIgnoreCase);
-    var vectors = SemanticSources.ReadNumberbatch(numberbatch, langs, wordsByLanguage: vocabulary, excludeByLanguage: blocklists);
+    // The vocabularies already passed the dictionary check; without frequency lists, the
+    // dictionary itself is the vocabulary.
+    var vocabularyByLanguage = vocabularies ?? dictionary?.ToDictionary(kv => kv.Key, kv => (ISet<string>)kv.Value, StringComparer.OrdinalIgnoreCase);
+    var vectors = SemanticSources.ReadNumberbatch(numberbatch, langs, wordsByLanguage: vocabularyByLanguage, excludeByLanguage: blocklists);
 
     perLanguage = langs.ToDictionary(l => l, _ => new WordVectors(), StringComparer.OrdinalIgnoreCase);
     for (int row = 0; row < vectors.Count; row++)
