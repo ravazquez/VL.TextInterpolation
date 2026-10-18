@@ -1,0 +1,4 @@
+# French allowlist — words kept in the French packs whatever the dictionary and
+# capitalization checks say (PackBuilder --allowlists). One word per line.
+
+# (none yet)

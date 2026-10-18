@@ -70,6 +70,26 @@ public class DictionaryCheckTests
         }
     }
 
+    public static IEnumerable<object[]> Languages => RealData.Languages.Select(l => new object[] { l });
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Words_on_the_allowlist_stay_whatever_the_checks_say(string lang)
+    {
+        // News writes Рождество (Christmas) and China capitalized, so the capitalization check
+        // takes them for names; the language's allowlist keeps them. Every word on it is ranked.
+        var allowlist = Path.GetFullPath(Path.Combine(RealData.Processed, "..", "..", "..",
+            "tools", "PackBuilder", "allowlists", $"{lang}.txt"));
+        Assert.True(File.Exists(allowlist), $"no allowlist at {allowlist}");
+        RealData.Require(File.Exists(RealData.RarityPackPath(lang)), $"{lang} rarity pack not built");
+        var rarity = Rarity.Load(RealData.RarityPackPath(lang).P1(), value: 0f);
+        foreach (var word in File.ReadLines(allowlist).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')))
+            Assert.True(rarity.Penalty(word, Array.Empty<string>()) < 1f, $"'{word}' is on the {lang} allowlist but not ranked");
+
+        if (lang == "ru") Assert.Contains("рождество", RealData.LoadPhonetic("ru").Elements);
+        if (lang == "en") Assert.Contains("china", RealData.LoadPhonetic("en").Elements);
+    }
+
     [Fact]
     public void Another_languages_words_leave_a_language()
     {

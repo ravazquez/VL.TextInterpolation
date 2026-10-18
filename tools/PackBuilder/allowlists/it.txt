@@ -1,0 +1,4 @@
+# Italian allowlist — words kept in the Italian packs whatever the dictionary and
+# capitalization checks say (PackBuilder --allowlists). One word per line.
+
+# (none yet)

@@ -21,6 +21,7 @@ using VL.TextInterpolation.Spaces;
 //     --wordlists src/Data/sources/wordlists \
 //     --lemmas src/Data/sources/lemmas \
 //     --blocklists tools/PackBuilder/blocklists \
+//     --allowlists tools/PackBuilder/allowlists \
 //     --top 50000 \
 //     --numberbatch src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
 //     --semantic-out src/Data/processed/semantic/{lang}.sempack \
@@ -41,8 +42,9 @@ using VL.TextInterpolation.Spaces;
 //   wordlists/<lang>_50k.txt         frequency-ranked "word count" lines (hermitdave/FrequencyWords)
 //   lemmas/lemmatization-<lang>.txt  "lemma<TAB>form" lines (michmech/lemmatization-lists)
 //   blocklists/<lang>.txt            one vetoed word per line, # comments (ours, committed)
+//   allowlists/<lang>.txt            one word per line kept whatever the checks say, # comments (ours, committed)
 
-string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out", "rarity-out", "wiktionary", "capitalization" };
+string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "allowlists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out", "rarity-out", "wiktionary", "capitalization" };
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
@@ -53,7 +55,7 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 Dictionary<string, string> args_;
 string? numberbatch, semanticOut, phoneticOut, rarityOut;
 string[] langs;
-string? wordlistDir, lemmaDir, blocklistDir;
+string? wordlistDir, lemmaDir, blocklistDir, allowlistDir;
 var wiktionaryEditions = new List<(string Edition, string Path)>();
 var capitalizationSources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 int top;
@@ -70,6 +72,7 @@ try
     wordlistDir = Get("wordlists");
     lemmaDir = Get("lemmas");
     blocklistDir = Get("blocklists");
+    allowlistDir = Get("allowlists");
     foreach (var entry in Get("wiktionary")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>())
     {
         var eq = entry.IndexOf('=');
@@ -105,6 +108,8 @@ try
         throw new ArgumentException($"--lemmas directory not found: {lemmaDir}");
     if (blocklistDir is not null && !Directory.Exists(blocklistDir))
         throw new ArgumentException($"--blocklists directory not found: {blocklistDir}");
+    if (allowlistDir is not null && !Directory.Exists(allowlistDir))
+        throw new ArgumentException($"--allowlists directory not found: {allowlistDir}");
     foreach (var (edition, file) in wiktionaryEditions)
         if (!File.Exists(file))
             throw new ArgumentException($"--wiktionary file not found for the '{edition}' edition: {file}");
@@ -220,9 +225,30 @@ foreach (var (lang, path) in capitalizationSources)
     Console.WriteLine($"  [{lang}] capitalization check: {names.Count:N0} words running text writes as names, e.g. {string.Join(", ", frequent[lang].Where(names.Contains).Take(25))}");
 }
 
+// 0c. The allowlists: words the checks get wrong, kept whatever they say — Russian рождество
+//     (Christmas) is written capitalized in news, so the capitalization check takes it for a
+//     name. Each list applies to its own language only.
+var allowlists = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+if (allowlistDir is not null)
+    foreach (var lang in langs)
+    {
+        var allowFile = Path.Combine(allowlistDir, $"{lang}.txt");
+        if (!File.Exists(allowFile))
+        {
+            Console.WriteLine($"  [{lang}] no allowlist at {allowFile}");
+            continue;
+        }
+        allowlists[lang] = File.ReadLines(allowFile)
+            .Select(line => line.Trim().ToLowerInvariant())
+            .Where(word => word.Length > 0 && !word.StartsWith('#'))
+            .ToHashSet(StringComparer.Ordinal);
+        Console.WriteLine($"  [{lang}] allowlist: {allowlists[lang].Count:N0} {(allowlists[lang].Count == 1 ? "word" : "words")} kept whatever the checks say");
+    }
+
 bool InDictionary(string lang, string word)
 {
     var lower = word.ToLowerInvariant();
+    if (allowlists.TryGetValue(lang, out var allowed) && allowed.Contains(lower)) return true;
     return (dictionary is null || dictionary[lang].Contains(lower))
         && !(writtenAsNames.TryGetValue(lang, out var names) && names.Contains(lower));
 }
@@ -301,6 +327,11 @@ foreach (var lang in langs)
             }
             blocklists[lang] = vetoed;
             Console.WriteLine($"  [{lang}] blocklist: {vetoed.Count:N0} words vetoed");
+            if (allowlists.TryGetValue(lang, out var allowed) && vetoed.FirstOrDefault(allowed.Contains) is { } both)
+            {
+                Console.Error.WriteLine($"error: '{both}' is on both the {lang} blocklist and the {lang} allowlist — decide which. Nothing was written.");
+                return 1;
+            }
         }
         else
         {
@@ -505,6 +536,7 @@ static void PrintUsage()
             --wordlists src/Data/sources/wordlists \
             --lemmas src/Data/sources/lemmas \
             --blocklists tools/PackBuilder/blocklists \
+            --allowlists tools/PackBuilder/allowlists \
             --top 50000 \
             --numberbatch src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
             --semantic-out src/Data/processed/semantic/{lang}.sempack \
@@ -535,6 +567,9 @@ static void PrintUsage()
                                 missing = inflected forms stay
           --blocklists <dir>    <lang>.txt, one vetoed word per line (# comments) — vetoes
                                 apply to that language only
+          --allowlists <dir>    <lang>.txt, one word per line (# comments) kept whatever the
+                                dictionary and capitalization checks say — for that language
+                                only; a word on both lists is an error
           --wiktionary <e=file,..>  Wiktionary extracts, edition=file (kaikki.org, .jsonl or
                                 .jsonl.gz): a word stays only if the English edition (en=) or
                                 the language's own edition lists it in that language as a real

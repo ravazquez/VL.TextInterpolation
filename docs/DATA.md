@@ -96,6 +96,7 @@ PackBuilder builds one phonetic pack per language with **the same curation as th
       --wordlists src/Data/sources/wordlists \
       --lemmas src/Data/sources/lemmas \
       --blocklists tools/PackBuilder/blocklists \
+      --allowlists tools/PackBuilder/allowlists \
       --top 50000 \
       --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,es=src/Data/sources/ipa-dict/es_ES.txt,fr=src/Data/sources/ipa-dict/fr_FR.txt \
       --wikipron it=src/Data/sources/wikipron/ita_latn_broad.tsv,ru=src/Data/sources/wikipron/rus_cyrl_narrow.tsv,pt=src/Data/sources/wikipron/por_latn_bz_broad.tsv \
@@ -140,6 +141,7 @@ language) reading kept, a nearest-neighbor index per pack:
       --wordlists src/Data/sources/wordlists \
       --lemmas src/Data/sources/lemmas \
       --blocklists tools/PackBuilder/blocklists \
+      --allowlists tools/PackBuilder/allowlists \
       --top 50000 \
       --semantic-out src/Data/processed/semantic/{lang}.sempack
 
@@ -169,6 +171,7 @@ PackBuilder expects, per language (each optional — a missing one is reported);
 - `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).
 
 - `tools/PackBuilder/blocklists/<lang>.txt` — ours, committed: one vetoed word per line (`#` comments) — slurs, subtitle fragments, junk that real journeys surfaced. A veto applies **to that language only**: vetoing English *sotto* leaves Italian *sotto* ("under") alone.
+- `tools/PackBuilder/allowlists/<lang>.txt` — ours, committed: the opposite, one word per line (`#` comments) kept **whatever the dictionary and capitalization checks say** — real words the checks get wrong (Russian *рождество*, Christmas, is written capitalized in news, so it reads as a name). For that language only; a word on both lists is an error.
 
 A missing wordlist keeps all of that language's words; a missing lemma list keeps inflected forms.
 
@@ -184,6 +187,7 @@ word per line, most common first, every line naming its language (`word<TAB>lang
       --langs en,es,de,fr,it,ru,pt \
       --wordlists src/Data/sources/wordlists \
       --blocklists tools/PackBuilder/blocklists \
+      --allowlists tools/PackBuilder/allowlists \
       --rarity-out src/Data/processed/rarity/{lang}.txt
 
 Words are cleaned like everywhere (lowercase, letters only, that language's blocklist) but **not**
@@ -212,7 +216,8 @@ Download into `src/Data/sources/` (gitignored; note the source, date and license
 | dictionary check | the English edition you already have, plus `wiktionary/<lang>/raw-wiktextract-data.jsonl.gz` if kaikki.org publishes the language's own edition | [kaikki.org](https://kaikki.org) |
 | capitalization check (not for languages that capitalize every noun) | `leipzig/<code>_news_<year>_1M.tar.gz` | [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download) |
 
-…and one committed file: `tools/PackBuilder/blocklists/<lang>.txt` (it may start empty). Then
+…and two committed files: `tools/PackBuilder/blocklists/<lang>.txt` and
+`tools/PackBuilder/allowlists/<lang>.txt` (both may start empty). Then
 run PackBuilder with the language in `--langs` and its sources in every flag (`--ipa-dict` or
 `--wikipron`, `--wiktionary <lang>=…`, `--capitalization <lang>=…`), which builds its semantic,
 phonetic and rarity packs.
@@ -264,9 +269,9 @@ same way for every language:
 4. **Look at what stayed.** Run a few journeys and skim the most frequent words. What no check
    can catch is a real word the subtitles mean as another language (English *hora*, a dance — in
    films, Spanish), or a name that is also a capitalized word (*Jesus*). Those go in the
-   language's blocklist. The checks can also remove a real word — Russian *рождество*
-   (Christmas) is written capitalized in news, so it reads as a name; there is no list yet to
-   keep such words, so for now they are lost.
+   language's blocklist. The opposite happens too: a check removes a real word — Russian
+   *рождество* (Christmas) is written capitalized in news, so it reads as a name. Those go in
+   the language's allowlist.
 
 ### Your own word lists
 

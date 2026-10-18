@@ -1,0 +1,4 @@
+# German allowlist — words kept in the German packs whatever the dictionary and
+# capitalization checks say (PackBuilder --allowlists). One word per line.
+
+# (none yet)

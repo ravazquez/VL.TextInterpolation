@@ -1,0 +1,6 @@
+# English allowlist — words kept in the English packs whatever the dictionary and
+# capitalization checks say (PackBuilder --allowlists). One word per line.
+
+# written capitalized in news as names (China, the country), yet words: well done, porcelain
+bravo
+china
