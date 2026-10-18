@@ -43,6 +43,29 @@ public class PhoneticTests
         Assert.True(both.Distance("pain", "pane") < 0.01f);
     }
 
+    public static IEnumerable<object[]> Languages => RealData.Languages.Select(l => new object[] { l });
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Proposals_are_the_truly_nearest_sounds(string lang)
+    {
+        // What a walk steps through: of a word's 24 proposals, how many are among its 24 nearest
+        // by the exact phonetic distance over the whole pack (ties count). Candidates found by
+        // shared letters, capped in alphabetical order, managed two thirds.
+        var space = RealData.LoadPhonetic(lang);
+        var words = RealData.Pronunciations(lang);
+        var soundsOf = words.ToDictionary(w => w.Word, w => w.Sounds, StringComparer.OrdinalIgnoreCase);
+        var found = new double[50];
+        Parallel.For(0, found.Length, q =>
+        {
+            var (word, sounds) = words[q * words.Length / found.Length];
+            float twentyFourth = words.Where(w => w.Word != word)
+                .Select(w => PhoneticDistance.Between(sounds, w.Sounds)).OrderBy(d => d).ElementAt(23);
+            found[q] = space.Propose(word, 24).Count(p => PhoneticDistance.Between(sounds, soundsOf[p]) <= twentyFourth) / 24.0;
+        });
+        Assert.True(found.Average() >= 0.9, $"{lang}: {found.Average():P1} of the proposals are among the 24 nearest sounds");
+    }
+
     [Fact]
     public void A_homograph_is_proposed_once()
     {

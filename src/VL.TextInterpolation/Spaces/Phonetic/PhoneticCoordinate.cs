@@ -15,7 +15,8 @@ namespace VL.TextInterpolation.Spaces;
 /// The features are scaled so that the straight line between two sounds is as long as replacing
 /// one with the other costs in <see cref="PhoneticDistance"/> — fitted once, by least squares, over
 /// every pair of sounds in <see cref="Phonemes.Inventory"/>. So the coordinates and the distance
-/// agree on what is near.
+/// agree on what is near, and the coordinates also find the candidates the distance ranks
+/// (<see cref="PhoneticGraph.FindNeighbors"/>).
 /// </para>
 /// </summary>
 internal static class PhoneticCoordinate

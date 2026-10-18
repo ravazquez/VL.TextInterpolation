@@ -1,25 +1,33 @@
+using System.Buffers;
 using System.Collections.Concurrent;
+using System.Numerics;
+using static VL.TextInterpolation.Spaces.Phonemes;
 
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// The sound-space data: every READING — a (spelling, language, pronunciation) — of the
-/// loaded files, with a bigram index for "which words sound like this one?" queries. A
-/// spelling shared by several languages (en <i>pain</i> /peɪn/, fr <i>pain</i> /pɛ̃/) keeps
-/// every reading; nothing resolves across languages and file order means nothing (readings
-/// are held in one canonical order). Scoring, proposing and coordinates all read the same
-/// readings, so they always agree. Pathfinding belongs to the Navigator.
+/// loaded files, each split into its phonemes and placed at its coordinates, with an index of
+/// which readings share which pair of sounds. A spelling shared by several languages (en
+/// <i>pain</i> /peɪn/, fr <i>pain</i> /pɛ̃/) keeps every reading; nothing resolves across
+/// languages and file order means nothing (readings are held in one canonical order). Scoring,
+/// proposing and coordinates all read the same readings, so they always agree. Pathfinding
+/// belongs to the Navigator.
 /// </summary>
 internal sealed class PhoneticGraph
 {
+    // How many candidates each of the two ways of finding sound-alikes hands to the exact
+    // distance (FindNeighbors): together they hold about 95% of a word's 24 truly nearest.
+    private const int CandidatesPerFinder = 400;
+
     private readonly string[] _words;            // per reading, canonical order
     private readonly string[] _languages;
-    private readonly string[] _ipas;
-    private readonly PhoneticVector[] _vectors;  // per reading: the neighbor pre-filter
+    private readonly Phoneme[][] _sounds;        // per reading: its phonemes
+    private readonly float[][] _coordinates;     // per reading: its coordinates
     private readonly Dictionary<string, int[]> _readingsOf; // spelling → its readings
-    private readonly Dictionary<string, List<int>> _bigramIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _soundIds = new(StringComparer.Ordinal); // phoneme → id (0 = a word's edge)
+    private readonly Dictionary<long, int[]> _readingsWithPair = new(); // pair of sounds → the readings that have it
     private readonly ConcurrentDictionary<string, List<Neighbor>> _neighborCache = new(StringComparer.OrdinalIgnoreCase);
-    private float[][]? _coordinates; // the coordinates, built lazily on first Gradient use
 
     public PhoneticGraph(IEnumerable<(string Word, string Ipa, string Language)> readings)
     {
@@ -35,7 +43,7 @@ internal sealed class PhoneticGraph
         int n = list.Count;
         _words = new string[n];
         _languages = new string[n];
-        _ipas = new string[n];
+        var ipas = new string[n];
         var rows = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < n; i++)
         {
@@ -48,22 +56,29 @@ internal sealed class PhoneticGraph
 
             _words[i] = word;
             _languages[i] = language;
-            _ipas[i] = ipa;
+            ipas[i] = ipa;
             if (!rows.TryGetValue(word, out var r)) rows[word] = r = new List<int>(1);
             r.Add(i);
         }
         _readingsOf = rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray(), StringComparer.OrdinalIgnoreCase);
 
-        _vectors = new PhoneticVector[n];
-        Parallel.For(0, n, i => _vectors[i] = new PhoneticVector(_ipas[i]));
+        _sounds = new Phoneme[n][];
+        _coordinates = new float[n][];
+        Parallel.For(0, n, i =>
+        {
+            _sounds[i] = Split(ipas[i]);
+            _coordinates[i] = PhoneticCoordinate.Of(_sounds[i]);
+        });
 
+        var withPair = new Dictionary<long, List<int>>();
         for (int i = 0; i < n; i++)
-            foreach (var bigram in GetBigrams(_ipas[i]))
+            foreach (var pair in PairsOf(_sounds[i], learn: true))
             {
-                if (!_bigramIndex.TryGetValue(bigram, out var list2))
-                    _bigramIndex[bigram] = list2 = new List<int>();
-                list2.Add(i);
+                if (!withPair.TryGetValue(pair, out var holders)) withPair[pair] = holders = new List<int>();
+                holders.Add(i);
             }
+        foreach (var (pair, holders) in withPair)
+            _readingsWithPair[pair] = holders.ToArray();
     }
 
     /// <summary>One entry per reading (a shared spelling appears once per language), index-aligned with <see cref="CoordinateAt"/>.</summary>
@@ -80,10 +95,10 @@ internal sealed class PhoneticGraph
     /// data lacks, the fallback transcription — so distance, proposals and coordinates are
     /// total, and all three use the same pronunciations.
     /// </summary>
-    private IReadOnlyList<string> PronunciationsOf(string word)
+    private IReadOnlyList<Phoneme[]> PronunciationsOf(string word)
         => _readingsOf.TryGetValue(word, out var rows)
-            ? rows.Select(r => _ipas[r]).ToArray()
-            : new[] { FallbackTranscription.Transcribe(word) };
+            ? rows.Select(r => _sounds[r]).ToArray()
+            : new[] { Split(FallbackTranscription.Transcribe(word)) };
 
     /// <summary>
     /// Phonetic distance (0 = same sound, 1 = far). A spelling with several readings is as
@@ -94,40 +109,32 @@ internal sealed class PhoneticGraph
         if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
             return 0f;
         float best = float.PositiveInfinity;
-        foreach (var ia in PronunciationsOf(a))
-            foreach (var ib in PronunciationsOf(b))
-                best = Math.Min(best, PhoneticDistance.Between(ia, ib));
+        foreach (var sa in PronunciationsOf(a))
+            foreach (var sb in PronunciationsOf(b))
+                best = Math.Min(best, PhoneticDistance.Between(sa, sb));
         return best;
     }
 
-    // ── The coordinates (docs/DESIGN.md §2): sequence-aware feature-bigram coordinates per reading ──
+    // ── The coordinates (docs/DESIGN.md §2): one per reading, see PhoneticCoordinate ──
 
     /// <summary>The coordinate of reading <paramref name="index"/> (see <see cref="PhoneticCoordinate"/>).</summary>
-    public float[] CoordinateAt(int index) => Coordinates[index];
+    public float[] CoordinateAt(int index) => _coordinates[index];
 
     /// <summary>One coordinate per reading; a word the data lacks gets coordinates from its fallback transcription (every word has coordinates).</summary>
     public IReadOnlyList<float[]> CoordinatesOf(string word)
     {
         if (string.IsNullOrWhiteSpace(word)) return Array.Empty<float[]>();
-        if (_readingsOf.TryGetValue(word, out var rows)) return rows.Select(r => Coordinates[r]).ToArray();
+        if (_readingsOf.TryGetValue(word, out var rows)) return rows.Select(r => _coordinates[r]).ToArray();
         return new[] { PhoneticCoordinate.Of(FallbackTranscription.Transcribe(word)) };
     }
 
-    private float[][] Coordinates
-    {
-        get
-        {
-            if (_coordinates is { } ready) return ready;
-            var built = new float[_ipas.Length][];
-            Parallel.For(0, _ipas.Length, i => built[i] = PhoneticCoordinate.Of(_ipas[i]));
-            return _coordinates ??= built; // benign race: identical content, one array wins
-        }
-    }
-
     /// <summary>
-    /// Words that sound like <paramref name="word"/>: bigram candidates per reading, a vector
-    /// pre-filter, then the exact phonetic distance. One result per spelling (a homograph is
-    /// never proposed twice), scored by its best-matching reading; ties keep canonical order.
+    /// Words that sound like <paramref name="word"/>. Two ways of finding candidates, which
+    /// catch different kinds of sound-alike: the readings sharing the most pairs of sounds with
+    /// it (a sound added or dropped: cat → cast), and the readings nearest to it in coordinates
+    /// (a sound replaced by a similar one: cat → cad). The exact phonetic distance then ranks
+    /// them. One result per spelling (a homograph is never proposed twice), scored by its
+    /// best-matching reading; ties keep canonical order.
     /// </summary>
     public List<Neighbor> FindNeighbors(string word, int maxCount = 50, float maxDistance = 0.5f)
     {
@@ -135,39 +142,20 @@ internal sealed class PhoneticGraph
         if (_neighborCache.TryGetValue(cacheKey, out var cached))
             return cached;
 
+        int perFinder = Math.Max(CandidatesPerFinder, 8 * maxCount);
         var best = new Dictionary<string, (float Distance, int Row)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var sourceIpa in PronunciationsOf(word))
+        var coordinates = CoordinatesOf(word);
+        var pronunciations = PronunciationsOf(word);
+        for (int p = 0; p < pronunciations.Count; p++)
         {
-            var sourceVector = new PhoneticVector(sourceIpa);
-            int sourceLen = sourceIpa.Length;
+            var sounds = pronunciations[p];
+            var candidates = new HashSet<int>(SharingMostPairs(sounds, perFinder));
+            candidates.UnionWith(NearestInCoordinates(coordinates[p], perFinder));
 
-            // 1. Bigram candidates with a length filter.
-            var candidates = new HashSet<int>();
-            const int MaxCandidatesPerBigram = 3000;
-            const int MaxTotalCandidates = 1500;
-            foreach (var bigram in GetBigrams(sourceIpa))
-            {
-                if (bigram.Length < 2) continue;
-                if (_bigramIndex.TryGetValue(bigram, out var rows))
-                {
-                    int added = 0;
-                    foreach (int row in rows)
-                    {
-                        if (_words[row].Equals(word, StringComparison.OrdinalIgnoreCase)) continue;
-                        if (Math.Abs(_ipas[row].Length - sourceLen) > sourceLen * 0.5 + 3) continue;
-                        candidates.Add(row);
-                        if (++added >= MaxCandidatesPerBigram) break;
-                    }
-                }
-                if (candidates.Count >= MaxTotalCandidates) break;
-            }
-
-            // 2. Vector pre-filter (generous: 3× the final threshold), 3. exact distance.
-            float vectorThresholdSq = (maxDistance * 3f) * (maxDistance * 3f);
             foreach (int row in candidates)
             {
-                if (PhoneticVector.DistanceSquared(in sourceVector, in _vectors[row]) > vectorThresholdSq) continue;
-                float distance = PhoneticDistance.Between(sourceIpa, _ipas[row]);
+                if (_words[row].Equals(word, StringComparison.OrdinalIgnoreCase)) continue;
+                float distance = PhoneticDistance.Between(sounds, _sounds[row]);
                 if (distance > maxDistance) continue;
 
                 var spelling = _words[row];
@@ -188,14 +176,95 @@ internal sealed class PhoneticGraph
         return result;
     }
 
-    private static HashSet<string> GetBigrams(string ipa)
+    /// <summary>The readings sharing the most pairs of sounds with these; ties go to the closer length, then canonical order.</summary>
+    private List<int> SharingMostPairs(Phoneme[] sounds, int count)
     {
-        var bigrams = new HashSet<string>();
-        var normalized = ipa.Replace("ˈ", "").Replace("ˌ", "").Replace("ː", "").Replace(".", "");
-        for (int i = 0; i < normalized.Length - 1; i++)
-            bigrams.Add(normalized.Substring(i, 2));
-        foreach (char c in normalized)
-            bigrams.Add(c.ToString());
-        return bigrams;
+        var shared = ArrayPool<int>.Shared.Rent(_words.Length);
+        try
+        {
+            Array.Clear(shared, 0, _words.Length);
+            var touched = new List<int>();
+            int most = 0;
+            foreach (var pair in PairsOf(sounds, learn: false))
+                if (_readingsWithPair.TryGetValue(pair, out var holders))
+                    foreach (int row in holders)
+                    {
+                        if (shared[row]++ == 0) touched.Add(row);
+                        most = Math.Max(most, shared[row]);
+                    }
+
+            // Gather by how many pairs are shared, from the most down, until there are enough.
+            var byShared = new List<int>?[most + 1];
+            foreach (int row in touched)
+                (byShared[shared[row]] ??= new List<int>()).Add(row);
+            var chosen = new List<int>(count);
+            for (int s = most; s > 0 && chosen.Count < count; s--)
+            {
+                if (byShared[s] is not { } rows) continue;
+                rows.Sort((x, y) =>
+                {
+                    int c = Math.Abs(_sounds[x].Length - sounds.Length).CompareTo(Math.Abs(_sounds[y].Length - sounds.Length));
+                    return c != 0 ? c : x.CompareTo(y);
+                });
+                chosen.AddRange(rows.Take(count - chosen.Count));
+            }
+            return chosen;
+        }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(shared);
+        }
+    }
+
+    /// <summary>The readings nearest to this coordinate (straight-line distance).</summary>
+    private List<int> NearestInCoordinates(float[] coordinate, int count)
+    {
+        var nearest = new PriorityQueue<int, float>(count + 1); // the farthest kept comes out first
+        for (int row = 0; row < _coordinates.Length; row++)
+        {
+            float d = SquaredDistance(coordinate, _coordinates[row]);
+            if (nearest.Count < count) nearest.Enqueue(row, -d);
+            else if (nearest.TryPeek(out _, out float farthest) && d < -farthest) nearest.EnqueueDequeue(row, -d);
+        }
+        var rows = new List<int>(nearest.Count);
+        while (nearest.Count > 0) rows.Add(nearest.Dequeue());
+        return rows;
+    }
+
+    private static float SquaredDistance(float[] a, float[] b)
+    {
+        var sum = Vector<float>.Zero;
+        int i = 0;
+        for (; i <= a.Length - Vector<float>.Count; i += Vector<float>.Count)
+        {
+            var d = new Vector<float>(a, i) - new Vector<float>(b, i);
+            sum += d * d;
+        }
+        float total = Vector.Sum(sum);
+        for (; i < a.Length; i++) { float d = a[i] - b[i]; total += d * d; }
+        return total;
+    }
+
+    /// <summary>
+    /// A reading's pairs of neighboring sounds, its first and last sound each paired with the
+    /// word's edge (so alliteration and rhyme count). <paramref name="learn"/> gives new sounds
+    /// an id (building the index); otherwise a sound no reading has pairs with nothing.
+    /// </summary>
+    private HashSet<long> PairsOf(Phoneme[] sounds, bool learn)
+    {
+        var pairs = new HashSet<long>();
+        int previous = 0;
+        foreach (var sound in sounds)
+        {
+            if (!_soundIds.TryGetValue(sound.Text, out int id))
+            {
+                if (!learn) { previous = -1; continue; }
+                _soundIds[sound.Text] = id = _soundIds.Count + 1;
+            }
+            if (previous >= 0) pairs.Add(((long)previous << 32) | (uint)id);
+            previous = id;
+        }
+        if (previous >= 0) pairs.Add((long)previous << 32);
+        return pairs;
     }
 }
