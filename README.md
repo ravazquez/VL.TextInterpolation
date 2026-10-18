@@ -86,7 +86,7 @@ crossing  night → atardecer → daytime → weekday → day → día
 
 Reference `src/VL.TextInterpolation/VL.TextInterpolation.csproj` (or the NuGet package once published) and patch:
 
-`Load (Semantic)` (a spread of semantic-pack Paths) / `Load (Phonetic)` (a spread of phonetic-pack Paths) / `Alphabet (Ordinal)` → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built and tested against vvvv gamma 7.4 (VL.Core 2025.7.4, .NET 8); the same build also compiles and passes its tests against the gamma 8.0 previews' VL.Core on .NET 10.
+`Load (Semantic)` (a spread of semantic-pack Paths) / `Load (Phonetic)` (a spread of phonetic-pack Paths) / `Alphabet (Ordinal)` → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built for vvvv gamma 8 (.NET 10, VL.Core 2026.8.0-0127 — a preview, published on vvvv's own package feed, which the repository's `nuget.config` adds).
 
 ## Data
 
