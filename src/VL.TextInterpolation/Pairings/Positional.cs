@@ -12,7 +12,7 @@ namespace VL.TextInterpolation.Pairings;
 public sealed class Positional : IPairing
 {
     /// <inheritdoc />
-    public IReadOnlyList<Track> Pair(IReadOnlyList<string> source, IReadOnlyList<string> target, Navigator navigator)
+    public IReadOnlyList<Pair> Pair(IReadOnlyList<string> source, IReadOnlyList<string> target, Navigator navigator)
         // Leaving a unit unpaired costs more than every pairing together could, so the
         // alignment leaves only the count difference unpaired.
         => Alignment.Pair(source, target, Alignment.Identity, unpairedCost: Math.Min(source.Count, target.Count) + 1.0);

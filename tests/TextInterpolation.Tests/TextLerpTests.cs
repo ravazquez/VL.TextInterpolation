@@ -59,7 +59,7 @@ public class TextLerpTests
     [Fact]
     public void Planning_in_parallel_gives_the_same_lerp_every_time()
     {
-        // Tracks are planned in parallel — the plan must not depend on which thread got there first.
+        // Pairs are planned in parallel — the plan must not depend on which thread got there first.
         const string source = "the cat sat on the mat\nthe big dog ran";
         const string target = "a dog lay by the door\nthe old cat slept";
         var first = new TextLerp(source, target, Nav());

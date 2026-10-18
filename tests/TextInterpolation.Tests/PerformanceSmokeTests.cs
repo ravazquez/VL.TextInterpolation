@@ -15,7 +15,7 @@ namespace VL.TextInterpolation.Tests;
 public class PerformanceSmokeTests
 {
     // The openings of two novels (Dickens, A Tale of Two Cities; Melville, Moby-Dick — public
-    // domain), each in two blocks: plenty of tracks, appears and disappears.
+    // domain), each in two blocks: plenty of pairs, appearing and disappearing words.
     private const string Source =
         "It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of " +
         "foolishness,\n\nit was the epoch of belief, it was the epoch of incredulity, it was the season of Light, " +

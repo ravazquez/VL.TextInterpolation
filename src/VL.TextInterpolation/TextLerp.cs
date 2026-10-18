@@ -8,7 +8,7 @@ namespace VL.TextInterpolation;
 
 /// <summary>
 /// A planned interpolation (lerp) between two texts through a navigator (docs/DESIGN.md §13). The
-/// expensive work — parse structure, tokenize, pair, and find every track's route — happens once
+/// expensive work — parse structure, tokenize, pair, and find every pair's route — happens once
 /// in the constructor (the routes in parallel, one per core); <see cref="Sample"/> only reads
 /// that plan, so animating progress is cheap and real-time. Rebuild a TextLerp when the text or
 /// the navigator changes, not per frame.
@@ -51,8 +51,8 @@ public sealed class TextLerp
     /// Optional anchor elements every traveling pair must pass through, in order (docs/DESIGN.md
     /// §8 — extra anchors on the route): "cat → dog via night" journeys cat…night…dog. Each
     /// waypoint is one element at the navigator's granularity (a word, or a character). Pairs
-    /// that don't travel (identical source and target) stay put; appear/disappear tracks are
-    /// unaffected. Null/empty = direct A→B.
+    /// that don't travel (identical source and target) stay put, and so do units appearing or
+    /// disappearing. Null/empty = direct A→B.
     /// </param>
     public TextLerp(string source, string target, Navigator navigator, IPairing? pairing = null,
         IReadOnlyList<IBehavior>? behaviors = null, IReadOnlyList<string>? waypoints = null)
@@ -70,45 +70,45 @@ public sealed class TextLerp
         var targetBlocks = TextStructure.Parse(Target);
 
         // Pair blocks by their whole text; a mismatched block appears/disappears as a block.
-        var blockTracks = PairStructure(
+        var blockPairs = PairStructure(
             sourceBlocks.Select(b => string.Join('\n', b)).ToArray(),
             targetBlocks.Select(b => string.Join('\n', b)).ToArray());
 
-        var blocks = new List<BlockPlan>(blockTracks.Count);
-        var traveling = new List<TrackPlan>();
+        var blocks = new List<BlockPlan>(blockPairs.Count);
+        var traveling = new List<PairPlan>();
         int elementCount = 0;
-        foreach (var blockTrack in blockTracks)
+        foreach (var blockPair in blockPairs)
         {
-            if (!blockTrack.IsPaired)
+            if (!blockPair.IsPaired)
             {
-                blocks.Add(BlockPlan.Unit(new TrackPlan(blockTrack, blockTrack.Source ?? blockTrack.Target!)));
+                blocks.Add(BlockPlan.Unit(new PairPlan(blockPair, blockPair.Source ?? blockPair.Target!)));
                 elementCount++;
                 continue;
             }
 
             // Pair this block's lines; a mismatched line appears/disappears as a line.
-            var sourceLines = sourceBlocks[blockTrack.SourceIndex];
-            var targetLines = targetBlocks[blockTrack.TargetIndex];
-            var lineTracks = PairStructure(sourceLines, targetLines);
+            var sourceLines = sourceBlocks[blockPair.SourceIndex];
+            var targetLines = targetBlocks[blockPair.TargetIndex];
+            var linePairs = PairStructure(sourceLines, targetLines);
 
-            var lines = new List<LinePlan>(lineTracks.Count);
-            foreach (var lineTrack in lineTracks)
+            var lines = new List<LinePlan>(linePairs.Count);
+            foreach (var linePair in linePairs)
             {
-                if (!lineTrack.IsPaired)
+                if (!linePair.IsPaired)
                 {
-                    lines.Add(LinePlan.Unit(new TrackPlan(lineTrack, lineTrack.Source ?? lineTrack.Target!)));
+                    lines.Add(LinePlan.Unit(new PairPlan(linePair, linePair.Source ?? linePair.Target!)));
                     elementCount++;
                     continue;
                 }
 
                 lines.Add(LinePlan.Paired(PlanLine(
-                    sourceLines[lineTrack.SourceIndex], targetLines[lineTrack.TargetIndex],
+                    sourceLines[linePair.SourceIndex], targetLines[linePair.TargetIndex],
                     navigator, elementPairing, via, traveling, ref elementCount)));
             }
             blocks.Add(BlockPlan.Paired(lines));
         }
 
-        // Find every traveling track's path. Paths do not depend on each other, so they are
+        // Find every traveling pair's path. Paths do not depend on each other, so they are
         // found in parallel (a long text plans on every core), and a route that repeats in the
         // text is found once.
         var found = new ConcurrentDictionary<Route, Lazy<(IReadOnlyList<string>, float[]?)>>(new RouteComparer());
@@ -119,41 +119,41 @@ public sealed class TextLerp
     }
 
     // Tokenize a paired line at the navigator's granularity, pair the elements, and plan each
-    // track; a traveling track's route is collected in <paramref name="traveling"/>, its path
+    // pair; a traveling pair's route is collected in <paramref name="traveling"/>, its path
     // found afterwards. Punctuation is decoration on the word (docs/DESIGN.md §7) — the journey
     // runs on the element, and the decoration switches from source's to target's mid-element.
-    private static List<TrackPlan> PlanLine(string sourceLine, string targetLine, Navigator navigator,
-        IPairing pairing, string[]? via, List<TrackPlan> traveling, ref int elementCount)
+    private static List<PairPlan> PlanLine(string sourceLine, string targetLine, Navigator navigator,
+        IPairing pairing, string[]? via, List<PairPlan> traveling, ref int elementCount)
     {
         var sourceTokens = Tokenize(sourceLine, navigator.Granularity);
         var targetTokens = Tokenize(targetLine, navigator.Granularity);
 
-        var tracks = pairing.Pair(
+        var pairs = pairing.Pair(
             sourceTokens.Select(t => t.Element).ToArray(),
             targetTokens.Select(t => t.Element).ToArray(),
             navigator);
 
-        var plans = new List<TrackPlan>(tracks.Count);
-        foreach (var track in tracks)
+        var plans = new List<PairPlan>(pairs.Count);
+        foreach (var pair in pairs)
         {
-            if (!track.IsPaired)
+            if (!pair.IsPaired)
             {
                 // Appear/disappear: the unit is the full decorated token, revealed/hidden whole.
-                var token = track.Source is not null
-                    ? sourceTokens[track.SourceIndex]
-                    : targetTokens[track.TargetIndex];
+                var token = pair.Source is not null
+                    ? sourceTokens[pair.SourceIndex]
+                    : targetTokens[pair.TargetIndex];
                 string decorated = token.Prefix + token.Element + token.Suffix;
-                plans.Add(new TrackPlan(
-                    new Track(track.Source is not null ? decorated : null,
-                              track.Target is not null ? decorated : null,
-                              track.SourceIndex, track.TargetIndex),
+                plans.Add(new PairPlan(
+                    new Pair(pair.Source is not null ? decorated : null,
+                              pair.Target is not null ? decorated : null,
+                              pair.SourceIndex, pair.TargetIndex),
                     decorated));
             }
             else
             {
-                var src = sourceTokens[track.SourceIndex];
-                var tgt = targetTokens[track.TargetIndex];
-                var plan = new TrackPlan(track, RouteFor(track, via),
+                var src = sourceTokens[pair.SourceIndex];
+                var tgt = targetTokens[pair.TargetIndex];
+                var plan = new PairPlan(pair, RouteFor(pair, via),
                     src.Prefix, src.Suffix, tgt.Prefix, tgt.Suffix);
                 plans.Add(plan);
                 traveling.Add(plan);
@@ -226,7 +226,7 @@ public sealed class TextLerp
 
     // Renders one plan; returns whether it produced content. The owed separator is written
     // first, so hidden elements/lines/blocks never leave stray spaces or newlines behind.
-    private bool Emit(TrackPlan plan, ref int elementIndex, ref string pending,
+    private bool Emit(PairPlan plan, ref int elementIndex, ref string pending,
         System.Text.StringBuilder text, List<Character> characters,
         List<WordLanguage>? wordLanguages, float progress)
     {
@@ -281,16 +281,16 @@ public sealed class TextLerp
 
     // Blocks and lines pair by how alike their texts are; one with no counterpart appears or
     // disappears whole.
-    private static IReadOnlyList<Track> PairStructure(IReadOnlyList<string> source, IReadOnlyList<string> target)
+    private static IReadOnlyList<Pair> PairStructure(IReadOnlyList<string> source, IReadOnlyList<string> target)
         => Alignment.Pair(source, target, (a, b) => TextStructure.NormalizedEditDistance(a, b), unpairedCost: 1.0);
 
     // Waypoints detour only pairs that actually travel — "the"→"the" must not take a
     // round trip through the waypoints while the words around it journey.
-    private static Route RouteFor(Track track, IReadOnlyList<string>? via)
+    private static Route RouteFor(Pair pair, IReadOnlyList<string>? via)
         => via is { Count: > 0 } &&
-           !string.Equals(track.Source, track.Target, StringComparison.OrdinalIgnoreCase)
-            ? Route.Via(track.Source!, via, track.Target!)
-            : Route.Between(track.Source!, track.Target!);
+           !string.Equals(pair.Source, pair.Target, StringComparison.OrdinalIgnoreCase)
+            ? Route.Via(pair.Source!, via, pair.Target!)
+            : Route.Between(pair.Source!, pair.Target!);
 
     private static IReadOnlyList<(string Prefix, string Element, string Suffix)> Tokenize(string line, Granularity granularity)
     {
@@ -314,18 +314,18 @@ public sealed class TextLerp
     private sealed class BlockPlan
     {
         public IReadOnlyList<LinePlan>? Lines { get; private init; }
-        public TrackPlan? UnitPlan { get; private init; }
+        public PairPlan? UnitPlan { get; private init; }
         public static BlockPlan Paired(IReadOnlyList<LinePlan> lines) => new() { Lines = lines };
-        public static BlockPlan Unit(TrackPlan plan) => new() { UnitPlan = plan };
+        public static BlockPlan Unit(PairPlan plan) => new() { UnitPlan = plan };
     }
 
-    /// <summary>A line: either paired (its element tracks) or a unit appearing/disappearing whole.</summary>
+    /// <summary>A line: either paired (its elements' pairs) or a unit appearing/disappearing whole.</summary>
     private sealed class LinePlan
     {
-        public IReadOnlyList<TrackPlan>? Elements { get; private init; }
-        public TrackPlan? UnitPlan { get; private init; }
-        public static LinePlan Paired(IReadOnlyList<TrackPlan> elements) => new() { Elements = elements };
-        public static LinePlan Unit(TrackPlan plan) => new() { UnitPlan = plan };
+        public IReadOnlyList<PairPlan>? Elements { get; private init; }
+        public PairPlan? UnitPlan { get; private init; }
+        public static LinePlan Paired(IReadOnlyList<PairPlan> elements) => new() { Elements = elements };
+        public static LinePlan Unit(PairPlan plan) => new() { UnitPlan = plan };
     }
 
     /// <summary>Two routes are the same when they pass through the same anchors, in order.</summary>
@@ -343,27 +343,27 @@ public sealed class TextLerp
         }
     }
 
-    /// <summary>A track plus its precomputed route — the per-track part of the plan.</summary>
-    private sealed class TrackPlan
+    /// <summary>A pair plus its precomputed route — the per-pair part of the plan.</summary>
+    private sealed class PairPlan
     {
-        private readonly Track _track;
-        private readonly Route? _route;      // a traveling track's route, until Travel finds its path
+        private readonly Pair _pair;
+        private readonly Route? _route;      // a traveling pair's route, until Travel finds its path
         private IReadOnlyList<string> _path;
         private float[]? _arrival;           // cumulative distance fractions; null = uniform
         private readonly string _sourcePrefix = "", _sourceSuffix = "", _targetPrefix = "", _targetSuffix = "";
 
         /// <summary>A unit appearing or disappearing whole: its path is the unit itself.</summary>
-        public TrackPlan(Track track, string unit)
+        public PairPlan(Pair pair, string unit)
         {
-            _track = track;
+            _pair = pair;
             _path = new[] { unit };
         }
 
-        /// <summary>A traveling track: its path is found by <see cref="Travel"/>.</summary>
-        public TrackPlan(Track track, Route route,
+        /// <summary>A traveling pair: its path is found by <see cref="Travel"/>.</summary>
+        public PairPlan(Pair pair, Route route,
             string sourcePrefix, string sourceSuffix, string targetPrefix, string targetSuffix)
         {
-            _track = track;
+            _pair = pair;
             _route = route;
             _path = Array.Empty<string>();
             _sourcePrefix = sourcePrefix;
@@ -373,7 +373,7 @@ public sealed class TextLerp
         }
 
         /// <summary>
-        /// Finds this track's path; called once, while planning, from several threads at once.
+        /// Finds this pair's path; called once, while planning, from several threads at once.
         /// <paramref name="found"/> is shared by the whole plan, so a route is traveled once.
         /// </summary>
         public void Travel(Navigator navigator, ConcurrentDictionary<Route, Lazy<(IReadOnlyList<string>, float[]?)>> found)
@@ -386,33 +386,33 @@ public sealed class TextLerp
             })).Value;
         }
 
-        /// <summary>Index of this track's unit in the source sequence, or -1 (appearing).</summary>
-        public int SourceIndex => _track.SourceIndex;
+        /// <summary>Index of this pair's unit in the source sequence, or -1 (appearing).</summary>
+        public int SourceIndex => _pair.SourceIndex;
 
-        /// <summary>Index of this track's unit in the target sequence, or -1 (disappearing).</summary>
-        public int TargetIndex => _track.TargetIndex;
+        /// <summary>Index of this pair's unit in the target sequence, or -1 (disappearing).</summary>
+        public int TargetIndex => _pair.TargetIndex;
 
         public string Render(float progress, out CharacterOrigin origin, out string element)
         {
-            if (_track.IsAppearing)
+            if (_pair.IsAppearing)
             {
                 origin = CharacterOrigin.Target;
-                element = _track.Target!;
+                element = _pair.Target!;
                 // A partially revealed multi-line unit must not end in a bare newline —
                 // it would collide with the structural separator outside (\n\n\n).
-                return Reveal(_track.Target!, Math.Clamp((progress - 0.5f) * 2f, 0f, 1f)).TrimEnd('\n');
+                return Reveal(_pair.Target!, Math.Clamp((progress - 0.5f) * 2f, 0f, 1f)).TrimEnd('\n');
             }
 
-            if (_track.IsDisappearing)
+            if (_pair.IsDisappearing)
             {
                 origin = CharacterOrigin.Source;
-                element = _track.Source!;
-                return Reveal(_track.Source!, Math.Clamp(1f - progress * 2f, 0f, 1f)).TrimEnd('\n');
+                element = _pair.Source!;
+                return Reveal(_pair.Source!, Math.Clamp(1f - progress * 2f, 0f, 1f)).TrimEnd('\n');
             }
 
             string current = WalkPath(progress);
-            origin = current.Equals(_track.Source, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Source
-                   : current.Equals(_track.Target, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Target
+            origin = current.Equals(_pair.Source, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Source
+                   : current.Equals(_pair.Target, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Target
                    : CharacterOrigin.Invented;
             element = current;
 
@@ -423,7 +423,7 @@ public sealed class TextLerp
                 : _targetPrefix + current + _targetSuffix;
         }
 
-        private int[]? _elementEnds; // computed once per track; Reveal runs per frame
+        private int[]? _elementEnds; // computed once per pair; Reveal runs per frame
 
         private string Reveal(string unit, float fraction)
         {

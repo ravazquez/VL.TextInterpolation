@@ -14,6 +14,6 @@ namespace VL.TextInterpolation.Pairings;
 public sealed class Ordered : IPairing
 {
     /// <inheritdoc />
-    public IReadOnlyList<Track> Pair(IReadOnlyList<string> source, IReadOnlyList<string> target, Navigator navigator)
+    public IReadOnlyList<Pair> Pair(IReadOnlyList<string> source, IReadOnlyList<string> target, Navigator navigator)
         => Alignment.Pair(source, target, Alignment.Identity, unpairedCost: 1.0);
 }
