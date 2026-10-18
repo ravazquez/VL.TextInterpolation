@@ -157,7 +157,10 @@ public sealed class Navigator
 
             foreach (var node in beam)
             {
-                foreach (var candidate in Candidates(node.Head))
+                // Besides the neighbors the spaces propose, the goal itself is always a candidate: a
+                // walk arrives whenever stepping onto it is worth the step, not only when the goal
+                // happens to be among the proposals (the walk would wander, then jump).
+                foreach (var candidate in Candidates(node.Head, node.Parent is null ? null : goal.Target))
                 {
                     if (OnPath(node, candidate))
                         continue;
@@ -176,7 +179,8 @@ public sealed class Navigator
 
                     // Minimum step: skip near-synonyms / inflections (tiny moves) so each waypoint is
                     // a distinct concept — unless the candidate is the goal itself (always allowed).
-                    if (d < _options.MinStep && !goal.IsReached(candidate, Distance))
+                    // A step that does not move at all (homophones: rain → reign) is never one.
+                    if ((d < _options.MinStep || d <= 0f) && !goal.IsReached(candidate, Distance))
                         continue;
 
                     // Step cost grows with the square of the step measured in strides, so many
@@ -460,9 +464,10 @@ public sealed class Navigator
         return best;
     }
 
-    private IEnumerable<string> Candidates(string head)
+    private IEnumerable<string> Candidates(string head, string? target)
     {
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (target is not null) candidates.Add(target);
         foreach (var (space, _) in _spaces)
             foreach (var candidate in space.Propose(head, _options.ProposalsPerStep))
                 candidates.Add(candidate);

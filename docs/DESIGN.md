@@ -67,7 +67,7 @@ path score = Σ step costs + remaining(head, goal)        // + Σ affinity penal
 | **Short stride** | smooth crawl *(default)* | scenic ramble, still arrives |
 | **Long stride** | abrupt beeline | chaotic hopping |
 
-**No leap, graceful arrival:** in Walk the goal is reached only when it surfaces as a real neighbor of a word on the way — stepping from the start straight onto the goal never counts as arriving (a journey passes through at least one word: *cat → pet → dog*, *king → monarch → queen*, not *cat → dog*). Cheapest arrival wins; if none arrives, the closest attempt plus a final jump to the target.
+**Arrival:** besides the neighbors the spaces propose, the goal itself is a candidate from every word on the way, so a walk arrives as soon as stepping onto it is worth the step (sound used to wander its whole step budget, because *dog* is rarely among *dag*'s proposed neighbors) — but never from the start: stepping from the start straight onto the goal never counts as arriving, so a journey passes through at least one word (*cat → pet → dog*, *king → monarch → queen*, not *cat → dog*). A step that does not move at all (homophones in sound: *rain → reign*) is never taken. Cheapest arrival wins; if none arrives, the closest attempt plus a final jump to the target.
 
 ## 4. Affinities — *where it goes* **[decided]**
 

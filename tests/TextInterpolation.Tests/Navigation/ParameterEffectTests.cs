@@ -73,6 +73,22 @@ public class ParameterEffectTests
     }
 
     [Fact]
+    public void A_walk_arrives_without_wandering_and_never_steps_in_place()
+    {
+        // In sound the goal is rarely among a word's proposed neighbors (dog is not among dag's
+        // nearest 24), yet the walk arrives as soon as stepping onto it is worth the step instead
+        // of wandering its whole step budget — and homophones (rain, reign) are no step at all.
+        var sound = RealData.LoadPhonetic("en");
+        foreach (var (from, to) in new[] { ("love", "hate"), ("hand", "foot"), ("rain", "snow"), ("cat", "dog") })
+        {
+            var path = Travel(sound, new NavigatorOptions(), from, to);
+            Assert.True(path.Count <= 12, $"{from} → {to} wandered: {string.Join(" → ", path)}");
+            for (int i = 1; i < path.Count; i++)
+                Assert.True(sound.Distance(path[i - 1], path[i]) > 0f, $"{path[i - 1]} → {path[i]} does not move");
+        }
+    }
+
+    [Fact]
     public void StepBudget_sets_the_gradient_resolution()
     {
         var space = EvenArc(out var w);
