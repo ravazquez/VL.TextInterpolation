@@ -69,6 +69,25 @@ public class DictionaryCheckTests
     }
 
     [Fact]
+    public void Abbreviations_and_pronunciation_spellings_are_no_words_but_contractions_are()
+    {
+        // FBI, DAT and IGT are acronyms, dat and goin pronunciation spellings — no words. German im
+        // (in dem), Spanish muy and Italian buon are shortened words, though Wiktionary tags them
+        // as abbreviations too; and halt or talento are everyday words, whatever "obsolete" tags
+        // the extract puts on them.
+        var english = new HashSet<string>(RealData.LoadSemantic("en").Elements);
+        foreach (var notWord in new[] { "fbi", "dvd", "dat", "igt", "goin" })
+            Assert.DoesNotContain(notWord, english);
+        Assert.Contains("halt", english);
+
+        Assert.Contains("im", RealData.LoadSemantic("de").Elements);
+        Assert.Contains("muy", RealData.LoadSemantic("es").Elements);
+        var italian = new HashSet<string>(RealData.LoadSemantic("it").Elements);
+        Assert.Contains("buon", italian);
+        Assert.Contains("talento", italian);
+    }
+
+    [Fact]
     public void Inflected_forms_are_ranked()
     {
         // A text's words are ranked as written: Russian хорошего, маленькая are forms of

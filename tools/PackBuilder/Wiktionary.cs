@@ -6,7 +6,9 @@ using System.Text.Json;
 /// Reads Wiktionary extracts (kaikki.org's machine-readable Wiktionary editions, one JSON entry
 /// per line; see docs/DATA.md) into the dictionary check: for each requested language, the
 /// words Wiktionary lists in THAT language as a real word — a noun, verb, adjective, … but not
-/// only a proper noun (names: Quinn, Judah) and not only a misspelling — together with the
+/// only a proper noun (names: Quinn, Judah), not only senses that are no word of their own
+/// (a misspelling, a pronunciation spelling like dat for that, an abbreviation), and not an
+/// acronym written in capitals (DAT, IGT) — together with the
 /// inflected forms it lists for them (хорошего, liberi, Hundes, lisons). Every language is
 /// checked against the English edition and against its own edition, so the check is the same for
 /// every language. The English edition, which describes every language with the same care,
@@ -33,6 +35,19 @@ static class Wiktionary
 
     // The edition that vouches for every language; any other vouches for its own language only.
     private const string MultilingualEdition = "en";
+
+    // Sense tags that mark a sense which is no word of its own: misspellings, pronunciation
+    // spellings (dat for that), initialisms and acronyms. Not "obsolete": the extract tags
+    // everyday senses obsolete (halt, to stop; Italian talento; Portuguese mapa).
+    private static readonly string[] NotWordSenses =
+    {
+        "misspelling", "pronunciation-spelling", "initialism", "acronym",
+    };
+
+    // An abbreviation is no word of its own either (lb, mr) — unless it is a word shortened the
+    // way running text writes it: a contraction (im = in dem, au = à le), a shortened form
+    // (muy for mucho, buon for buono) or a clipping. Wiktionary tags all of these "abbreviation".
+    private static readonly string[] ShortenedWords = { "contraction", "apocopic", "clipping", "ellipsis" };
 
     // Form tags that mark something other than an inflected form of the word: other spellings
     // and shortenings (Black Jack for Blackjack, OK for okay, Anne for Ann), scripts, and the
@@ -75,7 +90,7 @@ static class Wiktionary
             using (stream)
                 foreach (var line in Lines(stream))
                 {
-                    var (word, language, partOfSpeech, onlyMisspellings, monthOrWeekday) = ReadEntry(line.Span);
+                    var (word, language, partOfSpeech, noWordSense, monthOrWeekday) = ReadEntry(line.Span);
                     if (word is null || language is null || partOfSpeech is null) continue;
                     if (!words.TryGetValue(language, out var set)) continue;
                     if (!english && (language != edition || (char.IsUpper(word[0]) && !CapitalizeNouns.Contains(language)))) continue;
@@ -89,7 +104,7 @@ static class Wiktionary
                                 if (anyCandidate is null || anyCandidate.Contains(key)) knownToEnglish.Add(key);
 
                     bool isWord = WordPartsOfSpeech.Contains(partOfSpeech) || (partOfSpeech == "name" && monthOrWeekday);
-                    if (!isWord || onlyMisspellings) continue;
+                    if (!isWord || noWordSense || IsCapitals(word)) continue;
                     foreach (var spelling in forms.Prepend(word))
                         foreach (var key in Keys(spelling, language))
                             if ((wanted is null || wanted.Contains(key)) && (english || !knownToEnglish.Contains(key)))
@@ -98,6 +113,10 @@ static class Wiktionary
         }
         return words;
     }
+
+    // An acronym or initialism written in capitals (DAT, IGT): lowercased it would pass for a word.
+    private static bool IsCapitals(string word)
+        => word.Length > 1 && word.Any(char.IsLetter) && word.All(c => !char.IsLetter(c) || char.IsUpper(c));
 
     // How a spelling is looked up: lowercased, without stress marks, and for Russian also with ё
     // written as е.
@@ -162,12 +181,12 @@ static class Wiktionary
     }
 
     // The top-level word, lang_code and pos of one entry, whether every one of its senses is
-    // tagged as a misspelling, and whether it is filed under a language's Months or Days of the
-    // week. Everything else in the (sometimes very large) entry is skipped.
-    private static (string? Word, string? Language, string? PartOfSpeech, bool OnlyMisspellings, bool MonthOrWeekday) ReadEntry(ReadOnlySpan<byte> json)
+    // tagged as no word of its own (NotWordSenses), and whether it is filed under a language's
+    // Months or Days of the week. Everything else in the (sometimes very large) entry is skipped.
+    private static (string? Word, string? Language, string? PartOfSpeech, bool NoWordSense, bool MonthOrWeekday) ReadEntry(ReadOnlySpan<byte> json)
     {
         string? word = null, language = null, partOfSpeech = null;
-        int senses = 0, misspellings = 0;
+        int senses = 0, notWords = 0;
         bool monthOrWeekday = false;
         var reader = new Utf8JsonReader(json);
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return default;
@@ -183,14 +202,20 @@ static class Wiktionary
                 while (reader.Read() && reader.TokenType == JsonTokenType.StartObject)
                 {
                     senses++;
-                    bool misspelling = false;
+                    bool notWord = false, abbreviation = false, shortened = false;
                     while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
                     {
                         if (reader.ValueTextEquals("tags"u8))
                         {
                             reader.Read(); // [
                             while (reader.Read() && reader.TokenType == JsonTokenType.String)
-                                if (reader.ValueTextEquals("misspelling"u8)) misspelling = true;
+                            {
+                                foreach (var tag in NotWordSenses)
+                                    if (reader.ValueTextEquals(tag)) notWord = true;
+                                foreach (var tag in ShortenedWords)
+                                    if (reader.ValueTextEquals(tag)) shortened = true;
+                                if (reader.ValueTextEquals("abbreviation"u8)) abbreviation = true;
+                            }
                         }
                         else
                         {
@@ -198,7 +223,7 @@ static class Wiktionary
                             reader.Skip();
                         }
                     }
-                    if (misspelling) misspellings++;
+                    if (notWord || (abbreviation && !shortened)) notWords++;
                 }
             }
             else if (reader.ValueTextEquals("categories"u8))
@@ -218,7 +243,7 @@ static class Wiktionary
                 reader.Skip();
             }
         }
-        return (word, language, partOfSpeech, senses > 0 && misspellings == senses, monthOrWeekday);
+        return (word, language, partOfSpeech, senses > 0 && notWords == senses, monthOrWeekday);
     }
 
     // Splits the stream into lines as raw UTF-8 bytes (entries can be hundreds of kilobytes).

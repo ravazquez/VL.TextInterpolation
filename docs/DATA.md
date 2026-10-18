@@ -9,7 +9,11 @@ everyday speech, bad at telling whether something is a word of that language at 
 names (*quinn*) and other languages' lines (*hora* in an English film) are frequent too. So
 PackBuilder checks every word against Wiktionary first: **a word stays in a language only if
 Wiktionary lists it in that language as a real word or as one of a real word's inflected forms**
-— a noun, verb, adjective, … — not only as a proper noun (a name) and not only as a misspelling.
+— a noun, verb, adjective, … — not only as a proper noun (a name), not only in senses that are no
+word of their own (a misspelling, a pronunciation spelling like *dat* for *that*, an
+abbreviation like *lb*), and not as an acronym written in capitals (*DAT*, *IGT*). Contractions and shortened forms are words — German *im* (*in dem*), French *au*, Spanish
+*muy*, Italian *buon* — though Wiktionary tags them as abbreviations too.
+Archaic senses count — poems still say *thee* and *thy*.
 *Rose*, *will* and *grace* stay (they are also ordinary words); *quinn* and *judah* go. Months and
 weekdays are the one exception: English capitalizes them, so Wiktionary files *April* and *Monday*
 as proper nouns, but they are everyday words (Spanish *abril* and *lunes* are plain nouns) — a
