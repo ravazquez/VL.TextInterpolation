@@ -33,14 +33,16 @@ using VL.TextInterpolation.Spaces;
 //   --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,de=src/Data/sources/wiktionary/de/raw-wiktextract-data.jsonl.gz,...
 // keeps a word in a language only if the English edition or the language's own edition lists it
 // there as a real word or one of its inflected forms (not only a name, not only a misspelling) —
-// for every pack.
+// for every pack. With it, the capitalization check: --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,...
+// takes a word running text almost always writes capitalized for a name (john, mike), unless
+// its capitalized spelling is a word in its own right (Christmas, English, August).
 //
 // Per-language curation files (each optional; a missing one is reported):
 //   wordlists/<lang>_50k.txt         frequency-ranked "word count" lines (hermitdave/FrequencyWords)
 //   lemmas/lemmatization-<lang>.txt  "lemma<TAB>form" lines (michmech/lemmatization-lists)
 //   blocklists/<lang>.txt            one vetoed word per line, # comments (ours, committed)
 
-string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out", "rarity-out", "wiktionary" };
+string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out", "rarity-out", "wiktionary", "capitalization" };
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
@@ -53,6 +55,7 @@ string? numberbatch, semanticOut, phoneticOut, rarityOut;
 string[] langs;
 string? wordlistDir, lemmaDir, blocklistDir;
 var wiktionaryEditions = new List<(string Edition, string Path)>();
+var capitalizationSources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 int top;
 var phoneticSources = new Dictionary<string, (string Format, string Path)>(StringComparer.OrdinalIgnoreCase);
 try
@@ -106,6 +109,25 @@ try
         if (!File.Exists(file))
             throw new ArgumentException($"--wiktionary file not found for the '{edition}' edition: {file}");
 
+    foreach (var entry in Get("capitalization")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>())
+    {
+        var eq = entry.IndexOf('=');
+        if (eq <= 0 || eq == entry.Length - 1)
+            throw new ArgumentException($"--capitalization entries are lang=path (a Leipzig corpus archive, e.g. en=.../eng_news_2023_1M.tar.gz), got '{entry}'");
+        var (lang, path) = (entry[..eq].Trim(), entry[(eq + 1)..].Trim());
+        if (!langs.Contains(lang, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException($"--capitalization names '{lang}', which is not in --langs");
+        if (Writing.CapitalizesNouns(lang))
+            throw new ArgumentException($"--capitalization names '{lang}', which capitalizes every noun — a capital letter tells nothing there");
+        if (!File.Exists(path))
+            throw new ArgumentException($"--capitalization file not found for '{lang}': {path}");
+        capitalizationSources[lang] = path;
+    }
+    if (capitalizationSources.Count > 0 && wiktionaryEditions.Count == 0)
+        throw new ArgumentException("--capitalization needs --wiktionary: the words Wiktionary lists capitalized (Christmas, English) are what keeps them from being taken for names");
+    if (capitalizationSources.Count > 0 && wordlistDir is null)
+        throw new ArgumentException("--capitalization checks the frequency lists' words: give --wordlists too");
+
     // Pronunciation sources: exactly one per requested language, each in its own format.
     foreach (var format in new[] { "ipa-dict", "wikipron" })
     {
@@ -145,18 +167,22 @@ var sw = Stopwatch.StartNew();
 //    Judah), not only as a misspelling. The frequency lists then only RANK words; they never
 //    decide what a word is. Only the frequency lists' words are looked up (the inflection tables
 //    alone run to millions of forms).
+var frequent = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase); // each frequency list's words, most frequent first
+foreach (var lang in langs)
+    if (wordlistDir is not null && Path.Combine(wordlistDir, $"{lang}_50k.txt") is var freqFile && File.Exists(freqFile))
+        frequent[lang] = File.ReadLines(freqFile)
+            .Select(line => (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "").ToLowerInvariant())
+            .Where(IsWord)
+            .Distinct()
+            .ToList();
+var frequentWords = frequent.ToDictionary(kv => kv.Key, kv => kv.Value.ToHashSet(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+
 Dictionary<string, HashSet<string>>? dictionary = null;
+Dictionary<string, HashSet<string>>? capitalizedWords = null;
 if (wiktionaryEditions.Count > 0)
 {
-    var candidates = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-    foreach (var lang in langs)
-        if (wordlistDir is not null && Path.Combine(wordlistDir, $"{lang}_50k.txt") is var freqFile && File.Exists(freqFile))
-            candidates[lang] = File.ReadLines(freqFile)
-                .Select(line => (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "").ToLowerInvariant())
-                .Where(IsWord)
-                .ToHashSet(StringComparer.Ordinal);
     Console.WriteLine($"reading the dictionary check from the Wiktionary editions [{string.Join(", ", wiktionaryEditions.Select(e => e.Edition))}] ...");
-    dictionary = Wiktionary.ReadWords(wiktionaryEditions, langs, candidates);
+    (dictionary, capitalizedWords) = Wiktionary.ReadWords(wiktionaryEditions, langs, frequentWords);
     Console.WriteLine($"  {string.Join(", ", langs.Select(l => $"{l}:{dictionary[l].Count:N0}"))} words in {sw.Elapsed.TotalSeconds:F0}s");
     var noWords = langs.Where(l => dictionary[l].Count == 0).ToArray();
     if (noWords.Length > 0)
@@ -169,7 +195,37 @@ else
 {
     Console.WriteLine("  no --wiktionary: words are not checked against a dictionary (names and other languages' words can slip in)");
 }
-bool InDictionary(string lang, string word) => dictionary is null || dictionary[lang].Contains(word.ToLowerInvariant());
+
+// 0b. The capitalization check: running text writes names capitalized almost always — in a
+//     million news sentences, john is lowercase 0.06% of the time, mike 0.4% — while words have a
+//     lowercase life of their own, even surnames that are words (Portuguese machado, an axe: 2.8%).
+//     A word that running text writes in lowercase less than 0.5% of the time (seen at least 50
+//     times; fewer is too little to judge) is taken for a name — unless its capitalized spelling
+//     is a word in its own right (Christmas, English, Monday; see Wiktionary.ReadWords). This
+//     catches the names behind a rare dictionary word: john (a toilet), tom (a male cat), mike (a
+//     microphone). Not for languages that capitalize every noun.
+const double LowercaseShare = 0.005;
+const long Sightings = 50;
+var writtenAsNames = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+foreach (var (lang, path) in capitalizationSources)
+{
+    if (!frequentWords.TryGetValue(lang, out var words)) continue;
+    Console.WriteLine($"  [{lang}] reading how running text writes each word, from {path} ...");
+    var counts = Capitalization.Read(path, words);
+    var names = new HashSet<string>(StringComparer.Ordinal);
+    foreach (var (word, (lowercase, capitalized)) in counts)
+        if (lowercase + capitalized >= Sightings && lowercase < LowercaseShare * (lowercase + capitalized) && !capitalizedWords![lang].Contains(word))
+            names.Add(word);
+    writtenAsNames[lang] = names;
+    Console.WriteLine($"  [{lang}] capitalization check: {names.Count:N0} words running text writes as names, e.g. {string.Join(", ", frequent[lang].Where(names.Contains).Take(25))}");
+}
+
+bool InDictionary(string lang, string word)
+{
+    var lower = word.ToLowerInvariant();
+    return (dictionary is null || dictionary[lang].Contains(lower))
+        && !(writtenAsNames.TryGetValue(lang, out var names) && names.Contains(lower));
+}
 
 // 1. Per-language curation: allowlist (top-N frequent minus inflected forms) and blocklist.
 Dictionary<string, ISet<string>>? allowlists = wordlistDir is null ? null : new(StringComparer.OrdinalIgnoreCase);
@@ -484,6 +540,11 @@ static void PrintUsage()
                                 the language's own edition lists it in that language as a real
                                 word or one of its inflected forms — not only a name, not only
                                 a misspelling
+          --capitalization <l=file,..>  Leipzig corpus archives, lang=file (.tar.gz as published):
+                                a word running text writes in lowercase less than 0.5% of the
+                                time is taken for a name, unless its capitalized spelling is a
+                                word in its own right (Christmas, English). Needs --wiktionary;
+                                not for German
           --top <n>             frequency cut per language (default 50000). NOTE: capped by the
                                 wordlist file's own length — a _50k list caps the cut at ~50k.
         """);

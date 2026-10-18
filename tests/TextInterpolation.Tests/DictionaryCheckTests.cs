@@ -37,6 +37,39 @@ public class DictionaryCheckTests
         }
     }
 
+    public static IEnumerable<object[]> NamesBehindWords => new[]
+    {
+        new object[] { "en", new[] { "john", "tom", "mike", "henry" }, new[] { "jack", "frank", "bill", "christmas", "english", "august" } },
+        new object[] { "es", new[] { "jorge", "fernando", "carmen" }, new[] { "moreno", "rosa", "blanco", "león" } },
+        new object[] { "fr", new[] { "guillaume", "olivier", "catherine" }, new[] { "pierre", "rose", "blanc" } },
+        new object[] { "it", new[] { "francesco", "luigi", "lucia" }, new[] { "bianco", "leone" } },
+        new object[] { "ru", new[] { "максим", "евгений" }, new[] { "вера", "роза", "надежда" } },
+        new object[] { "pt", new[] { "joão", "francisco", "juliana" }, new[] { "machado", "rosa" } },
+    };
+
+    [Theory]
+    [MemberData(nameof(NamesBehindWords))]
+    public void Names_behind_a_dictionary_word_leave_by_how_text_writes_them(string lang, string[] names, string[] words)
+    {
+        // Wiktionary has john (a toilet), tom (a male cat), henry (a unit of inductance), but
+        // running text writes them capitalized almost always: they are names. Words that are
+        // also names stay — they have a lowercase life of their own (jack, frank, Portuguese machado,
+        // an axe) or a capitalized spelling that is a word in its own right (Christmas, English,
+        // August). German, which capitalizes every noun, is not checked this way.
+        var meaning = new HashSet<string>(RealData.LoadSemantic(lang).Elements);
+        var sound = new HashSet<string>(RealData.LoadPhonetic(lang).Elements);
+        foreach (var name in names)
+        {
+            Assert.DoesNotContain(name, meaning);
+            Assert.DoesNotContain(name, sound);
+        }
+        foreach (var word in words)
+        {
+            Assert.Contains(word, meaning);
+            Assert.Contains(word, sound);
+        }
+    }
+
     [Fact]
     public void Another_languages_words_leave_a_language()
     {

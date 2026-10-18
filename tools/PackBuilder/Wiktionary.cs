@@ -58,10 +58,6 @@ static class Wiktionary
         "romanization", "transliteration", "canonical", "table-tags", "inflection-template", "class",
     };
 
-    // The languages that write every noun capitalized. Elsewhere a capitalized headword is a name,
-    // which is how the Russian and Portuguese editions file names: as plain nouns (Джон, Maria).
-    private static readonly HashSet<string> CapitalizeNouns = new(StringComparer.Ordinal) { "de" };
-
     /// <param name="editions">The Wiktionary extracts (.jsonl or .jsonl.gz), each with its edition's language.</param>
     /// <param name="languages">The languages to collect words for.</param>
     /// <param name="candidates">
@@ -69,10 +65,22 @@ static class Wiktionary
     /// since an edition's inflection tables run to millions of forms. A language without an entry
     /// keeps every word.
     /// </param>
-    public static Dictionary<string, HashSet<string>> ReadWords(IReadOnlyList<(string Edition, string Path)> editions,
+    /// <returns>
+    /// Per language, its words; and, of those, the words whose capitalized spelling is a word in
+    /// its own right — so running text writing them capitalized does not make them names: listed
+    /// capitalized as an adjective or verb (English, French, Christmas) or as a month or weekday
+    /// (August, beside the lowercase august, majestic), or capitalized with no lowercase entry at
+    /// all (Monday). A capitalized noun sense alone does not count: names have
+    /// those (Charlie, a code word; Tom, a two-dollar bill), next to a lowercase word (charlie, tom).
+    /// </returns>
+    public static (Dictionary<string, HashSet<string>> Words, Dictionary<string, HashSet<string>> Capitalized) ReadWords(
+        IReadOnlyList<(string Edition, string Path)> editions,
         IReadOnlyCollection<string> languages, IReadOnlyDictionary<string, HashSet<string>> candidates)
     {
         var words = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var capitalizedAsWords = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var capitalizedOnly = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var lowercase = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
 
         // Every spelling the English edition lists in these languages — as a word, a form, a name
         // or a misspelling. It decides those; another edition only adds what it does not know.
@@ -93,7 +101,10 @@ static class Wiktionary
                     var (word, language, partOfSpeech, noWordSense, monthOrWeekday) = ReadEntry(line.Span);
                     if (word is null || language is null || partOfSpeech is null) continue;
                     if (!words.TryGetValue(language, out var set)) continue;
-                    if (!english && (language != edition || (char.IsUpper(word[0]) && !CapitalizeNouns.Contains(language)))) continue;
+                    // A native edition files names as plain nouns (the Russian edition's Джон, the
+                    // Portuguese edition's Maria): there a capitalized headword is a name, unless its
+                    // language capitalizes every noun.
+                    if (!english && (language != edition || (char.IsUpper(word[0]) && !Writing.CapitalizesNouns(language)))) continue;
 
                     var wanted = candidates.TryGetValue(language, out var c) ? c : null;
                     // An expression's table (John Doe, London Eye) holds no words of its own.
@@ -109,9 +120,20 @@ static class Wiktionary
                         foreach (var key in Keys(spelling, language))
                             if ((wanted is null || wanted.Contains(key)) && (english || !knownToEnglish.Contains(key)))
                                 set.Add(key);
+                    foreach (var key in Keys(word, language))
+                    {
+                        if (wanted is not null && !wanted.Contains(key)) continue;
+                        if (!char.IsUpper(word[0])) lowercase[language].Add(key);
+                        else if (partOfSpeech is "adj" or "verb" || monthOrWeekday) capitalizedAsWords[language].Add(key);
+                        else capitalizedOnly[language].Add(key);
+                    }
                 }
         }
-        return words;
+        var capitalized = languages.ToDictionary(
+            l => l,
+            l => capitalizedAsWords[l].Union(capitalizedOnly[l].Where(key => !lowercase[l].Contains(key))).ToHashSet(StringComparer.Ordinal),
+            StringComparer.OrdinalIgnoreCase);
+        return (words, capitalized);
     }
 
     // An acronym or initialism written in capitals (DAT, IGT): lowercased it would pass for a word.

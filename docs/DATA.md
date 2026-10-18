@@ -1,6 +1,6 @@
 # External data
 
-The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus the **frequency and lemma lists** that curate the vocabulary of both. `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
+The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
 
 ## The dictionary check (Wiktionary)
 
@@ -45,6 +45,33 @@ It applies to every pack the run builds (semantic, phonetic, rarity). Words are 
 *хоро́шего*), Russian with ё read as е too. A spelling the subtitles mean in another language can
 still pass when it is also a word here: *hora* and *gato* stay English (Wiktionary lists both as
 English nouns) — the blocklists are for those.
+
+## The capitalization check (Leipzig)
+
+Wiktionary has an ordinary lowercase word for most names: *john* is a toilet, *tom* a male cat,
+*mike* a microphone, *henry* a unit of inductance. The dictionary is right, but nobody means those
+in a film. What tells them apart is how people write them: **running text writes names
+capitalized almost always** — in a million news sentences, *john* is lowercase 0.06% of the time,
+*mike* 0.4% — **while words have a lowercase life of their own**, even surnames that are words
+(Portuguese *machado*, an axe: 2.8%; Spanish *moreno*: 2.3%). So a word that running text writes
+in lowercase less than 0.5% of the time (seen at least 50 times — fewer is too little to judge)
+is taken for a name, unless its capitalized spelling is a word in its own right: Wiktionary lists
+it capitalized as an adjective or verb (*English*, *Christmas*) or as a month or weekday
+(*August*, beside the lowercase *august*, majestic), or it has no lowercase entry at all
+(*Monday*). A capitalized noun sense alone does not count — names have those (*Charlie*, a
+code word; *Tom*, a two-dollar bill) next to their lowercase dictionary twin (*charlie*, *tom*).
+
+Source: the [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download)'s news
+corpora (1M sentences of 2023 per language, `sources/leipzig/<code>_news_2023_1M.tar.gz`, read
+as published; only each archive's case-keeping word list is used). License: CC BY — credit the
+Leipzig Corpora Collection. Give one per language, with the dictionary check:
+
+    --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=src/Data/sources/leipzig/spa_news_2023_1M.tar.gz,fr=src/Data/sources/leipzig/fra_news_2023_1M.tar.gz,it=src/Data/sources/leipzig/ita_news_2023_1M.tar.gz,ru=src/Data/sources/leipzig/rus_news_2023_1M.tar.gz,pt=src/Data/sources/leipzig/por_news_2023_1M.tar.gz
+
+German has none: it capitalizes every noun, so a capital letter tells nothing there (and the
+German edition files its names as names). A name Wiktionary also lists capitalized as a word —
+*Jesus* ("the Christian savior"), *Santa* ("someone dressed up as Santa") — cannot be told from
+*Christmas* by any rule: those are decisions, kept in the blocklists.
 
 ## Phonetic packs
 
@@ -183,10 +210,12 @@ Download into `src/Data/sources/` (gitignored; note the source, date and license
 | pronunciations | `ipa-dict/…` or `wikipron/…` | [ipa-dict](https://github.com/open-dict-data/ipa-dict), else [WikiPron](https://github.com/CUNY-CL/wikipron) — whichever has the basic words |
 | meaning | nothing new, if Numberbatch covers the language (~78 do) | the Numberbatch file you already have |
 | dictionary check | the English edition you already have, plus `wiktionary/<lang>/raw-wiktextract-data.jsonl.gz` if kaikki.org publishes the language's own edition | [kaikki.org](https://kaikki.org) |
+| capitalization check (not for languages that capitalize every noun) | `leipzig/<code>_news_<year>_1M.tar.gz` | [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download) |
 
 …and one committed file: `tools/PackBuilder/blocklists/<lang>.txt` (it may start empty). Then
 run PackBuilder with the language in `--langs` and its sources in every flag (`--ipa-dict` or
-`--wikipron`, `--wiktionary <lang>=…`), which builds its semantic, phonetic and rarity packs.
+`--wikipron`, `--wiktionary <lang>=…`, `--capitalization <lang>=…`), which builds its semantic,
+phonetic and rarity packs.
 
 ### 2. What the code knows about each language
 
@@ -201,9 +230,11 @@ A few facts about a language's writing live in code, because the engines need th
 - **its letter-to-sound rules** — `Spaces/Phonetic/FallbackTranscription.cs` (how a word with no
   pronunciation is still heard), and, for sounds the engine does not know yet, their features in
   `Spaces/Phonetic/PhoneticDistance.cs`;
-- **for the dictionary check** — `tools/PackBuilder/Wiktionary.cs`: a language that writes every
-  noun capitalized (German) belongs in `CapitalizeNouns`; a letter that everyday writing leaves out
-  (Russian *ё*, written *е*) is folded there and in the phonetic stage of `tools/PackBuilder/Program.cs`.
+- **for the checks** — `tools/PackBuilder/Writing.cs`: a language that writes every noun
+  capitalized (German) is listed there — its own edition's capitalized headwords are nouns, and
+  the capitalization check does not run for it; a letter that everyday writing leaves out
+  (Russian *ё*, written *е*) is folded in `tools/PackBuilder/Wiktionary.cs` and in the phonetic
+  stage of `tools/PackBuilder/Program.cs`.
 
 ### 3. The tests
 
@@ -214,7 +245,8 @@ that look like their base — and they **fail** until it has everything. Never s
 
 ### Names, in a language you add
 
-The dictionary check keeps names out of every pack it builds, the same way for every language:
+The dictionary check and the capitalization check keep names out of every pack they build, the
+same way for every language:
 
 1. **Give it the editions.** Always `--wiktionary en=…`; add `<lang>=…` when the language's own
    edition exists — it adds the words the English edition does not know (compounds,
@@ -223,12 +255,18 @@ The dictionary check keeps names out of every pack it builds, the same way for e
 2. **Read PackBuilder's report.** Each language prints `dictionary check: N frequent non-words
    left out, e.g. …` — these should be names, other languages' words and fragments (*michael,
    london, the, didn*). Real words there mean the check is missing something: usually the
-   language's own edition, or a language that capitalizes its nouns but is not in
-   `CapitalizeNouns` (its own edition's nouns are then taken for names).
-3. **Look at what stayed.** Run a few journeys and skim the most frequent words. What a
-   dictionary cannot catch is a real word that the subtitles mean as a name or as another
-   language: English *hora* (a dance) and *zheng* (a zither) are in the dictionary, but films
-   mean the Spanish word and the surname. Those go in the language's blocklist.
+   language's own edition, or a language that capitalizes its nouns but is not listed in
+   `Writing.cs` (its own edition's nouns are then taken for names).
+3. **Give it running text.** `--capitalization <lang>=…` with a Leipzig corpus of the language
+   (unless it capitalizes every noun) catches the names behind a rare dictionary word (*john*, a
+   toilet). Its report line, `capitalization check: N words running text writes as names, e.g. …`,
+   should list names.
+4. **Look at what stayed.** Run a few journeys and skim the most frequent words. What no check
+   can catch is a real word the subtitles mean as another language (English *hora*, a dance — in
+   films, Spanish), or a name that is also a capitalized word (*Jesus*). Those go in the
+   language's blocklist. The checks can also remove a real word — Russian *рождество*
+   (Christmas) is written capitalized in news, so it reads as a name; there is no list yet to
+   keep such words, so for now they are lost.
 
 ### Your own word lists
 

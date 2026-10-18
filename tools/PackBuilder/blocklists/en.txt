@@ -19,3 +19,8 @@ nite
 
 # derivational clutter (waypoints that read as noise, not concepts)
 hotties
+
+# names Wiktionary also lists as nouns ("the Christian savior", "someone dressed up as Santa"):
+# no rule can tell them from Christmas, which stays a word — a decision, recorded here
+jesus
+santa
