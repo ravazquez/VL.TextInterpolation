@@ -5,7 +5,8 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// The sound inventory (Phonemes) and the distance built on it: every sound the real packs
-/// write is known, and replacing one sound with another costs what their articulation says.
+/// write is known, replacing one sound with another costs what their articulation says, and the
+/// coordinates are scaled to agree with those costs.
 /// </summary>
 public class PhonemeTests
 {
@@ -74,5 +75,62 @@ public class PhonemeTests
         Assert.Same(combined, precomposed);
         Assert.True(precomposed.Nasal);
         Assert.Equal(0f, PhoneticDistance.Between($"m{oneLetter}j", $"m{withTilde}j")); // pt mãe
+    }
+
+    [Fact]
+    public void Single_sounds_sit_as_far_apart_as_replacing_one_with_the_other_costs()
+    {
+        // The coordinates' scale is fitted to the substitution costs: over every pair of sounds
+        // in the inventory, the straight line between their coordinates ranks pairs the way the
+        // costs do. (Unscaled features rank them at 0.6: place and voicing outweigh the
+        // consonant/vowel divide.)
+        var sounds = Phonemes.Inventory;
+        var coordinates = sounds.Select(s => PhoneticCoordinate.Of(new[] { s })).ToArray();
+        var costs = new List<float>();
+        var lines = new List<float>();
+        for (int i = 0; i < sounds.Count; i++)
+            for (int j = i + 1; j < sounds.Count; j++)
+            {
+                costs.Add(PhoneticDistance.SubstitutionCost(sounds[i], sounds[j]));
+                lines.Add(Straight(coordinates[i], coordinates[j]));
+            }
+        double agreement = Spearman(costs, lines);
+        Assert.True(agreement >= 0.75, $"rank agreement {agreement:F3} over {costs.Count} pairs of sounds");
+    }
+
+    private static float Straight(float[] a, float[] b)
+    {
+        float sum = 0;
+        for (int i = 0; i < a.Length; i++) { float d = a[i] - b[i]; sum += d * d; }
+        return MathF.Sqrt(sum);
+    }
+
+    /// <summary>Spearman rank correlation: 1 = the same order, 0 = unrelated.</summary>
+    internal static double Spearman(IReadOnlyList<float> x, IReadOnlyList<float> y)
+    {
+        var rx = Ranks(x);
+        var ry = Ranks(y);
+        double mx = rx.Average(), my = ry.Average(), sxy = 0, sxx = 0, syy = 0;
+        for (int i = 0; i < rx.Length; i++)
+        {
+            sxy += (rx[i] - mx) * (ry[i] - my);
+            sxx += (rx[i] - mx) * (rx[i] - mx);
+            syy += (ry[i] - my) * (ry[i] - my);
+        }
+        return sxy / Math.Sqrt(sxx * syy);
+    }
+
+    private static double[] Ranks(IReadOnlyList<float> values)
+    {
+        var order = Enumerable.Range(0, values.Count).OrderBy(i => values[i]).ToArray();
+        var ranks = new double[values.Count];
+        for (int i = 0; i < order.Length;)
+        {
+            int j = i;
+            while (j + 1 < order.Length && values[order[j + 1]] == values[order[i]]) j++;
+            for (int k = i; k <= j; k++) ranks[order[k]] = (i + j) / 2.0; // ties share their average rank
+            i = j + 1;
+        }
+        return ranks;
     }
 }

@@ -11,8 +11,9 @@ namespace VL.TextInterpolation.Spaces;
 /// order means nothing, and <see cref="LanguagesOf"/> reports each word's full set of
 /// languages. <see cref="Distance"/>, <see cref="Propose"/> and the coordinates read the same
 /// readings, so a proposed neighbor is always scored by the pronunciations that proposed it.
-/// A coordinate space (<see cref="ICoordinateSpace"/>): every reading has a phonetic-feature
-/// coordinate, so <see cref="TravelMode.Gradient"/> follows the line through SOUND. Words the
+/// A coordinate space (<see cref="ICoordinateSpace"/>): every reading has coordinates — its
+/// sounds' features along the word, scaled to agree with the distance — so
+/// <see cref="TravelMode.Gradient"/> follows the line through SOUND, a sound or two at a time. Words the
 /// data lacks are scored and placed by a letter-to-sound fallback (every word has coordinates),
 /// but only loaded words are ever proposed. Siblings: <see cref="Orthographic"/> (spelling),
 /// <see cref="Visual"/> (look), <see cref="Semantic"/> (meaning).

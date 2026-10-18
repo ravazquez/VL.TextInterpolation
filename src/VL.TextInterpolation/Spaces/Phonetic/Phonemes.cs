@@ -6,7 +6,9 @@ namespace VL.TextInterpolation.Spaces;
 /// diacritics stay with it — and describes each by its articulatory features: a consonant by
 /// where and how it is made and whether it is voiced, a vowel by how high, how far back and how
 /// rounded it is, and both by their secondary marks (palatalized, labialized, nasal, long,
-/// r-colored). The distance (<see cref="PhoneticDistance"/>) reads phonemes through it.
+/// r-colored). The distance (<see cref="PhoneticDistance"/>) and the coordinates
+/// (<see cref="PhoneticCoordinate"/>) both read phonemes through it, so they agree on what every
+/// sound is.
 /// </summary>
 internal static class Phonemes
 {

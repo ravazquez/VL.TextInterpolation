@@ -1,116 +1,128 @@
+using static VL.TextInterpolation.Spaces.Phonemes;
+
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// The sequence-aware phonetic coordinate (docs/DESIGN.md §2, §15): each adjacent phoneme
-/// pair becomes an interleaved feature bigram — the first phoneme's features land in the
-/// even slots, the second's in the odd slots — summed over the word and normalized. Order
-/// lives in the interleaving (/naɪt/ and /daɪn/ share sounds but not bigrams), rhyme and
-/// alliteration surface as shared boundary bigrams (weighted up: first and last sounds
-/// carry the most perceptual salience). After Parrish, "Poetic Sound Similarity Vectors
-/// Using Phonetic Features" (AIIDE 2017). This is the CHART (what Gradient travels);
-/// the compact <see cref="PhoneticVector"/> stays as the neighbor-search prefilter.
+/// The sound coordinates (docs/DESIGN.md §2): where a pronunciation sits in sound, so
+/// <see cref="Navigation.TravelMode.Gradient"/> can draw a straight line from one word to another
+/// and find the words along it. A word is heard as a <b>feature track</b>: its phonemes laid out
+/// along the word, read at <see cref="Slots"/> evenly spaced points — each point blends the
+/// phonemes around it — and every point described by the articulatory features of
+/// <see cref="Phonemes"/>. Then the word's <b>shape</b>: its length, its share of vowels, its
+/// syllables. Order is kept (/naɪt/ and /taɪn/ sit apart), and halfway between two words lies a
+/// word whose sounds are halfway between theirs, point by point.
+/// <para>
+/// The features are scaled so that the straight line between two sounds is as long as replacing
+/// one with the other costs in <see cref="PhoneticDistance"/> — fitted once, by least squares, over
+/// every pair of sounds in <see cref="Phonemes.Inventory"/>. So the coordinates and the distance
+/// agree on what is near.
+/// </para>
 /// </summary>
 internal static class PhoneticCoordinate
 {
-    private const int F = 13;              // per-phoneme features
-    public const int Dimensions = 2 * F + 2; // interleaved bigram features + length + vowel ratio
+    /// <summary>How many points along the word the track reads.</summary>
+    public const int Slots = 6;
 
-    private const float BoundaryWeight = 1.5f; // first/last bigrams count extra
+    private const int ShapeCount = 3;     // length, share of vowels, syllables
+    private const float ShapeWeight = 0.5f;
 
-    public static float[] Of(string ipa)
+    public const int Dimensions = Slots * FeatureCount + ShapeCount;
+
+    // Per feature: the factor that makes feature distance match substitution cost.
+    private static readonly float[] Scale = FitScale();
+
+    public static float[] Of(string ipa) => Of(Split(ipa));
+
+    public static float[] Of(ReadOnlySpan<Phoneme> phonemes)
     {
         var coordinate = new float[Dimensions];
-        if (string.IsNullOrEmpty(ipa)) return coordinate;
-
-        var phonemes = ParsePhonemes(ipa, out int vowels);
-        int n = phonemes.Count;
+        int n = phonemes.Length;
         if (n == 0) return coordinate;
 
-        float totalWeight = 0f;
-        if (n == 1)
+        Span<float> features = stackalloc float[FeatureCount];
+        Span<float> weights = n <= 64 ? stackalloc float[n] : new float[n];
+        float slotScale = 1f / MathF.Sqrt(Slots); // the track's distance is the average over its points
+        float width = Math.Max(1f / Slots, 1f / n);
+        for (int slot = 0; slot < Slots; slot++)
         {
-            // A single sound is its own bigram — it is both the start and the end.
-            Accumulate(coordinate, phonemes[0], phonemes[0], BoundaryWeight);
-            totalWeight = BoundaryWeight;
-        }
-        else
-        {
-            for (int i = 0; i + 1 < n; i++)
+            // Each point blends the phonemes around it: a phoneme counts the more, the nearer its
+            // middle lies to the point (a short word's few phonemes spread over several points).
+            float at = (slot + 0.5f) / Slots, total = 0f;
+            for (int i = 0; i < n; i++)
             {
-                float weight = (i == 0 || i + 2 == n) ? BoundaryWeight : 1f;
-                Accumulate(coordinate, phonemes[i], phonemes[i + 1], weight);
-                totalWeight += weight;
+                weights[i] = Math.Max(0f, 1f - Math.Abs(at - (i + 0.5f) / n) / width);
+                total += weights[i];
+            }
+            var point = coordinate.AsSpan(slot * FeatureCount, FeatureCount);
+            for (int i = 0; i < n; i++)
+            {
+                if (weights[i] <= 0f) continue;
+                WriteFeatures(phonemes[i], features);
+                float w = weights[i] / total * slotScale;
+                for (int f = 0; f < FeatureCount; f++) point[f] += w * Scale[f] * features[f];
             }
         }
 
-        for (int d = 0; d < 2 * F; d++)
-            coordinate[d] /= totalWeight;
-
-        coordinate[2 * F] = Math.Min(n / 12f, 1f); // word length, ~12 phonemes = long
-        coordinate[2 * F + 1] = vowels / (float)n; // vowel ratio
+        int vowels = 0, syllables = 0;
+        foreach (var phoneme in phonemes)
+        {
+            if (phoneme.IsVowel) vowels++;
+            if (phoneme.Syllabic) syllables++;
+        }
+        int shape = Slots * FeatureCount;
+        coordinate[shape] = ShapeWeight * Math.Min(n / 12f, 1f);        // length: ~12 phonemes = long
+        coordinate[shape + 1] = ShapeWeight * vowels / n;                // share of vowels
+        coordinate[shape + 2] = ShapeWeight * Math.Min(syllables / 5f, 1f); // syllables: 5 = many
         return coordinate;
     }
 
-    private static void Accumulate(float[] coordinate, float[] a, float[] b, float weight)
+    /// <summary>
+    /// The per-feature scale: weights w ≥ 0 such that, for every pair of sounds a, b in the
+    /// inventory, Σ w·(a − b)² comes as close as least squares can to the square of their
+    /// substitution cost. Solved by coordinate descent (a few hundred sounds, one pass at startup).
+    /// </summary>
+    private static float[] FitScale()
     {
-        for (int f = 0; f < F; f++)
+        var sounds = Inventory;
+        var features = new float[sounds.Count][];
+        for (int i = 0; i < sounds.Count; i++)
         {
-            coordinate[2 * f] += weight * a[f];
-            coordinate[2 * f + 1] += weight * b[f];
+            features[i] = new float[FeatureCount];
+            WriteFeatures(sounds[i], features[i]);
         }
-    }
 
-    // Feature order: plosive, fricative, nasal, liquid, glide, affricate,
-    //                vowel, high, mid, low, front, back, rounded
-    private static List<float[]> ParsePhonemes(string ipa, out int vowels)
-    {
-        vowels = 0;
-        var phonemes = new List<float[]>(ipa.Length);
-        var clean = ipa.Replace("ˈ", "").Replace("ˌ", "").Replace("ː", "").Replace(".", "");
-
-        for (int i = 0; i < clean.Length; i++)
-        {
-            // Affricate digraphs first (tʃ, dʒ, ts, dz), matching PhoneticVector's reading.
-            if (i < clean.Length - 1)
+        // Normal equations of the least-squares problem: gram · w = target.
+        var gram = new double[FeatureCount, FeatureCount];
+        var target = new double[FeatureCount];
+        var difference = new double[FeatureCount];
+        for (int i = 0; i < sounds.Count; i++)
+            for (int j = i + 1; j < sounds.Count; j++)
             {
-                var digraph = clean.Substring(i, 2);
-                if (digraph is "tʃ" or "dʒ" or "ts" or "dz" or "tɕ" or "dʑ")
+                double cost = PhoneticDistance.SubstitutionCost(sounds[i], sounds[j]);
+                for (int f = 0; f < FeatureCount; f++)
                 {
-                    var affricate = new float[F];
-                    affricate[5] = 1f;
-                    phonemes.Add(affricate);
-                    i++;
-                    continue;
+                    double d = features[i][f] - features[j][f];
+                    difference[f] = d * d;
+                }
+                for (int f = 0; f < FeatureCount; f++)
+                {
+                    if (difference[f] == 0) continue;
+                    target[f] += difference[f] * cost * cost;
+                    for (int g = 0; g < FeatureCount; g++) gram[f, g] += difference[f] * difference[g];
                 }
             }
 
-            char c = clean[i];
-            var features = new float[F];
-
-            if ("pbtdkgɡʔ".Contains(c)) features[0] = 1f;
-            else if ("fvszʃʒɕʑʂʐθðxhçʁχβɣ".Contains(c)) features[1] = 1f;
-            else if ("mnŋɲ".Contains(c)) features[2] = 1f;
-            else if ("lrɹɾʎɫ".Contains(c)) features[3] = 1f;
-            else if ("wjɥ".Contains(c)) features[4] = 1f;
-            else if ("iuɪʊyʉɨɯeoəɛɔœøɘɵɤaæɑʌɐ".Contains(c))
+        var weight = new double[FeatureCount];
+        Array.Fill(weight, 0.1);
+        for (int pass = 0; pass < 2000; pass++)
+            for (int f = 0; f < FeatureCount; f++)
             {
-                features[6] = 1f;
-                vowels++;
-                if ("iuɪʊyʉɨɯ".Contains(c)) features[7] = 1f;
-                else if ("eoəɛɔœøɘɵɤ".Contains(c)) features[8] = 1f;
-                else features[9] = 1f;                    // aæɑʌɐ
-                if ("iɪyeɛæœø".Contains(c)) features[10] = 1f;
-                if ("uʊoɔɑɯɤ".Contains(c)) features[11] = 1f;
-                if ("uoʊɔyøœɵʉ".Contains(c)) features[12] = 1f;
-            }
-            else
-            {
-                continue; // unknown mark — contributes nothing
+                if (gram[f, f] <= 0) { weight[f] = 0; continue; }
+                double slope = -target[f];
+                for (int g = 0; g < FeatureCount; g++) slope += gram[f, g] * weight[g];
+                weight[f] = Math.Max(0, weight[f] - slope / gram[f, f]);
             }
 
-            phonemes.Add(features);
-        }
-
-        return phonemes;
+        return weight.Select(w => (float)Math.Sqrt(w)).ToArray();
     }
 }

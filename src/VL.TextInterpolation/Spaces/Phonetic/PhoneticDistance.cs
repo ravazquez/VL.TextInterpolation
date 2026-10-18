@@ -8,7 +8,7 @@ namespace VL.TextInterpolation.Spaces;
 /// articulatory difference says — a consonant by place, manner and voicing, a vowel by height,
 /// backness, rounding, nasality and length. 0 = identical, 1 = nothing in common. This is the
 /// sound space's authority on distance; walks, proposals and the gradient's advancing chain use
-/// it.
+/// it, and the coordinates are scaled to agree with it (<see cref="PhoneticCoordinate"/>).
 /// </summary>
 internal static class PhoneticDistance
 {
