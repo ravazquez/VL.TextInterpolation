@@ -1,0 +1,78 @@
+using VL.TextInterpolation.Spaces;
+using Xunit;
+
+namespace VL.TextInterpolation.Tests;
+
+/// <summary>
+/// The sound inventory (Phonemes) and the distance built on it: every sound the real packs
+/// write is known, and replacing one sound with another costs what their articulation says.
+/// </summary>
+public class PhonemeTests
+{
+    public static IEnumerable<object[]> Languages => RealData.Languages.Select(l => new object[] { l });
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Every_sound_in_the_pack_is_known(string lang)
+    {
+        // A symbol the inventory does not know has no features: it would cost 1 against
+        // everything and sit at zero in the coordinates.
+        var unknown = RealData.Pronunciations(lang)
+            .SelectMany(p => p.Sounds.Where(s => !s.IsConsonant && !s.IsVowel).Select(s => $"{s.Text} in {p.Word}"))
+            .Take(10)
+            .ToList();
+        Assert.True(unknown.Count == 0, $"{lang}: unknown sounds: {string.Join(", ", unknown)}");
+    }
+
+    [Fact]
+    public void Replacing_a_consonant_costs_what_its_articulation_says()
+    {
+        // b → p changes only voicing; b → m only the manner; b → s place, manner and voicing.
+        float voicing = PhoneticDistance.Between("bæt", "pæt");
+        float manner = PhoneticDistance.Between("bæt", "mæt");
+        float everything = PhoneticDistance.Between("bæt", "sæt");
+        Assert.True(0 < voicing && voicing < manner && manner < everything,
+            $"bat→pat {voicing:F3}, bat→mat {manner:F3}, bat→sat {everything:F3}");
+    }
+
+    [Fact]
+    public void Replacing_a_vowel_costs_what_its_articulation_says()
+    {
+        // ɪ → ɛ is a little lower, ɪ → æ lower still, ɪ → u crosses to the back and rounds.
+        float near = PhoneticDistance.Between("bɪt", "bɛt");
+        float lower = PhoneticDistance.Between("bɪt", "bæt");
+        float back = PhoneticDistance.Between("bɪt", "but");
+        Assert.True(0 < near && near < lower && lower < back,
+            $"bit→bet {near:F3}, bit→bat {lower:F3}, bit→boot {back:F3}");
+    }
+
+    [Fact]
+    public void Length_nasality_and_softness_are_small_real_differences()
+    {
+        // de Staat /ʃtaːt/ vs Stadt /ʃtat/; fr bon /bɔ̃/ vs beau /bo/; ru мать /matʲ/ vs мат /mat/:
+        // each differs, and each by less than a change of vowel or consonant would.
+        float length = PhoneticDistance.Between("ʃtaːt", "ʃtat");
+        float otherVowel = PhoneticDistance.Between("ʃtat", "ʃtet");
+        Assert.True(0 < length && length < otherVowel, $"Staat→Stadt {length:F3}, Stadt→/ʃtet/ {otherVowel:F3}");
+
+        float nasal = PhoneticDistance.Between("bɔ̃", "bo");
+        float open = PhoneticDistance.Between("bɔ̃", "ba");
+        Assert.True(0 < nasal && nasal < open, $"bon→beau {nasal:F3}, bon→bas {open:F3}");
+
+        float soft = PhoneticDistance.Between("matʲ", "mat");
+        float otherConsonant = PhoneticDistance.Between("matʲ", "mak");
+        Assert.True(0 < soft && soft < otherConsonant, $"мать→мат {soft:F3}, мать→мак {otherConsonant:F3}");
+    }
+
+    [Fact]
+    public void A_nasal_vowel_is_one_sound_however_it_is_written()
+    {
+        // Portuguese sources write ã as one letter (U+00E3); others as a plus a combining tilde.
+        string oneLetter = ((char)0x00E3).ToString(), withTilde = "a" + (char)0x0303;
+        var precomposed = Assert.Single(Phonemes.Split(oneLetter));
+        var combined = Assert.Single(Phonemes.Split(withTilde));
+        Assert.Same(combined, precomposed);
+        Assert.True(precomposed.Nasal);
+        Assert.Equal(0f, PhoneticDistance.Between($"m{oneLetter}j", $"m{withTilde}j")); // pt mãe
+    }
+}

@@ -40,6 +40,7 @@ internal static class RealData
     private static readonly ConcurrentDictionary<string, Semantic> MeaningCache = new();
     private static readonly ConcurrentDictionary<(string, int), Orthographic> SpellingCache = new();
     private static readonly ConcurrentDictionary<(string, int), Visual> LookCache = new();
+    private static readonly ConcurrentDictionary<string, (string Word, Phonemes.Phoneme[] Sounds)[]> PronunciationCache = new();
 
     /// <summary>
     /// The phonetic space over exactly these languages' real phonetic packs, loaded once per
@@ -51,6 +52,17 @@ internal static class RealData
             Require(File.Exists(PhoneticPackPath(lang)), $"{lang}.txt phonetic pack not built");
         return SoundCache.GetOrAdd(SelectionKey(langs),
             _ => Phonetic.Load(langs.Select(PhoneticPackPath).ToArray().Ps()));
+    }
+
+    /// <summary>
+    /// A language's real pronunciations, each word split into its phonemes — read once for the
+    /// whole run; the ground truth the sound tests measure the coordinates and proposals against.
+    /// </summary>
+    public static (string Word, Phonemes.Phoneme[] Sounds)[] Pronunciations(string lang)
+    {
+        Require(File.Exists(PhoneticPackPath(lang)), $"{lang}.txt phonetic pack not built");
+        return PronunciationCache.GetOrAdd(lang,
+            l => PhoneticPack.Load(PhoneticPackPath(l)).Select(r => (r.Word, Phonemes.Split(r.Ipa))).ToArray());
     }
 
     /// <summary>
