@@ -56,6 +56,16 @@ public sealed class TextLerp
     /// </param>
     public TextLerp(string source, string target, Navigator navigator, IPairing? pairing = null,
         IReadOnlyList<IBehavior>? behaviors = null, IReadOnlyList<string>? waypoints = null)
+        : this(source, target, navigator, pairing, behaviors, waypoints, CancellationToken.None)
+    {
+    }
+
+    /// <summary>
+    /// The same plan, stopped as soon as <paramref name="cancellation"/> is set — for
+    /// <see cref="TextLerpAsync"/>, which drops a plan whose inputs changed before it was ready.
+    /// </summary>
+    internal TextLerp(string source, string target, Navigator navigator, IPairing? pairing,
+        IReadOnlyList<IBehavior>? behaviors, IReadOnlyList<string>? waypoints, CancellationToken cancellation)
     {
         Source = source ?? string.Empty;
         Target = target ?? string.Empty;
@@ -112,7 +122,8 @@ public sealed class TextLerp
         // found in parallel (a long text plans on every core), and a route that repeats in the
         // text is found once.
         var found = new ConcurrentDictionary<Route, Lazy<(IReadOnlyList<string>, float[]?)>>(new RouteComparer());
-        Parallel.ForEach(traveling, plan => plan.Travel(navigator, found));
+        Parallel.ForEach(traveling, new ParallelOptions { CancellationToken = cancellation },
+            plan => plan.Travel(navigator, found));
 
         _blocks = blocks;
         _elementCount = elementCount;

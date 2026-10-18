@@ -1,0 +1,37 @@
+using VL.Core.Import;
+using VLPath = VL.Lib.IO.Path;
+
+namespace VL.TextInterpolation.Spaces;
+
+/// <summary>
+/// Load (Async): <see cref="Semantic.Load"/> in the background, so the patch never waits for it.
+/// It loads again whenever Paths or Languages change; Output keeps the last loaded space until the
+/// new one is ready (nothing until the first one is). In Progress is on while loading, On
+/// Completed for the one frame a load finishes. A load that fails shows its error on the node,
+/// as Load does.
+/// </summary>
+[ProcessNode]
+public sealed class SemanticLoadAsync : IDisposable
+{
+    private readonly BackgroundWork<Semantic> _work = new();
+    private string[]? _paths;
+    private string[]? _languages;
+
+    public void Update(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages,
+        out Semantic? output, out bool inProgress, out bool onCompleted)
+    {
+        var pathsNow = (paths ?? Array.Empty<VLPath>()).Select(p => p.ToString()).ToArray();
+        var languagesNow = (languages ?? Array.Empty<string>()).ToArray();
+        if (_paths is null || !pathsNow.SequenceEqual(_paths) || !languagesNow.SequenceEqual(_languages!))
+        {
+            _paths = pathsNow;
+            _languages = languagesNow;
+            _work.Start(_ => Semantic.Load(paths ?? Array.Empty<VLPath>(), languages));
+        }
+        onCompleted = _work.Poll();
+        output = _work.Result;
+        inProgress = _work.InProgress;
+    }
+
+    public void Dispose() => _work.Dispose();
+}

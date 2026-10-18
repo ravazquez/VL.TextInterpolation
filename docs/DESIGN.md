@@ -149,7 +149,7 @@ Each space/affinity reads only the data it needs (Phonetic→pronunciations, Sem
 
 Real-time lerping between two multi-paragraph poems at 60fps+ is achievable because **planning is one-time and performing is per-frame.**
 
-- **The plan is an immutable artifact keyed by `(from, to, navigator-config)`** — tokenize, pair, and find every pair's route once, when the text or the space mix changes. This is the only expensive work (graph search / neighbor queries); it is cacheable and can run async (show source text until ready).
+- **The plan is an immutable artifact keyed by `(from, to, navigator-config)`** — tokenize, pair, and find every pair's route once, when the text or the space mix changes. This is the only expensive work (graph search / neighbor queries); it is cacheable and runs in the background: `Load (Async)` and `TextLerp (Async)` (process nodes) redo their work when an input changes, keep the last result until the new one is ready, drop a plan whose inputs changed before it finished, and show the source text standing still until the first plan is ready.
 - **Per-frame work only samples the plan** — distribute global progress into per-element local progress (behaviors), index each precomputed path, stitch the string + characters. O(characters) arithmetic, sub-millisecond for hundreds of characters. So **scrubbing progress 0→1 is free.**
 - **Animating progress is free; animating the weights, the words, or the options re-plans** (different inputs → different paths) — throttle or recompute-on-release for live weight moves.
 - **Sampling is distance-paced:** each path word holds the screen in proportion to how far its step actually travels (arrival times from the mixed distance), so dense clusters don't rush and big leaps don't linger.
