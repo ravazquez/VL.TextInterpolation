@@ -31,7 +31,7 @@ namespace VL.TextInterpolation.Navigation;
 /// Cap on a single leg's length. <b>Walk:</b> max steps taken. <b>Gradient:</b> the number of
 /// segments the A→B line is split into = max waypoints (resolution of the gradient).
 /// </param>
-/// <param name="ProposalsPerStep">Walk only: how many neighbors each space proposes per step.</param>
+/// <param name="CandidatesPerStep">Walk only: how many candidates (neighbors) each space proposes per step.</param>
 /// <param name="Mode">
 /// How to travel (docs/DESIGN.md §3): <see cref="TravelMode.Walk"/> steps through neighbors
 /// (works everywhere); <see cref="TravelMode.Gradient"/> follows the straight line through an
@@ -48,7 +48,7 @@ public sealed record NavigatorOptions(
     float Drift = 0.1f,
     int BeamWidth = 8,
     int MaxSteps = 24,
-    int ProposalsPerStep = 24,
+    int CandidatesPerStep = 24,
     float MinStep = 0f,
     TravelMode Mode = TravelMode.Walk
 );

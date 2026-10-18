@@ -132,8 +132,8 @@ public class ParameterEffectTests
         v.Add("goal", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
-        var strict = Travel(space, new NavigatorOptions(Drift: 0.02f, ProposalsPerStep: 2), "start", "goal");
-        var loose = Travel(space, new NavigatorOptions(Drift: 0.30f, ProposalsPerStep: 2), "start", "goal");
+        var strict = Travel(space, new NavigatorOptions(Drift: 0.02f, CandidatesPerStep: 2), "start", "goal");
+        var loose = Travel(space, new NavigatorOptions(Drift: 0.30f, CandidatesPerStep: 2), "start", "goal");
 
         Assert.Equal(new[] { "start", "goal" }, strict);   // valley rejected → direct only
         Assert.Contains("valley", loose);                   // drift admits the smoother detour
@@ -163,10 +163,10 @@ public class ParameterEffectTests
         Assert.Equal(new[] { "a", "smooth", "b" }, wide);
     }
 
-    // ── ProposalsPerStep: the walk's connectivity ────────────────────────────────
+    // ── CandidatesPerStep: the walk's connectivity ────────────────────────────────
 
     [Fact]
-    public void ProposalsPerStep_shapes_the_walk_graph()
+    public void CandidatesPerStep_shapes_the_walk_graph()
     {
         // Gaps grow along the arc, so each word's single nearest neighbor is its predecessor:
         // with 1 proposal per step the walk dead-ends immediately; with more, it chains through.
@@ -179,8 +179,8 @@ public class ParameterEffectTests
         }
         var space = new Semantic(v, buildIndex: false);
 
-        var starved = Travel(space, new NavigatorOptions(Stride: 0.13f, ProposalsPerStep: 1), "w0", "w8");
-        var connected = Travel(space, new NavigatorOptions(Stride: 0.13f, ProposalsPerStep: 8), "w0", "w8");
+        var starved = Travel(space, new NavigatorOptions(Stride: 0.13f, CandidatesPerStep: 1), "w0", "w8");
+        var connected = Travel(space, new NavigatorOptions(Stride: 0.13f, CandidatesPerStep: 8), "w0", "w8");
 
         Assert.True(starved.Count <= 3, $"1 proposal should starve the walk, got {string.Join(" → ", starved)}");
         Assert.True(connected.Count >= 6, $"8 proposals should chain through, got {string.Join(" → ", connected)}");
@@ -220,9 +220,9 @@ public class ParameterEffectTests
     {
         var space = EvenArc(out var w);
         var a = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient,
-            Stride: 0.6f, BeamWidth: 1, ProposalsPerStep: 2), w[0], w[^1]);
+            Stride: 0.6f, BeamWidth: 1, CandidatesPerStep: 2), w[0], w[^1]);
         var b = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient,
-            Stride: 0.058f, BeamWidth: 64, ProposalsPerStep: 50), w[0], w[^1]);
+            Stride: 0.058f, BeamWidth: 64, CandidatesPerStep: 50), w[0], w[^1]);
 
         Assert.Equal(a, b);
     }
