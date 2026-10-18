@@ -5,7 +5,7 @@ namespace VL.TextInterpolation.Navigation;
 /// <summary>
 /// Tuning for the journey's feel (docs/DESIGN.md §3). The two independent dials are
 /// <see cref="Stride"/> and <see cref="Drift"/>; <see cref="BeamWidth"/> and
-/// <see cref="StepBudget"/> are the performance/quality levers. Defaults aim at the
+/// <see cref="MaxSteps"/> are the performance/quality levers. Defaults aim at the
 /// "smooth, efficient crawl" cell (short stride, low drift).
 /// </summary>
 /// <param name="Stride">
@@ -27,7 +27,7 @@ namespace VL.TextInterpolation.Navigation;
 /// routes around dead-ends at interactive planning cost; push to 32–64 for the best bridges on a
 /// single important lerp, or drop toward 1 when planning very large texts.
 /// </param>
-/// <param name="StepBudget">
+/// <param name="MaxSteps">
 /// Cap on a single leg's length. <b>Walk:</b> max steps taken. <b>Gradient:</b> the number of
 /// segments the A→B line is split into = max waypoints (resolution of the gradient).
 /// </param>
@@ -47,7 +47,7 @@ public sealed record NavigatorOptions(
     float Stride = 0.6f,
     float Drift = 0.1f,
     int BeamWidth = 8,
-    int StepBudget = 24,
+    int MaxSteps = 24,
     int ProposalsPerStep = 24,
     float MinStep = 0f,
     TravelMode Mode = TravelMode.Walk

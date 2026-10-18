@@ -18,9 +18,9 @@ public class RealPoemTests
     private const string EsSource = "la luna blanca\nla noche negra";
 
     private static readonly NavigatorOptions Meaning =
-        new(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 6);
+        new(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 6);
     private static readonly NavigatorOptions Sound =
-        new(Mode: TravelMode.Walk, BeamWidth: 8, Stride: 0.6f, MinStep: 0.02f, ProposalsPerStep: 32, StepBudget: 8, Drift: 0.15f);
+        new(Mode: TravelMode.Walk, BeamWidth: 8, Stride: 0.6f, MinStep: 0.02f, ProposalsPerStep: 32, MaxSteps: 8, Drift: 0.15f);
 
     // ── 1. poem → poem, same language (English only) ──
 

@@ -87,7 +87,7 @@ public class RealPackTests
     public void Close_pairs_journey_and_every_journey_approaches_monotonically()
     {
         var space = RealData.LoadSemantic("en");
-        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 8));
+        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 8));
 
         // Close pairs (king~queen is 0.08 apart) must still be journeys, not a single jump.
         foreach (var (a, b) in new[] { ("king", "queen"), ("cat", "dog"), ("day", "night") })

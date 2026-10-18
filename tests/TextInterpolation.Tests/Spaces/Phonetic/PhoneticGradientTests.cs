@@ -128,7 +128,7 @@ public class PhoneticGradientTests
         // (about 0.9 — e.g. cat → backpack → packet → backwater → poppycock → boardwalk → dog),
         // a morph moves a sound or two at a time (cat → catch → gut → jut → jug → jog → dog).
         var space = RealData.LoadPhonetic("en");
-        var navigator = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 6, MinStep: 0f));
+        var navigator = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MaxSteps: 6, MinStep: 0f));
         var pairs = new[] { ("rain", "snow"), ("cat", "dog"), ("king", "queen"), ("day", "night"), ("love", "hate"),
             ("black", "white"), ("sun", "moon"), ("boat", "ship"), ("hand", "foot"), ("cold", "warm"),
             ("house", "home"), ("bread", "wine"), ("mouse", "horse"), ("fire", "water"), ("light", "dark"),
@@ -193,7 +193,7 @@ public class PhoneticGradientTests
     {
         var space = RealData.LoadPhonetic("en");
         var navigator = new Navigator(space,
-            new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 6, MinStep: 0f));
+            new NavigatorOptions(Mode: TravelMode.Gradient, MaxSteps: 6, MinStep: 0f));
 
         var path = navigator.Travel(Route.Between("cat", "dog"));
 
@@ -215,7 +215,7 @@ public class PhoneticGradientTests
         var space = RealData.LoadPhonetic("en");
         Assert.Empty(space.LanguagesOf("zarg"));
         var navigator = new Navigator(space,
-            new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 5, MinStep: 0f));
+            new NavigatorOptions(Mode: TravelMode.Gradient, MaxSteps: 5, MinStep: 0f));
 
         var path = navigator.Travel(Route.Between("cat", "zarg"));
         Assert.Equal("cat", path[0]);

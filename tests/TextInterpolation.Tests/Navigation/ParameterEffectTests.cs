@@ -45,14 +45,14 @@ public class ParameterEffectTests
     private static float LongestStep(ISpace space, IReadOnlyList<string> path)
         => path.Zip(path.Skip(1), space.Distance).Max();
 
-    // ── StepBudget ──────────────────────────────────────────────────────────────
+    // ── MaxSteps ────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void StepBudget_caps_the_walk()
+    public void MaxSteps_caps_the_walk()
     {
         var space = EvenArc(out var w);
-        var tight = Travel(space, new NavigatorOptions(Stride: 0.13f, StepBudget: 1), w[0], w[^1]);
-        var roomy = Travel(space, new NavigatorOptions(Stride: 0.13f, StepBudget: 24), w[0], w[^1]);
+        var tight = Travel(space, new NavigatorOptions(Stride: 0.13f, MaxSteps: 1), w[0], w[^1]);
+        var roomy = Travel(space, new NavigatorOptions(Stride: 0.13f, MaxSteps: 24), w[0], w[^1]);
 
         Assert.Equal(3, tight.Count);            // one step through a word, then the arrival
         Assert.True(roomy.Count >= 6, $"expected a long crawl, got {string.Join(" → ", roomy)}");
@@ -77,7 +77,7 @@ public class ParameterEffectTests
     {
         // In sound the goal is rarely among a word's proposed neighbors (dog is not among dag's
         // nearest 24), yet the walk arrives as soon as stepping onto it is worth the step instead
-        // of wandering its whole step budget — and homophones (rain, reign) are no step at all.
+        // of wandering until its steps run out — and homophones (rain, reign) are no step at all.
         var sound = RealData.LoadPhonetic("en");
         foreach (var (from, to) in new[] { ("love", "hate"), ("hand", "foot"), ("rain", "snow"), ("cat", "dog") })
         {
@@ -89,11 +89,11 @@ public class ParameterEffectTests
     }
 
     [Fact]
-    public void StepBudget_sets_the_gradient_resolution()
+    public void MaxSteps_sets_the_gradient_resolution()
     {
         var space = EvenArc(out var w);
-        var coarse = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 2), w[0], w[^1]);
-        var fine = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 24), w[0], w[^1]);
+        var coarse = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, MaxSteps: 2), w[0], w[^1]);
+        var fine = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, MaxSteps: 24), w[0], w[^1]);
 
         Assert.True(coarse.Count <= 4, $"2 segments must yield ≤2 waypoints, got {string.Join(" → ", coarse)}");
         Assert.True(fine.Count >= 8, $"24 segments over 8 candidates must keep them all, got {string.Join(" → ", fine)}");
@@ -156,8 +156,8 @@ public class ParameterEffectTests
         v.Add("b", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
-        var strict = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 1, Drift: 0f), "a", "b");
-        var wide = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 1, Drift: 1.0f), "a", "b");
+        var strict = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, MaxSteps: 1, Drift: 0f), "a", "b");
+        var wide = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient, MaxSteps: 1, Drift: 1.0f), "a", "b");
 
         Assert.Equal(new[] { "a", "online", "b" }, strict);
         Assert.Equal(new[] { "a", "smooth", "b" }, wide);

@@ -61,7 +61,7 @@ var pairs = new (string From, string To, string Kind)[]
     ("birth", "death", "antonym"),
 };
 
-var options = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 8, Drift: 0.1f);
+var options = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 8, Drift: 0.1f);
 
 foreach (var (from, to, kind) in pairs)
 {
@@ -107,7 +107,7 @@ if (wordlist is not null)
 // ── Waypoint routing: extra anchors the journey must pass through (DESIGN §8) ──
 Console.WriteLine();
 Console.WriteLine("waypoints (semantic gradient, cat → dog):");
-var wpOptions = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 6);
+var wpOptions = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 6);
 foreach (var via in new[] { Array.Empty<string>(), new[] { "night" }, new[] { "music", "ocean" } })
 {
     var lerp = new TextLerp("cat", "dog",
@@ -125,7 +125,7 @@ foreach (var via in new[] { Array.Empty<string>(), new[] { "night" }, new[] { "m
 Console.WriteLine();
 Console.WriteLine("a small poem, two blocks → one block (semantic gradient):");
 {
-    var poemNav = new Navigator(spaceRaw, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 6));
+    var poemNav = new Navigator(spaceRaw, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 6));
     var lerp = new TextLerp(
         "the cat, the moon\nthe silent house\n\nwinter comes",
         "a dog barks!\nthe loud street",
@@ -157,8 +157,8 @@ else
     // near-single-sound edit (night → nice → knife → … → love). Gradient through the coordinates is a
     // different aesthetic — sound-texture DRIFT along the line.
     var soundMorph = new NavigatorOptions(Mode: TravelMode.Walk,
-        BeamWidth: 16, Stride: 0.6f, MinStep: 0.02f, ProposalsPerStep: 32, StepBudget: 16, Drift: 0.15f);
-    var soundDrift = new NavigatorOptions(Mode: TravelMode.Gradient, StepBudget: 8, MinStep: 0.05f, Drift: 0.5f);
+        BeamWidth: 16, Stride: 0.6f, MinStep: 0.02f, ProposalsPerStep: 32, MaxSteps: 16, Drift: 0.15f);
+    var soundDrift = new NavigatorOptions(Mode: TravelMode.Gradient, MaxSteps: 8, MinStep: 0.05f, Drift: 0.5f);
 
     foreach (var (from, to) in new[]
     {

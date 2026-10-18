@@ -50,7 +50,7 @@ var letters = new TextLerp("cat", "dog", new Navigator(Ordinal.Alphabet("en")));
 var meaning = Semantic.Load(new[] {
     new Path(data + @"\semantic\en.sempack"),
     new Path(data + @"\semantic\es.sempack") });
-var gradient = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, StepBudget: 8);
+var gradient = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 8);
 var royal = new TextLerp("king", "queen", new Navigator(meaning, gradient));
 var crossing = new TextLerp("night", "día", new Navigator(meaning, gradient));
 

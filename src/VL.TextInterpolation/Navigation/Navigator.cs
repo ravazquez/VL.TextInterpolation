@@ -151,7 +151,7 @@ public sealed class Navigator
         Node? bestArrival = null;   // cheapest path that actually reached the goal
         Node bestEffort = start;     // closest we ever got (for graceful arrival when we can't reach it)
 
-        for (int step = 0; step < _options.StepBudget && beam.Count > 0; step++)
+        for (int step = 0; step < _options.MaxSteps && beam.Count > 0; step++)
         {
             var successors = new List<Node>();
 
@@ -256,7 +256,7 @@ public sealed class Navigator
     /// <summary>
     /// The gradient leg (docs/DESIGN.md §3): draw the straight line from A to B through the space's
     /// coordinates, project every element onto it (t = its true progress from A to B,
-    /// off-line = how far it sits from the line), split the line into StepBudget segments, and keep
+    /// off-line = how far it sits from the line), split the line into MaxSteps segments, and keep
     /// a small near-the-line candidate pool per segment (Drift widens it). The path is then the
     /// ADVANCING CHAIN through that corridor: a dynamic program picks at most one word per
     /// segment such that, once the journey has left its start, every waypoint sits strictly
@@ -277,7 +277,7 @@ public sealed class Navigator
                 ? new[] { from }
                 : new[] { from, to };
 
-        int bins = Math.Max(1, _options.StepBudget);
+        int bins = Math.Max(1, _options.MaxSteps);
         const int PoolSize = 8; // candidates kept per segment for Drift/blend re-ranking
         var pools = new List<(string Word, float OffLine)>[bins];
 

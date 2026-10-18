@@ -64,7 +64,7 @@ public class NavigatorTests
     [Fact]
     public void An_open_goal_wanders_without_a_target()
     {
-        var path = Spelling(new NavigatorOptions(StepBudget: 6)).TravelLeg("cat", new Open());
+        var path = Spelling(new NavigatorOptions(MaxSteps: 6)).TravelLeg("cat", new Open());
 
         Assert.Equal("cat", path[0]);
         Assert.True(path.Count > 1);
