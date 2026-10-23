@@ -36,8 +36,8 @@ public class SpaceOptionsTests
     [Fact]
     public void In_a_mix_no_step_is_smaller_than_meaning_allows()
     {
-        // Meaning's own MinStep (0.1) keeps near-duplicates (cat → cats) out of a mix with spelling,
-        // whose own MinStep allows any step: every step but the arrival moves at least 0.1 in meaning.
+        // Meaning's own MinStep (0.12) keeps near-duplicates (cat → cats) out of a mix with spelling,
+        // whose own MinStep allows any step: every step but the arrival moves at least 0.12 in meaning.
         var meaning = RealData.LoadSemantic("en");
         var spelling = RealData.Orthographic("en");
         var mix = new Navigator(new[] { new SpaceOptions(meaning, 0.5f), new SpaceOptions(spelling, 0.5f) }, null,
@@ -47,7 +47,7 @@ public class SpaceOptionsTests
         {
             var path = mix.Travel(Route.Between(from, to));
             for (int i = 1; i < path.Count - 1; i++)
-                Assert.True(meaning.Distance(path[i - 1], path[i]) >= 0.1f,
+                Assert.True(meaning.Distance(path[i - 1], path[i]) >= 0.12f,
                     $"{path[i - 1]} → {path[i]} is a near-duplicate in meaning: {string.Join(" → ", path)}");
         }
     }
@@ -57,7 +57,7 @@ public class SpaceOptionsTests
     {
         var meaning = RealData.LoadSemantic("en");
         var leftEmpty = new Navigator(new[] { new SpaceOptions(meaning) }).Travel(Route.Between("war", "peace"));
-        var spelledOut = new Navigator(new[] { new SpaceOptions(meaning, 1f, Stride: 0.6f, MinStep: 0.1f, MaxSteps: 12) })
+        var spelledOut = new Navigator(new[] { new SpaceOptions(meaning, 1f, Stride: 0.6f, MinStep: 0.12f, MaxSteps: 12) })
             .Travel(Route.Between("war", "peace"));
         Assert.Equal(spelledOut, leftEmpty);
     }

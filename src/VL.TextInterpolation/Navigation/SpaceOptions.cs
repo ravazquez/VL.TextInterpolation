@@ -7,7 +7,7 @@ namespace VL.TextInterpolation.Navigation;
 /// one of these per space, so a space and its settings always travel together. Leave a setting
 /// empty and the space's own default applies:
 /// <list type="table">
-/// <item><term>meaning (<see cref="Semantic"/>)</term><description>Stride 0.6 · MinStep 0.1 (skips near-duplicates: cat → cats) · MaxSteps 12 (rich journeys; more waypoints let rare words in)</description></item>
+/// <item><term>meaning (<see cref="Semantic"/>)</term><description>Stride 0.6 · MinStep 0.12 (a word and its translation are one point: perro ~ dog 0.02, burro ~ donkey 0.12) · MaxSteps 12 (rich journeys; more waypoints let rare words in)</description></item>
 /// <item><term>sound (<see cref="Phonetic"/>)</term><description>Stride 0.6 · MinStep 0 · MaxSteps 12 (a clean morph; more waypoints get noisy)</description></item>
 /// <item><term>spelling, look (<see cref="Orthographic"/>, <see cref="Visual"/>), and spaces of your own</term><description>Stride 0.6 · MinStep 0 · MaxSteps 24</description></item>
 /// <item><term>characters along an order (<see cref="Ordinal"/>)</term><description>a Stride that steps one character at a time · MinStep 0 · MaxSteps long enough to pass every character (a → z visits all 26 letters)</description></item>
@@ -22,9 +22,11 @@ namespace VL.TextInterpolation.Navigation;
 /// Steps longer than the stride cost more and more, so a walk keeps to its pace.
 /// </param>
 /// <param name="MinStep">
-/// The smallest step this space allows (0 = any): a step that moves less than this here is not
-/// taken, so each waypoint is distinct (cat → cats is no step in meaning). The goal itself is
-/// always allowed.
+/// How close two words of a journey may be in this space (0 = any): closer than this, they are
+/// the same point, whatever their language — a word and its translation (perro, dog), a word and
+/// its inflection (cat, cats). No step is that small, and a journey never passes the same point
+/// twice: no two of its words, nor a word and its start or goal, are that close. The goal itself
+/// is always allowed.
 /// </param>
 /// <param name="MaxSteps">
 /// The most steps a journey through this space takes. Walk: the cap on a leg's steps (a mix
@@ -49,7 +51,7 @@ public sealed record SpaceOptions(
 
     private (float Stride, float MinStep, int MaxSteps) Defaults => Space switch
     {
-        Semantic => (0.6f, 0.1f, 12),
+        Semantic => (0.6f, 0.12f, 12),
         Phonetic => (0.6f, 0f, 12),
         // A walk's cost grows with the square of a step (in strides) while each step saves its
         // length in distance still to go, so a walk settles on steps of about Stride²/2. This

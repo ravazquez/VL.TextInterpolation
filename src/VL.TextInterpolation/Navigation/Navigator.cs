@@ -22,7 +22,6 @@ public sealed class Navigator
     private readonly int _gradientSegments;              // how many pieces that line is cut into: its space's MaxSteps
     private readonly int _walkSteps;                     // a walk's cap: the MaxSteps of the most generous space
     private readonly IReadOnlyList<ILanguageAware> _languageAware; // every language-aware space in the mix
-    private readonly Semantic[] _meanings;                         // the meaning spaces in the mix: they know translations
 
     /// <summary>
     /// Creates a navigator over one or more spaces, each with its own settings
@@ -52,7 +51,6 @@ public sealed class Navigator
                 throw new ArgumentException("All spaces in a navigator must share one granularity.", nameof(spaces));
 
         _languageAware = spaces.Select(s => s.Space).OfType<ILanguageAware>().ToArray();
-        _meanings = spaces.Where(s => s.Weight > 0f).Select(s => s.Space).OfType<Semantic>().ToArray();
 
         var drawsTheLine = spaces
             .Where(s => s.Space is ICoordinateSpace)
@@ -174,11 +172,11 @@ public sealed class Navigator
                     if (OnPath(node, candidate))
                         continue;
 
-                    // A journey never comes back to a concept: a translation of a word it has
-                    // passed, or of where it is going, is that word again (pacifist … pacifista;
-                    // caballo → horse).
+                    // A journey never passes the same point twice: a word closer than a space's
+                    // MinStep to a word it has passed, or to where it is going, is that point again —
+                    // whatever its language (pacifist … pacifista; caballo → horse).
                     if (!goal.IsReached(candidate, Distance) &&
-                        (PassedAlready(node, candidate) || (goal.Target is { } goalWord && SameConcept(candidate, goalWord))))
+                        (PassedAlready(node, candidate) || (goal.Target is { } goalWord && SamePoint(candidate, goalWord))))
                         continue;
 
                     // A route never revisits earlier legs' words (the goal itself excepted).
@@ -249,21 +247,15 @@ public sealed class Navigator
         return result;
     }
 
-    // Whether two words are one concept: translations of each other in a meaning space of the mix
-    // (pacifist, pacifista). Synonyms within one language (cat, kitten) are different words.
-    private bool SameConcept(string a, string b)
-    {
-        foreach (var meaning in _meanings)
-            if (meaning.Translates(a, b)) return true;
-        return false;
-    }
+    // Whether two words are the same point: closer than some space's MinStep — a word and its
+    // translation (perro, dog), whatever their languages.
+    private bool SamePoint(string a, string b) => Measure(a, b).TooSmall;
 
-    // Whether a candidate is a concept the path has already passed.
+    // Whether a candidate is a point the path has already passed.
     private bool PassedAlready(Node node, string candidate)
     {
-        if (_meanings.Length == 0) return false;
         for (Node? n = node; n is not null; n = n.Parent)
-            if (SameConcept(n.Head, candidate)) return true;
+            if (SamePoint(n.Head, candidate)) return true;
         return false;
     }
 
@@ -359,7 +351,7 @@ public sealed class Navigator
             {
                 if (offLine > limit) break; // pool is sorted by off-line distance
                 if (exclude is not null && exclude.Contains(word)) continue;
-                if (SameConcept(word, from) || SameConcept(word, to)) continue; // the start or the goal again, in another language
+                if (SamePoint(word, from) || SamePoint(word, to)) continue; // the start or the goal again (in another language)
                 float affinity = AffinityPenalty(word);
                 minAffinity = Math.Min(minAffinity, affinity);
                 (stage ??= new List<(string, float)>(pool.Count)).Add((word, affinity));
@@ -433,8 +425,7 @@ public sealed class Navigator
                         if (float.IsPositiveInfinity(pCost[pc])) continue;
                         if (remaining[s][c] >= remaining[ps][pc]) continue; // no ground given back
                         var (d, _, tooSmall) = Measure(stages[ps][pc].Word, word);
-                        if (tooSmall) continue; // a near-duplicate — not a distinct waypoint
-                        if (SameConcept(stages[ps][pc].Word, word)) continue; // the same concept in another language
+                        if (tooSmall) continue; // the same point — not a distinct waypoint
                         float total = pCost[pc] + d + affinity;
                         int totalCount = count[ps][pc] + 1;
                         if (totalCount > bestCount ||
@@ -477,11 +468,11 @@ public sealed class Navigator
         }
         chain.Reverse();
 
-        // Never the same concept twice: a later translation of an earlier waypoint is dropped
+        // Never the same point twice: a waypoint at the point of an earlier one is dropped
         // (pacifist → nonviolent → pacifista keeps pacifist and nonviolent).
         var path = new List<string>(chain.Count + 2) { from };
         foreach (var word in chain)
-            if (!path.Skip(1).Any(earlier => SameConcept(earlier, word)))
+            if (!path.Skip(1).Any(earlier => SamePoint(earlier, word)))
                 path.Add(word);
         path.Add(to);
         return path;
