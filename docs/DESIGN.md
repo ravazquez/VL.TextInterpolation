@@ -99,6 +99,7 @@ This is why `Wave`/`Shuffle`/`Typewriter`/`Fade` are **not a separate "effects" 
 - Navigate a **weighted mix of spaces** at once: the navigator's distance is the weighted average of each space's distance, so the spaces *vote together on each step* and produce one coherent path ("combine the judgment, not the finished output").
 - The magic lives where spaces **agree** — cognates are exactly the words close in sound *and* spelling *and* meaning at once. A mix hugs that ridge.
 - Requirement: every space must score **any** candidate, not just ones it proposed. (Cost note: deep-mixing Semantic needs embeddings over the whole vocabulary, not just a translation dictionary.)
+- **One concept, once.** A journey through meaning is a walk through a thesaurus, not a translation pipeline: a word and its translation are one concept (a reading of each, in different languages, under 0.13 apart, one being the other's closest word in its language — perro and dog, burro and donkey, but not reina and king), and a journey never passes a concept twice — no translation of a word it has passed (pacifist … pacifista) and none of its start or goal (caballo → horse). Synonyms within one language (cat → kitten) are different words.
 - Each space comes with its **weight** (and its own pace and limits) in one `SpaceOptions`. Weights may be animated over progress — like faders on a mixer (start by sound, end by meaning).
 
 ## 7. Granularity & pairing **[decided; built except merge/split & reflow]**

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using VL.TextInterpolation.Navigation;
 using VLPath = VL.Lib.IO.Path;
 
@@ -6,8 +7,9 @@ namespace VL.TextInterpolation.Spaces;
 /// <summary>
 /// Semantic: closeness by meaning — semantic similarity via cross-lingual word embeddings
 /// (docs/DESIGN.md §11). <see cref="Distance"/> is cosine distance between word vectors and
-/// <see cref="Propose"/> returns the nearest words by meaning — so a journey crosses languages
-/// by meaning (e.g. amor → amour → amore → love) when the embeddings share one space. Loaded from
+/// <see cref="Propose"/> returns the nearest words by meaning — so a journey can cross languages
+/// by meaning when the embeddings share one space, while a word and its translation are one
+/// concept (<see cref="Translates"/>) that a journey never passes twice. Loaded from
 /// semantic packs (<see cref="Load"/>; ConceptNet Numberbatch, one pack per language). Siblings:
 /// <see cref="Orthographic"/> (spelling), <see cref="Visual"/> (look), <see cref="Phonetic"/> (sound);
 /// mixable with all of them. A coordinate space (<see cref="ICoordinateSpace"/>): every word has a
@@ -20,6 +22,8 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
 
     private readonly WordVectors _vectors;
     private readonly IvfIndex? _index;
+    private readonly ConcurrentDictionary<(int Row, string Language), int> _closestIn = new(); // a reading's closest reading in a language
+    private Dictionary<string, int[]>? _readingsByLanguage;
 
     /// <summary>
     /// Creates the space over a word-embedding store. For large vocabularies it builds an
@@ -117,4 +121,59 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
     /// <inheritdoc />
     public IReadOnlyList<string> LanguagesOf(string element)
         => _vectors.LanguagesOf((element ?? string.Empty).Trim());
+
+    // ── Translations: one concept in two languages ──
+
+    // Translations sit closer than this (perro ~ dog 0.02; the farthest measured, burro ~ donkey,
+    // 0.12); closeness alone is not enough, though: reina sits 0.06 from king, yet its translation
+    // is queen.
+    private const float TranslationDistance = 0.13f;
+
+    /// <summary>
+    /// Whether two words are one concept in two languages: a reading of each, in different
+    /// languages, close together (under 0.13), one being the other's closest word in its language — perro and
+    /// dog, burro and donkey, but not reina and king (reina's closest English word is queen).
+    /// Synonyms within one language (cat, kitten) never count, however close.
+    /// </summary>
+    internal bool Translates(string a, string b)
+    {
+        if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return false;
+        var readingsA = _vectors.Rows(a);
+        var readingsB = _vectors.Rows(b);
+        if (readingsA is null || readingsB is null) return false;
+        foreach (int ra in readingsA)
+            foreach (int rb in readingsB)
+            {
+                string languageA = _vectors.LanguageAt(ra), languageB = _vectors.LanguageAt(rb);
+                if (string.Equals(languageA, languageB, StringComparison.OrdinalIgnoreCase)) continue;
+                float distance = WordVectors.CosineToDistance(WordVectors.Dot(_vectors.RawVector(ra), _vectors.RawVector(rb)));
+                if (distance >= TranslationDistance) continue;
+                if (ClosestIn(ra, languageB) == rb || ClosestIn(rb, languageA) == ra) return true;
+            }
+        return false;
+    }
+
+    // The reading of the language closest to this reading (exact; computed once per pair asked).
+    private int ClosestIn(int reading, string language)
+        => _closestIn.GetOrAdd((reading, language), key =>
+        {
+            var vector = _vectors.RawVector(key.Row);
+            int best = -1;
+            float bestCosine = float.NegativeInfinity;
+            foreach (int row in ReadingsIn(key.Language))
+            {
+                if (row == key.Row) continue;
+                float cosine = WordVectors.Dot(vector, _vectors.RawVector(row));
+                if (cosine > bestCosine) { bestCosine = cosine; best = row; }
+            }
+            return best;
+        });
+
+    private int[] ReadingsIn(string language)
+    {
+        var byLanguage = _readingsByLanguage ??= Enumerable.Range(0, _vectors.Count)
+            .GroupBy(_vectors.LanguageAt, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.OrdinalIgnoreCase);
+        return byLanguage.TryGetValue(language, out var rows) ? rows : Array.Empty<int>();
+    }
 }
