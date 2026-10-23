@@ -11,7 +11,8 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class NavigatorTests
 {
-    private static Navigator Spelling(NavigatorOptions? options = null) => new(RealData.Orthographic("en"), options);
+    // One letter per step keeps these tests of the navigator's mechanics exact.
+    private static Navigator Spelling(NavigatorOptions? options = null) => new(RealData.Orthographic("en", maxEditDistance: 1), options);
 
     private static void AssertRealWordsInSingleLetterSteps(IReadOnlyList<string> path)
     {

@@ -84,11 +84,11 @@ internal static class RealData
     public static IReadOnlyList<string> Vocabulary(string lang) => LoadSemantic(lang).Elements;
 
     /// <summary>Orthographic over a language's real vocabulary, built once per setting for the whole run.</summary>
-    public static Orthographic Orthographic(string lang, int maxEditDistance = 1)
+    public static Orthographic Orthographic(string lang, int maxEditDistance = 2)
         => SpellingCache.GetOrAdd((lang, maxEditDistance), _ => new Orthographic(Vocabulary(lang), maxEditDistance));
 
     /// <summary>Visual over a language's real vocabulary, built once per setting for the whole run.</summary>
-    public static Visual Visual(string lang, int maxEditDistance = 1)
+    public static Visual Visual(string lang, int maxEditDistance = 2)
         => LookCache.GetOrAdd((lang, maxEditDistance), _ => new Visual(Vocabulary(lang), maxEditDistance));
 
     /// <summary>How many letters change between two words — an Orthographic distance in letters.</summary>

@@ -13,8 +13,13 @@ public sealed class Visual : ISpace
 
     /// <summary>Creates the space over a word list, indexing it once for neighbor lookup.</summary>
     /// <param name="vocabulary">The words a journey may step through.</param>
-    /// <param name="maxEditDistance">How many letter edits a proposed neighbor may be away.</param>
-    public Visual(IEnumerable<string> vocabulary, int maxEditDistance = 1)
+    /// <param name="maxEditDistance">
+    /// How many letters one step may change (add, remove or replace). 2 by default: a walk still
+    /// prefers one-letter steps, which cost less, and changes two only where no one-letter step
+    /// leads on — so it morphs instead of ending in a jump (light → flight → flirt → dirt → dark,
+    /// not light → aright → dark). 3 found the same walks on real words.
+    /// </param>
+    public Visual(IEnumerable<string> vocabulary, int maxEditDistance = 2)
         => _vocabulary = new VocabularyIndex(vocabulary, maxEditDistance);
 
     /// <inheritdoc />
