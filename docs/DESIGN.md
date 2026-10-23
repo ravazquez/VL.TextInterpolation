@@ -78,7 +78,7 @@ path score = Σ step costs + remaining(head, goal)        // + Σ affinity penal
 
 ## 5. Behaviors — *how it moves* **[decided; built]**
 
-The performance stage turns **one global progress into a per-element *local* progress**. This is exactly the `LocalProgress` field in the result model (§10). Built as `IBehavior` (a stack on `TextLerp`, applied in order): **Stagger** (cascading overlap), **Wave** (a soft completion front sweeps across), **Typewriter** (strict left-to-right), **Shuffle** (seeded random order). Each is named after the familiar motion it imitates.
+The performance stage turns **one global progress into a per-element *local* progress**. This is exactly each element's `Progress` in the result (§10). Built as `IBehavior` (a stack on `TextLerp`, applied in order): **Stagger** (cascading overlap), **Wave** (a soft completion front sweeps across), **Typewriter** (strict left-to-right), **Shuffle** (seeded random order). Each is named after the familiar motion it imitates.
 
 - **NOT ours — external:** anything that just reshapes the single progress scalar over the whole timeline — `pingpong`, `bounce`, `cyclic`, `ease`, `reverse`, `delay`. vvvv's LFO/envelope/transition nodes drive the progress pin; we never reimplement them.
 
@@ -116,12 +116,10 @@ Three distinct knobs: **path length** (emerges from stride; also requestable via
 
 ## 10. Result model **[decided]**
 
-- Top level: **`Text`** and **`Progress`** first-class, plus two direct outputs: **`Characters`** and **`Languages`**.
-- Underneath, a **type-keyed bundle of components**, each injected only by whatever produced it:
-  - **CoreResult** — always present; one **`Character`** per *visible* character (an emoji or a letter with its accent is one Character): its text, origin (source / target / invented), `LocalProgress`, source/target index. Exposed directly as `TextResult.Characters`. *Behaviors (§5) write LocalProgress here.*
-  - **LanguageResult** — per-word languages + the characters each word spans; attached when a language-aware space (Phonetic, Semantic) is in the mix — the union over all of them. Exposed directly as `TextResult.Languages` (empty when absent).
-- **Honest absence** (component missing, not a fake default). **Predictable** (≈1:1 between what you plug in and what you get back). Access by concrete type (`Get<T>()`), each a flat list at its native granularity with an index map back to characters.
-- **[future]** an *agreement* component (per-word: how strongly the mixed spaces concurred + dominant space — the cognate-ridge signal). Designed, not yet computed by anything, so it does not exist in code.
+- A result (`TextResult`) is the **`Text`** as shown, the overall **`Progress`**, and **one list of `Elements`** — the things that journey: words when the spaces work on words, characters when they work on characters (a block or line appearing or disappearing whole is one element). Never two levels: at character level each element simply is a character.
+- Each **`Element`**: its **`Text`** as shown now (with punctuation); **`From`** and **`To`**, the source and target elements it journeys between (empty when it appears / disappears); **`Origin`** — **Source**, **Target** or **Tween** (a word passed on the way, like the in-between drawings of an animation); its own **`Progress`** (*behaviors, §5, give each element its own*); **`SourcePosition`** / **`TargetPosition`**, its place in each text counted in elements from 0 across the whole text (-1 when absent) — so a renderer can slide a word from its old place to its new one; its **`Languages`** (when a language-aware space is in the mix — the union over all of them — else empty); and **`Start`** / **`Length`**, where it sits in `Text`.
+- Spaces and line breaks between elements are gaps, not elements. A shader wanting one instance per character expands each element by its Start and Length.
+- **[future]** an *agreement* signal per element (how strongly the mixed spaces concurred + dominant space — the cognate-ridge signal). Designed, not yet computed by anything, so it does not exist in code.
 
 ## 11. Lexicon pipeline **[decided; partly built]**
 
@@ -155,7 +153,7 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 - **Sampling is distance-paced:** each path word holds the screen in proportion to how far its step actually travels (arrival times from the mixed distance), so dense clusters don't rush and big leaps don't linger.
 - **Measured (2026-07):** `.sempack` load ≈ 1–2 s for 100k words (vs ~90 s raw-text preprocess — hence packs). Gradient plans in low ms per leg (one full projection scan of 100k × 300-dim). Walk at beam 8 ≈ 100–200 ms per hard leg over ~45k words. Phonetic: the curated per-language packs (PackBuilder, 2026-10) load in ≈ 0.25 s for English, ≈ 0.85 s for all seven languages (~118k readings, ≈ 120 MB with their coordinates) — the raw 1.88M-word dictionaries (≈ 9 s) are no longer loaded at runtime; a sound proposal takes ≈ 2.5 ms in one language, ≈ 12 ms across all seven.
 - **Planning runs the routes in parallel (2026-10-14)**, a route that repeats in the text found once: two real ~130-word paragraphs plan in ≈ 2.5–3 s by spelling or meaning walk and ≈ 1 s by meaning gradient (20 cores; 7–8 s and 2.5 s one at a time). The slowest routes now set the time.
-- **GPU**: the lerp logic stays on CPU (graph search is a poor GPU fit, and it's one-time anyway). The GPU's job is rendering — and the per-character result (`LocalProgress`, origin, language, agreement) is exactly the per-character instance data a shader consumes (fade / scale / slide / color / glow-on-cognate). CPU emits the table; the shader makes it move.
+- **GPU**: the lerp logic stays on CPU (graph search is a poor GPU fit, and it's one-time anyway). The GPU's job is rendering — and the per-element result (progress, origin, positions, languages) is exactly the per-instance data a shader consumes (fade / scale / slide / color / glow-on-cognate). CPU emits the table; the shader makes it move.
 
 ## 14. Naming **[locked]**
 
@@ -173,12 +171,12 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 | Goals | the adjective completing "a ___ goal" | `Fixed`, `Open` |
 | Pairings | the adjective completing "___ pairing" | `Ordered`, `Positional`, `Closest` (later `Free`) |
 
-**Vocabulary:** an **element** is what travels; a **token** is an element plus its **decoration** (punctuation). A **pair** is what the pairing makes: a source unit and the target unit it journeys to, either of which may be absent. A **reading** is a word's (spelling, language) variant — a spelling shared by several languages has several readings. Spaces with positions have **coordinates** (never "chart"). The navigator's settings are its **options** (Stride, Drift, PathsExplored, MaxSteps, CandidatesPerStep, MinStep, Mode); a space's or affinity's strength in a mix is its **weight**. Travel modes are **Walk** and **Gradient**; **Drift** is the one straying option, read per mode. A result is made of **characters** (one per visible character). Positions in a sequence are **indices**. The built per-language data are **packs** (semantic packs, phonetic packs); the downloads they are built from are **sources**. The whole-timeline progress shapers (bounce/pingpong/ease…) are *not* library types — they drive the progress pin from vvvv.
+**Vocabulary:** an **element** is what travels; a **token** is an element plus its **decoration** (punctuation). A **pair** is what the pairing makes: a source unit and the target unit it journeys to, either of which may be absent. A **reading** is a word's (spelling, language) variant — a spelling shared by several languages has several readings. Spaces with positions have **coordinates** (never "chart"). The navigator's settings are its **options** (Stride, Drift, PathsExplored, MaxSteps, CandidatesPerStep, MinStep, Mode); a space's or affinity's strength in a mix is its **weight**. Travel modes are **Walk** and **Gradient**; **Drift** is the one straying option, read per mode. A result is made of **elements**, each with an **origin** (Source, Target, Tween); an element's place in the source or target text is its **position**. The built per-language data are **packs** (semantic packs, phonetic packs); the downloads they are built from are **sources**. The whole-timeline progress shapers (bounce/pingpong/ease…) are *not* library types — they drive the progress pin from vvvv.
 
 ## 15. Open / next
 
 - **[open]** pairing merge/split (`I'm→I am`), reflow default, punctuation rule (§7); scoring default tuning (§3).
-- **[open]** computing the agreement signal for a future agreement component (§10) — the cognate-ridge detector.
+- **[open]** computing the agreement signal (§10) — the cognate-ridge detector.
 - **[open]** gradient refinements: an absolute off-line cap (a hard "corridor" for antipodal pairs), arc (slerp) instead of chord sampling.
 - **[open]** the phonetic distance's costs know articulation, not the ear: s and θ are neighbors by place yet easy to tell apart, f and θ are not; perceptual confusion data could set the costs (the coordinates follow whatever the costs say).
 - **[open]** a shared affinity-penalty scale across travel modes — Walk adds penalties to (d ÷ Stride)², Gradient to raw d, so one weight bites differently per mode (§3, §4).

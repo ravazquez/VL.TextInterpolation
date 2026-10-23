@@ -143,7 +143,7 @@ public class PhoneticTests
         var lerp = new TextLerp("night", "nuit", new Navigator(space,
             new NavigatorOptions(Mode: TravelMode.Walk, MinStep: 0.02f, MaxSteps: 6)));
 
-        Assert.Equal(new[] { "en" }, Assert.Single(lerp.Sample(0f).Languages).Languages);
-        Assert.Equal(new[] { "fr" }, Assert.Single(lerp.Sample(1f).Languages).Languages);
+        Assert.Equal(new[] { "en" }, Assert.Single(lerp.Sample(0f).Elements).Languages);
+        Assert.Equal(new[] { "fr" }, Assert.Single(lerp.Sample(1f).Elements).Languages);
     }
 }

@@ -1,94 +1,103 @@
 using VL.TextInterpolation.Behaviors;
 using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Results;
-using VL.TextInterpolation.Spaces;
 using Xunit;
 
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// The per-character metadata a renderer consumes (docs/DESIGN.md §10, §13): character origins tell
-/// where each character came from, and behaviors write each element's LOCAL progress into its characters —
-/// exactly the per-character instance data a shader needs. Words journey through the real
-/// English vocabulary.
+/// What each element on screen tells a renderer (docs/DESIGN.md §10, §13): where it comes from and
+/// goes (the words and their positions), whether it shows the source, the target or a tween, and
+/// how far it is through its own journey (behaviors give each element its own) — exactly the
+/// per-element data a patch or shader animates. Words journey through the real English vocabulary.
 /// </summary>
 public class ResultMetadataTests
 {
     private static Navigator Nav() => new(RealData.Orthographic("en"));
 
-    private static TextLerp CatDog(IBehavior[]? behaviors = null)
-        => new("cat", "dog", Nav(), behaviors: behaviors);
-
     [Fact]
-    public void At_the_endpoints_no_character_comes_from_the_other_side()
+    public void At_the_endpoints_no_element_comes_from_the_other_side()
     {
-        var lerp = CatDog();
+        var lerp = new TextLerp("cat", "dog", Nav());
 
-        Assert.DoesNotContain(lerp.Sample(0f).Characters, c => c.Origin == CharacterOrigin.Target);
-        Assert.DoesNotContain(lerp.Sample(1f).Characters, c => c.Origin == CharacterOrigin.Source);
+        Assert.All(lerp.Sample(0f).Elements, e => Assert.Equal(ElementOrigin.Source, e.Origin));
+        Assert.All(lerp.Sample(1f).Elements, e => Assert.Equal(ElementOrigin.Target, e.Origin));
     }
 
     [Fact]
-    public void In_between_words_are_marked_invented()
+    public void Words_passed_on_the_way_are_tweens()
     {
-        var lerp = CatDog();
+        var lerp = new TextLerp("cat", "dog", Nav());
 
-        // Somewhere mid-journey the rendered word is neither source nor target…
-        bool sawInvented = false;
+        bool sawTween = false;
         for (int s = 1; s < 20; s++)
         {
-            var r = lerp.Sample(s / 20f);
-            if (r.Text != "cat" && r.Text != "dog")
+            var shown = Assert.Single(lerp.Sample(s / 20f).Elements);
+            if (shown.Text is not ("cat" or "dog"))
             {
-                sawInvented = true;
-                Assert.All(r.Characters, c => Assert.Equal(CharacterOrigin.Invented, c.Origin));
+                sawTween = true;
+                Assert.Equal(ElementOrigin.Tween, shown.Origin);
             }
         }
-        Assert.True(sawInvented, "the journey never left the endpoints");
+        Assert.True(sawTween, "the journey never left the endpoints");
     }
 
     [Fact]
-    public void Behaviors_write_local_progress_into_the_characters()
+    public void Behaviors_give_each_element_its_own_progress()
     {
         var lerp = new TextLerp("big cat", "old dog", Nav(), behaviors: new IBehavior[] { new Typewriter() });
 
-        // At 0.5 with a typewriter: the first word's characters are DONE (local 1), the second's
-        // haven't started (local 0) — per-element local progress, not the global 0.5.
-        var characters = lerp.Sample(0.5f).Characters;
-        var firstWord = characters.TakeWhile(c => c.Text != " ").ToList();
-        var secondWord = characters.SkipWhile(c => c.Text != " ").Skip(1).ToList();
-
-        Assert.All(firstWord, c => Assert.Equal(1f, c.LocalProgress));
-        Assert.All(secondWord, c => Assert.Equal(0f, c.LocalProgress));
+        // At 0.5 with a typewriter the first word has finished its journey and the second has
+        // not started: each element's own progress, not the global 0.5.
+        var elements = lerp.Sample(0.5f).Elements;
+        Assert.Equal(2, elements.Count);
+        Assert.Equal(1f, elements[0].Progress);
+        Assert.Equal(0f, elements[1].Progress);
     }
 
     [Fact]
-    public void Characters_link_back_to_their_source_and_target_elements()
+    public void Each_element_says_where_it_comes_from_and_where_it_goes()
     {
-        var lerp = new TextLerp("big cat", "old dog", Nav());
+        var elements = new TextLerp("big cat", "old dog", Nav()).Sample(0.5f).Elements;
 
-        var characters = lerp.Sample(0.5f).Characters;
-        var firstWord = characters.TakeWhile(c => c.Text != " ").ToList();
-        var space = characters.Single(c => c.Text == " ");
-        var secondWord = characters.SkipWhile(c => c.Text != " ").Skip(1).ToList();
-
-        Assert.All(firstWord, c => { Assert.Equal(0, c.SourceIndex); Assert.Equal(0, c.TargetIndex); });
-        Assert.All(secondWord, c => { Assert.Equal(1, c.SourceIndex); Assert.Equal(1, c.TargetIndex); });
-        Assert.Equal(-1, space.SourceIndex); // a joiner belongs to no unit
-        Assert.Equal(-1, space.TargetIndex);
-
-        // A disappearing unit keeps its source linkage and has no target.
-        var shrinking = new TextLerp("big cat", "old", Nav());
-        var early = shrinking.Sample(0.1f).Characters;
-        Assert.Contains(early, c => c.Text != " " && c.SourceIndex >= 0 && c.TargetIndex == -1);
+        Assert.Equal(("big", "old", 0, 0), (elements[0].From, elements[0].To, elements[0].SourcePosition, elements[0].TargetPosition));
+        Assert.Equal(("cat", "dog", 1, 1), (elements[1].From, elements[1].To, elements[1].SourcePosition, elements[1].TargetPosition));
     }
 
     [Fact]
-    public void The_space_between_words_is_an_invented_character()
+    public void An_appearing_word_comes_from_nowhere_and_moves_the_words_after_it()
     {
-        var lerp = new TextLerp("big cat", "old dog", Nav());
+        // the cat → the big cat: "big" has no source; "cat" is word 1 of the source, word 2 of the target.
+        var elements = new TextLerp("the cat", "the big cat", Nav()).Sample(1f).Elements;
 
-        var space = lerp.Sample(0.5f).Characters.Single(c => c.Text == " ");
-        Assert.Equal(CharacterOrigin.Invented, space.Origin);
+        var big = elements.Single(e => e.To == "big");
+        Assert.Equal(("", -1, 1), (big.From, big.SourcePosition, big.TargetPosition));
+        var cat = elements.Single(e => e.To == "cat");
+        Assert.Equal((1, 2), (cat.SourcePosition, cat.TargetPosition));
+    }
+
+    [Fact]
+    public void A_disappearing_word_goes_nowhere()
+    {
+        // big cat → old: cat travels to old, big disappears.
+        var early = new TextLerp("big cat", "old", Nav()).Sample(0.1f).Elements;
+        Assert.Contains(early, e => e.From == "big" && e.To == "" && e.SourcePosition == 0 && e.TargetPosition == -1);
+    }
+
+    [Fact]
+    public void Positions_count_across_the_whole_text_not_per_line()
+    {
+        var elements = new TextLerp("red sky\ncold night", "red sky\ncold day", Nav()).Sample(1f).Elements;
+        var day = elements.Single(e => e.To == "day");
+        Assert.Equal(("night", 3, 3), (day.From, day.SourcePosition, day.TargetPosition));
+    }
+
+    [Fact]
+    public void Spaces_and_line_breaks_are_gaps_not_elements()
+    {
+        var result = new TextLerp("big cat\nold dog", "big cow\nold dot", Nav()).Sample(0.5f);
+        Assert.Equal(4, result.Elements.Count);
+        Assert.DoesNotContain(result.Elements, e => string.IsNullOrWhiteSpace(e.Text));
+        ElementAssert.SitInTheText(result);
     }
 }

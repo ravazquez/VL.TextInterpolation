@@ -153,7 +153,7 @@ public class StructureTests
         {
             var r = lerp.Sample(i / 200f);
             Assert.DoesNotContain("\n\n\n", r.Text);
-            Assert.Equal(r.Text, string.Concat(r.Characters.Select(c => c.Text))); // the characters spell the text exactly
+            ElementAssert.SitInTheText(r); // every element sits exactly where the text shows it
             Assert.False(r.Text.EndsWith('\n'), $"trailing newline at {i / 200f:F3}: '{r.Text}'");
         }
         Assert.Equal("cold moon\n\nlong night\nthe cat", lerp.Sample(0f).Text);
@@ -174,7 +174,7 @@ public class StructureTests
         for (int i = 0; i <= 40; i++)
         {
             var r = lerp.Sample(i / 40f);
-            Assert.Equal(r.Text, string.Concat(r.Characters.Select(c => c.Text))); // the characters spell the text exactly
+            ElementAssert.SitInTheText(r); // every element sits exactly where the text shows it
             Assert.DoesNotContain("\n\n\n", r.Text);          // never more than one blank line
             Assert.False(r.Text.StartsWith('\n'));
             Assert.False(r.Text.EndsWith('\n'));

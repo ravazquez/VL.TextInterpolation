@@ -80,7 +80,7 @@ royal     king → kingdom → reinar → royal → reina → queen
 crossing  night → atardecer → daytime → weekday → day → día
 ```
 
-`new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text`, its `Characters` (one per visible character: origin, local progress, source/target indices) and, when a language-aware space is in the mix, its `Languages` (each word's full set of languages) — ready-made per-character instance data for a renderer.
+`new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text` and its `Elements` — each word (or character) on screen with what it journeys from and to, whether it shows the source, the target or a tween on the way, its own progress, its positions in both texts, its languages when a language-aware space is in the mix, and where it sits in the text — ready-made per-element instance data for a renderer.
 
 ## In vvvv gamma
 

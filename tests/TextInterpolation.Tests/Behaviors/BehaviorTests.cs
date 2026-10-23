@@ -154,15 +154,15 @@ public class BehaviorTests
             differs = stacked.Sample(i / 20f).Text != plain.Sample(i / 20f).Text;
         Assert.True(differs, "a Stagger+Wave stack should change how the middle plays");
 
-        // Per-element local progress stays monotonic under the stack. An element is known by its
-        // source and target indices (a word may also appear or disappear); joiners belong to none.
+        // Each element's own progress stays monotonic under the stack. An element is known by its
+        // positions in the source and target texts (a word may also appear or disappear).
         var last = new Dictionary<(int, int), float>();
         for (int i = 0; i <= 20; i++)
-            foreach (var c in stacked.Sample(i / 20f).Characters.Where(c => c.SourceIndex >= 0 || c.TargetIndex >= 0))
+            foreach (var e in stacked.Sample(i / 20f).Elements)
             {
-                var element = (c.SourceIndex, c.TargetIndex);
-                Assert.True(c.LocalProgress >= last.GetValueOrDefault(element) - 1e-5f, $"element {element} moved backwards");
-                last[element] = c.LocalProgress;
+                var element = (e.SourcePosition, e.TargetPosition);
+                Assert.True(e.Progress >= last.GetValueOrDefault(element) - 1e-5f, $"element {element} moved backwards");
+                last[element] = e.Progress;
             }
     }
 

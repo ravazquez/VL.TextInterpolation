@@ -35,17 +35,17 @@ public class TextLerpTests
     }
 
     [Fact]
-    public void Characters_track_origin_at_the_endpoints()
+    public void Elements_track_origin_at_the_endpoints()
     {
         var lerp = new TextLerp("cat", "dog", Nav());
 
         var start = lerp.Sample(0f);
         Assert.Equal("cat", start.Text);
-        Assert.All(start.Characters, c => Assert.Equal(CharacterOrigin.Source, c.Origin));
+        Assert.All(start.Elements, e => Assert.Equal(ElementOrigin.Source, e.Origin));
 
         var end = lerp.Sample(1f);
         Assert.Equal("dog", end.Text);
-        Assert.All(end.Characters, c => Assert.Equal(CharacterOrigin.Target, c.Origin));
+        Assert.All(end.Elements, e => Assert.Equal(ElementOrigin.Target, e.Origin));
     }
 
     [Fact]
@@ -90,8 +90,7 @@ public class TextLerpTests
         for (int i = 0; i <= 20; i++)
         {
             var r = lerp.Sample(i / 20f);
-            Assert.NotNull(r.Core);
-            Assert.Equal(r.Text, string.Concat(r.Characters.Select(c => c.Text))); // the characters spell the text exactly
+            ElementAssert.SitInTheText(r); // every element sits exactly where the text shows it
         }
     }
 }

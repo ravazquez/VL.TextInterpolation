@@ -50,18 +50,15 @@ public class SemanticTests
     }
 
     [Fact]
-    public void Lerp_over_a_language_aware_space_carries_per_word_languages()
+    public void Lerp_over_a_language_aware_space_tells_each_element_its_languages()
     {
         var lerp = new TextLerp("cat", "perro", new Navigator(RealData.LoadSemantic("en", "es")));
 
-        var start = lerp.Sample(0f).Get<LanguageResult>();
-        Assert.NotNull(start);
-        Assert.Equal("cat", start!.Words[0].Word);
-        Assert.Contains("en", start.Words[0].Languages);
+        var start = Assert.Single(lerp.Sample(0f).Elements);
+        Assert.Equal("cat", start.Text);
+        Assert.Contains("en", start.Languages);
 
-        // Whatever word is rendered mid-journey, its language rides along.
-        var mid = lerp.Sample(0.5f).Get<LanguageResult>();
-        Assert.NotNull(mid);
-        Assert.NotEmpty(Assert.Single(mid!.Words).Languages);
+        // Whatever word is shown mid-journey, its language rides along.
+        Assert.NotEmpty(Assert.Single(lerp.Sample(0.5f).Elements).Languages);
     }
 }

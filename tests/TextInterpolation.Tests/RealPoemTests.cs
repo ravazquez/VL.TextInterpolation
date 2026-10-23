@@ -88,7 +88,7 @@ public class RealPoemTests
         for (int i = 0; i <= 200; i++)
         {
             var result = lerp.Sample(i / 200f);
-            Assert.Equal(result.Text, string.Concat(result.Characters.Select(c => c.Text))); // the characters spell the text exactly
+            ElementAssert.SitInTheText(result); // every element sits exactly where the text shows it
             Assert.DoesNotContain("\n\n\n", result.Text);
             Assert.False(result.Text.StartsWith('\n') || result.Text.EndsWith('\n'));
 

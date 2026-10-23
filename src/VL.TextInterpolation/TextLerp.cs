@@ -87,11 +87,14 @@ public sealed class TextLerp
         var blocks = new List<BlockPlan>(blockPairs.Count);
         var traveling = new List<PairPlan>();
         int elementCount = 0;
+        int sourceAt = 0, targetAt = 0; // how many elements of each text come before the next pair
         foreach (var blockPair in blockPairs)
         {
             if (!blockPair.IsPaired)
             {
-                blocks.Add(BlockPlan.Unit(new PairPlan(blockPair, blockPair.Source ?? blockPair.Target!)));
+                var wholeBlock = blockPair.Source is not null ? sourceBlocks[blockPair.SourceIndex] : targetBlocks[blockPair.TargetIndex];
+                int blockElements = wholeBlock.Sum(line => Tokenize(line, _granularity).Count);
+                blocks.Add(BlockPlan.Unit(Unit(blockPair, blockElements, ref sourceAt, ref targetAt)));
                 elementCount++;
                 continue;
             }
@@ -106,14 +109,15 @@ public sealed class TextLerp
             {
                 if (!linePair.IsPaired)
                 {
-                    lines.Add(LinePlan.Unit(new PairPlan(linePair, linePair.Source ?? linePair.Target!)));
+                    int lineElements = Tokenize(linePair.Source ?? linePair.Target!, _granularity).Count;
+                    lines.Add(LinePlan.Unit(Unit(linePair, lineElements, ref sourceAt, ref targetAt)));
                     elementCount++;
                     continue;
                 }
 
                 lines.Add(LinePlan.Paired(PlanLine(
                     sourceLines[linePair.SourceIndex], targetLines[linePair.TargetIndex],
-                    navigator, elementPairing, via, traveling, ref elementCount)));
+                    navigator, elementPairing, via, traveling, ref elementCount, ref sourceAt, ref targetAt)));
             }
             blocks.Add(BlockPlan.Paired(lines));
         }
@@ -134,7 +138,7 @@ public sealed class TextLerp
     // found afterwards. Punctuation is decoration on the word (docs/DESIGN.md §7) — the journey
     // runs on the element, and the decoration switches from source's to target's mid-element.
     private static List<PairPlan> PlanLine(string sourceLine, string targetLine, Navigator navigator,
-        IPairing pairing, string[]? via, List<PairPlan> traveling, ref int elementCount)
+        IPairing pairing, string[]? via, List<PairPlan> traveling, ref int elementCount, ref int sourceAt, ref int targetAt)
     {
         var sourceTokens = Tokenize(sourceLine, navigator.Granularity);
         var targetTokens = Tokenize(targetLine, navigator.Granularity);
@@ -158,20 +162,50 @@ public sealed class TextLerp
                     new Pair(pair.Source is not null ? decorated : null,
                               pair.Target is not null ? decorated : null,
                               pair.SourceIndex, pair.TargetIndex),
-                    decorated));
+                    decorated)
+                {
+                    From = pair.Source ?? string.Empty,
+                    To = pair.Target ?? string.Empty,
+                    SourcePosition = pair.Source is not null ? sourceAt + pair.SourceIndex : -1,
+                    TargetPosition = pair.Target is not null ? targetAt + pair.TargetIndex : -1,
+                });
             }
             else
             {
                 var src = sourceTokens[pair.SourceIndex];
                 var tgt = targetTokens[pair.TargetIndex];
                 var plan = new PairPlan(pair, RouteFor(pair, via),
-                    src.Prefix, src.Suffix, tgt.Prefix, tgt.Suffix);
+                    src.Prefix, src.Suffix, tgt.Prefix, tgt.Suffix)
+                {
+                    From = pair.Source!,
+                    To = pair.Target!,
+                    SourcePosition = sourceAt + pair.SourceIndex,
+                    TargetPosition = targetAt + pair.TargetIndex,
+                };
                 plans.Add(plan);
                 traveling.Add(plan);
             }
             elementCount++;
         }
+        sourceAt += sourceTokens.Count;
+        targetAt += targetTokens.Count;
         return plans;
+    }
+
+    // A block or line appearing or disappearing whole is one element, placed where its first
+    // element would be; it holds <paramref name="count"/> elements of its own text.
+    private static PairPlan Unit(Pair pair, int count, ref int sourceAt, ref int targetAt)
+    {
+        var plan = new PairPlan(pair, pair.Source ?? pair.Target!)
+        {
+            From = pair.Source ?? string.Empty,
+            To = pair.Target ?? string.Empty,
+            SourcePosition = pair.Source is not null ? sourceAt : -1,
+            TargetPosition = pair.Target is not null ? targetAt : -1,
+        };
+        if (pair.Source is not null) sourceAt += count;
+        else targetAt += count;
+        return plan;
     }
 
     /// <summary>Renders the lerp at <paramref name="progress"/>. Cheap — only reads the plan.</summary>
@@ -185,9 +219,7 @@ public sealed class TextLerp
         string elementSeparator = _granularity == Granularity.Character ? "" : " ";
 
         var text = new System.Text.StringBuilder();
-        var characters = new List<Character>();
-        var wordLanguages = _granularity != Granularity.Character && _navigator.KnowsLanguages
-            ? new List<WordLanguage>() : null;
+        var elements = new List<Element>();
         string pending = string.Empty; // separator owed before the next emitted piece
         int elementIndex = 0;
 
@@ -197,7 +229,7 @@ public sealed class TextLerp
 
             if (block.UnitPlan is { } blockUnit)
             {
-                blockEmitted = Emit(blockUnit, ref elementIndex, ref pending, text, characters, wordLanguages, progress);
+                blockEmitted = Emit(blockUnit, ref elementIndex, ref pending, text, elements, progress);
             }
             else
             {
@@ -207,13 +239,13 @@ public sealed class TextLerp
 
                     if (line.UnitPlan is { } lineUnit)
                     {
-                        lineEmitted = Emit(lineUnit, ref elementIndex, ref pending, text, characters, wordLanguages, progress);
+                        lineEmitted = Emit(lineUnit, ref elementIndex, ref pending, text, elements, progress);
                     }
                     else
                     {
                         foreach (var plan in line.Elements!)
                         {
-                            if (Emit(plan, ref elementIndex, ref pending, text, characters, wordLanguages, progress))
+                            if (Emit(plan, ref elementIndex, ref pending, text, elements, progress))
                             {
                                 lineEmitted = true;
                                 pending = elementSeparator;
@@ -228,41 +260,28 @@ public sealed class TextLerp
             if (blockEmitted) pending = "\n\n";
         }
 
-        var components = new List<IResultComponent> { new CoreResult(characters) };
-        if (wordLanguages is not null)
-            components.Add(new LanguageResult(wordLanguages));
-
-        return new TextResult(text.ToString(), progress, components);
+        return new TextResult(text.ToString(), progress, elements);
     }
 
     // Renders one plan; returns whether it produced content. The owed separator is written
     // first, so hidden elements/lines/blocks never leave stray spaces or newlines behind.
     private bool Emit(PairPlan plan, ref int elementIndex, ref string pending,
-        System.Text.StringBuilder text, List<Character> characters,
-        List<WordLanguage>? wordLanguages, float progress)
+        System.Text.StringBuilder text, List<Element> elements, float progress)
     {
         float local = progress;
         foreach (var behavior in _behaviors)
             local = behavior.LocalProgress(elementIndex, _elementCount, local);
         elementIndex++;
 
-        string piece = plan.Render(local, out CharacterOrigin origin, out string element);
+        string piece = plan.Render(local, out ElementOrigin origin, out string shown);
         if (piece.Length == 0) return false;
 
-        if (pending.Length > 0)
-        {
-            foreach (char separator in pending)
-                characters.Add(new Character(separator.ToString(), CharacterOrigin.Invented, local));
-            text.Append(pending);
-            pending = string.Empty;
-        }
+        text.Append(pending);
+        pending = string.Empty;
 
-        int start = characters.Count;
-        var visible = System.Globalization.StringInfo.GetTextElementEnumerator(piece);
-        while (visible.MoveNext())
-            characters.Add(new Character((string)visible.Current, origin, local, plan.SourceIndex, plan.TargetIndex));
-        if (wordLanguages is not null && element.Length > 0)
-            wordLanguages.Add(new WordLanguage(piece, _navigator.LanguagesOf(element), start, characters.Count - start));
+        var languages = _navigator.KnowsLanguages && shown.Length > 0 ? _navigator.LanguagesOf(shown) : Array.Empty<string>();
+        elements.Add(new Element(piece, plan.From, plan.To, origin, local,
+            plan.SourcePosition, plan.TargetPosition, languages, text.Length, piece.Length));
         text.Append(piece);
         return true;
     }
@@ -397,17 +416,23 @@ public sealed class TextLerp
             })).Value;
         }
 
-        /// <summary>Index of this pair's unit in the source sequence, or -1 (appearing).</summary>
-        public int SourceIndex => _pair.SourceIndex;
+        /// <summary>The source element (or whole unit) it journeys from; empty when it appears.</summary>
+        public string From { get; init; } = string.Empty;
 
-        /// <summary>Index of this pair's unit in the target sequence, or -1 (disappearing).</summary>
-        public int TargetIndex => _pair.TargetIndex;
+        /// <summary>The target element (or whole unit) it journeys to; empty when it disappears.</summary>
+        public string To { get; init; } = string.Empty;
 
-        public string Render(float progress, out CharacterOrigin origin, out string element)
+        /// <summary>Its place in the source text, counted in elements from 0; -1 when it appears.</summary>
+        public int SourcePosition { get; init; } = -1;
+
+        /// <summary>Its place in the target text, counted in elements from 0; -1 when it disappears.</summary>
+        public int TargetPosition { get; init; } = -1;
+
+        public string Render(float progress, out ElementOrigin origin, out string element)
         {
             if (_pair.IsAppearing)
             {
-                origin = CharacterOrigin.Target;
+                origin = ElementOrigin.Target;
                 element = _pair.Target!;
                 // A partially revealed multi-line unit must not end in a bare newline —
                 // it would collide with the structural separator outside (\n\n\n).
@@ -416,15 +441,15 @@ public sealed class TextLerp
 
             if (_pair.IsDisappearing)
             {
-                origin = CharacterOrigin.Source;
+                origin = ElementOrigin.Source;
                 element = _pair.Source!;
                 return Reveal(_pair.Source!, Math.Clamp(1f - progress * 2f, 0f, 1f)).TrimEnd('\n');
             }
 
             string current = WalkPath(progress);
-            origin = current.Equals(_pair.Source, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Source
-                   : current.Equals(_pair.Target, StringComparison.OrdinalIgnoreCase) ? CharacterOrigin.Target
-                   : CharacterOrigin.Invented;
+            origin = current.Equals(_pair.Source, StringComparison.OrdinalIgnoreCase) ? ElementOrigin.Source
+                   : current.Equals(_pair.Target, StringComparison.OrdinalIgnoreCase) ? ElementOrigin.Target
+                   : ElementOrigin.Tween;
             element = current;
 
             // Punctuation rides the word: the source's decoration for the first half of this

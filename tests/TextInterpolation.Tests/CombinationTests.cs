@@ -91,18 +91,15 @@ public class CombinationTests
         Assert.Equal("cold hot", lerp.Sample(0f).Text);
         Assert.Equal("caliente cold", lerp.Sample(1f).Text);
 
-        // Mid-lerp, everything rides together: characters, per-word languages, typewriter order.
-        var mid = lerp.Sample(0.5f);
-        Assert.NotNull(mid.Core);
-        var langs = mid.Get<LanguageResult>();
-        Assert.NotNull(langs);
-        Assert.Equal(2, langs!.Words.Count);
+        // Mid-lerp, everything rides together: the elements, their languages, typewriter order.
+        var mid = lerp.Sample(0.5f).Elements;
+        Assert.Equal(2, mid.Count);
 
         // Typewriter: at 0.5 the FIRST word finished its journey, the second hasn't started.
-        Assert.Equal("caliente", langs.Words[0].Word);
-        Assert.Equal("hot", langs.Words[1].Word);
-        Assert.Contains("es", langs.Words[0].Languages);
-        Assert.Contains("en", langs.Words[1].Languages);
+        Assert.Equal("caliente", mid[0].Text);
+        Assert.Equal("hot", mid[1].Text);
+        Assert.Contains("es", mid[0].Languages);
+        Assert.Contains("en", mid[1].Languages);
     }
 
     [Fact]
@@ -117,8 +114,7 @@ public class CombinationTests
         foreach (var spaces in new[] { new ISpace[] { meaning, sound }, new ISpace[] { sound, meaning } })
         {
             var lerp = new TextLerp("pain", "night", new Navigator(spaces, new[] { 1f, 1f }));
-            var words = lerp.Sample(0f).Get<LanguageResult>()!.Words;
-            Assert.Equal(new[] { "en", "fr" }, Assert.Single(words).Languages);
+            Assert.Equal(new[] { "en", "fr" }, Assert.Single(lerp.Sample(0f).Elements).Languages);
         }
     }
 }

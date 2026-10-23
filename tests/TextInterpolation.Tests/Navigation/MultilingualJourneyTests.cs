@@ -40,9 +40,7 @@ public class MultilingualJourneyTests
         var seen = new HashSet<string>();
         for (int s = 0; s <= 20; s++)
         {
-            var langs = lerp.Sample(s / 20f).Get<LanguageResult>();
-            Assert.NotNull(langs);
-            var word = Assert.Single(langs!.Words);
+            var word = Assert.Single(lerp.Sample(s / 20f).Elements);
             Assert.NotEmpty(word.Languages); // every rendered word is a word of the loaded languages
             foreach (var language in word.Languages)
                 seen.Add(language);
@@ -54,26 +52,23 @@ public class MultilingualJourneyTests
     }
 
     [Fact]
-    public void Language_char_ranges_slice_the_text_exactly()
+    public void Each_element_with_its_languages_sits_exactly_in_the_text()
     {
         var lerp = new TextLerp("cold hot", "caliente frío", new Navigator(EnglishAndSpanish(), Gradient));
 
         for (int s = 0; s <= 10; s++)
         {
             var result = lerp.Sample(s / 10f);
-            var langs = result.Get<LanguageResult>();
-            Assert.NotNull(langs);
-
-            foreach (var w in langs!.Words)
-                Assert.Equal(w.Word, string.Concat(result.Characters.Skip(w.Start).Take(w.Length).Select(c => c.Text)));
+            ElementAssert.SitInTheText(result);
+            Assert.All(result.Elements, e => Assert.NotEmpty(e.Languages));
         }
     }
 
     [Fact]
-    public void Language_result_is_honestly_absent_without_a_language_aware_space()
+    public void Without_a_language_aware_space_no_element_has_languages()
     {
         var lerp = new TextLerp("cat", "dog", new Navigator(RealData.Orthographic("en")));
 
-        Assert.Null(lerp.Sample(0.5f).Get<LanguageResult>());
+        Assert.All(lerp.Sample(0.5f).Elements, e => Assert.Empty(e.Languages));
     }
 }

@@ -31,12 +31,12 @@ public class TextLerpEdgeTests
     public void An_emoji_is_one_character()
     {
         var lerp = new TextLerp("a🐱b", "axb", CharNav());
-        Assert.Equal(new[] { "a", "🐱", "b" }, lerp.Sample(0f).Characters.Select(c => c.Text));
+        Assert.Equal(new[] { "a", "🐱", "b" }, lerp.Sample(0f).Elements.Select(e => e.Text));
         for (int i = 0; i <= 10; i++)
         {
             var r = lerp.Sample(i / 10f);
             AssertValidUtf16(r.Text);
-            Assert.Equal(r.Text, string.Concat(r.Characters.Select(c => c.Text))); // the characters spell the text exactly
+            ElementAssert.SitInTheText(r); // every element sits exactly where the text shows it
         }
     }
 
@@ -77,7 +77,7 @@ public class TextLerpEdgeTests
         Assert.Equal("", lerp.Sample(0f).Text);
         Assert.Equal("", lerp.Sample(0.5f).Text);
         Assert.Equal("", lerp.Sample(1f).Text);
-        Assert.Empty(lerp.Sample(0.5f).Characters);
+        Assert.Empty(lerp.Sample(0.5f).Elements);
     }
 
     [Fact]
