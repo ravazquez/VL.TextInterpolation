@@ -120,8 +120,8 @@ public sealed class Navigator
     /// Travels a single leg from <paramref name="from"/> toward <paramref name="goal"/>, using
     /// the configured <see cref="TravelMode"/>. Gradient handles targeted legs whose endpoints have
     /// coordinates; everything else (endpoints without coordinates, an open-ended <see cref="Open"/>)
-    /// walks: a beam search keeping the <see cref="NavigatorOptions.BeamWidth"/> most promising
-    /// partial paths alive so it can route around dead-ends (docs/DESIGN.md §3, §8).
+    /// walks: it explores the <see cref="NavigatorOptions.PathsExplored"/> most promising
+    /// partial paths side by side, so it can back out of dead ends (docs/DESIGN.md §3, §8).
     /// </summary>
     public IReadOnlyList<string> TravelLeg(string from, IGoal goal) => TravelLeg(from, goal, exclude: null);
 
@@ -147,15 +147,15 @@ public sealed class Navigator
         if (goal.IsReached(from, Distance))
             return new[] { from };
 
-        var beam = new List<Node> { start };
+        var explored = new List<Node> { start };
         Node? bestArrival = null;   // cheapest path that actually reached the goal
         Node bestEffort = start;     // closest we ever got (for graceful arrival when we can't reach it)
 
-        for (int step = 0; step < _options.MaxSteps && beam.Count > 0; step++)
+        for (int step = 0; step < _options.MaxSteps && explored.Count > 0; step++)
         {
             var successors = new List<Node>();
 
-            foreach (var node in beam)
+            foreach (var node in explored)
             {
                 // Besides the neighbors the spaces propose, the goal itself is always a candidate: a
                 // walk arrives whenever stepping onto it is worth the step, not only when the goal
@@ -213,19 +213,19 @@ public sealed class Navigator
             }
 
             if (successors.Count == 0)
-                break; // the whole beam is stuck
+                break; // every explored path is stuck
 
             // Keep the most promising paths: lowest (cost so far + remaining distance to goal).
             successors.Sort((a, b) => (a.G + a.Remaining).CompareTo(b.G + b.Remaining));
-            beam = successors.Count > _options.BeamWidth
-                ? successors.GetRange(0, _options.BeamWidth)
+            explored = successors.Count > _options.PathsExplored
+                ? successors.GetRange(0, _options.PathsExplored)
                 : successors;
         }
 
         // Reached the goal → take the cheapest arrival. Otherwise, for a targeted goal, take the
         // closest attempt and jump to the target (graceful arrival); for an open goal, the best walk.
         Node chosen = bestArrival
-                   ?? (goal.Target is not null ? bestEffort : beam.Count > 0 ? beam[0] : start);
+                   ?? (goal.Target is not null ? bestEffort : explored.Count > 0 ? explored[0] : start);
 
         var result = PathOf(chosen);
         if (goal.Target is { } target && !result[^1].Equals(target, StringComparison.OrdinalIgnoreCase))
@@ -234,7 +234,7 @@ public sealed class Navigator
         return result;
     }
 
-    // The beam shares path prefixes through parent links instead of copying a list and a
+    // The explored paths share their prefixes through parent links instead of copying a list and a
     // visited set per successor; a path is materialised only once, for the chosen node.
     private static bool OnPath(Node node, string candidate)
     {
@@ -474,7 +474,7 @@ public sealed class Navigator
         return candidates;
     }
 
-    // A partial path kept alive in the beam: where it is, the chain it came by (parent links —
+    // A partial path being explored: where it is, the chain it came by (parent links —
     // prefixes are shared, never copied), the step cost so far (G), and how far it still is
     // from the goal (Remaining = the search heuristic).
     private sealed record Node(

@@ -38,8 +38,8 @@ public class NavigatorTests
     [Fact]
     public void Wider_beam_still_travels_through_real_small_steps()
     {
-        // A wider beam keeps more paths alive (better bridges) but must preserve the invariants.
-        var path = Spelling(new NavigatorOptions(BeamWidth: 8)).Travel(Route.Between("cat", "dog"));
+        // Exploring more paths finds better bridges but must preserve the invariants.
+        var path = Spelling(new NavigatorOptions(PathsExplored: 8)).Travel(Route.Between("cat", "dog"));
 
         Assert.Equal("cat", path[0]);
         Assert.Equal("dog", path[^1]);

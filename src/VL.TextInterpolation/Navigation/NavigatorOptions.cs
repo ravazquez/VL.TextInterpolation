@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
 /// Tuning for the journey's feel (docs/DESIGN.md §3). The two independent dials are
-/// <see cref="Stride"/> and <see cref="Drift"/>; <see cref="BeamWidth"/> and
+/// <see cref="Stride"/> and <see cref="Drift"/>; <see cref="PathsExplored"/> and
 /// <see cref="MaxSteps"/> are the performance/quality levers. Defaults aim at the
 /// "smooth, efficient crawl" cell (short stride, low drift).
 /// </summary>
@@ -22,10 +22,12 @@ namespace VL.TextInterpolation.Navigation;
 /// line; raise it and the smoothest continuation — mixed distance from the previous waypoint,
 /// plus affinities — wins among the near-the-line candidates).
 /// </param>
-/// <param name="BeamWidth">
-/// Walk only: candidate paths kept alive. 1 = greedy (fastest, weakest routes); the default 8
-/// routes around dead-ends at interactive planning cost; push to 32–64 for the best bridges on a
-/// single important lerp, or drop toward 1 when planning very large texts.
+/// <param name="PathsExplored">
+/// Walk only: how many paths the walk explores side by side before it commits to one. 1 = it
+/// always takes the best-looking next step and can walk into dead ends (heart → hearse → hoarse
+/// → horse → … → money → mind); the default 8 backs out of them (heart → hear → head → mead →
+/// mend → mind) at interactive planning cost; push to 32–64 for the best routes on a single
+/// important lerp, or drop toward 1 when planning very large texts.
 /// </param>
 /// <param name="MaxSteps">
 /// Cap on a single leg's length. <b>Walk:</b> max steps taken. <b>Gradient:</b> the number of
@@ -46,7 +48,7 @@ namespace VL.TextInterpolation.Navigation;
 public sealed record NavigatorOptions(
     float Stride = 0.6f,
     float Drift = 0.1f,
-    int BeamWidth = 8,
+    int PathsExplored = 8,
     int MaxSteps = 24,
     int CandidatesPerStep = 24,
     float MinStep = 0f,

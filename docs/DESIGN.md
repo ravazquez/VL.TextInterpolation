@@ -17,7 +17,7 @@ Five nouns, and that's almost the whole thing:
 - **Element** — the thing being laid out: a character, or a word. (The element kind is the granularity.)
 - **Space** — *how elements are laid out in relation to each other.* The layout. Gives **distance** between any two elements and their **neighbors**. The same elements have many spaces (letters have an alphabet layout *and* an ASCII layout; the same words have a sound layout *and* a spelling layout *and* a meaning layout) — just as RGB and LAB are two layouts of the same colors.
 - **Navigator** — *moves between elements through a space.* It does two jobs:
-  - **plans the route** — *where it goes* (which elements form the path): a **travel mode** (Walk = neighbor steps; Gradient = the straight line through a space's coordinates), its **options** (stride, drift, beam width, max steps, min step) + a stack of **affinities**.
+  - **plans the route** — *where it goes* (which elements form the path): a **travel mode** (Walk = neighbor steps; Gradient = the straight line through a space's coordinates), its **options** (stride, drift, paths explored, max steps, min step) + a stack of **affinities**.
   - **performs the route** — *how it moves* (how progress plays the path): a stack of **behaviors**.
 - **Affinity** — biases *which* elements get chosen (length, rarity, prefer-language). Stackable. → planning.
 - **Behavior** — shapes *how* the chosen path is performed over progress (stagger, wave, typewriter, shuffle). Stackable. → performance.
@@ -59,7 +59,7 @@ path score = Σ step costs + remaining(head, goal)        // + Σ affinity penal
 
 - **Stride** *(Walk)* — how long a comfortable step is, in the space's own distance. A short stride gives many small, smooth steps; a long stride allows leaps.
 - **Drift** — *permission to stray from the direct path.* Walk: how much a step may fail to progress toward the goal before rejection (0 = strict beeline, can dead-end; raise to escape valleys). Gradient: how far beyond the most on-line element a waypoint may sit (0 = strictest gradient; raise to let the mix pick near-the-line alternatives).
-- **BeamWidth** *(Walk)* — candidate paths kept alive. 1 = greedy; 8 default; 32–64 for one important lerp.
+- **PathsExplored** *(Walk)* — how many paths the walk explores side by side before committing (a beam search). 1 = greedy; 8 default; 32–64 for one important lerp.
 - **MaxSteps** — Walk: max steps per leg. Gradient: number of line segments = max waypoints (the gradient's resolution).
 - **MinStep** — minimum distance a step must cover; skips near-synonyms so each waypoint is a distinct concept (~0.15 suits Semantic; 0 for character spaces).
 
@@ -173,7 +173,7 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 | Goals | the adjective completing "a ___ goal" | `Fixed`, `Open` |
 | Pairings | the adjective completing "___ pairing" | `Ordered`, `Positional`, `Closest` (later `Free`) |
 
-**Vocabulary:** an **element** is what travels; a **token** is an element plus its **decoration** (punctuation). A **pair** is what the pairing makes: a source unit and the target unit it journeys to, either of which may be absent. A **reading** is a word's (spelling, language) variant — a spelling shared by several languages has several readings. Spaces with positions have **coordinates** (never "chart"). The navigator's settings are its **options** (Stride, Drift, BeamWidth, MaxSteps, CandidatesPerStep, MinStep, Mode); a space's or affinity's strength in a mix is its **weight**. Travel modes are **Walk** and **Gradient**; **Drift** is the one straying option, read per mode. A result is made of **characters** (one per visible character). Positions in a sequence are **indices**. The built per-language data are **packs** (semantic packs, phonetic packs); the downloads they are built from are **sources**. The whole-timeline progress shapers (bounce/pingpong/ease…) are *not* library types — they drive the progress pin from vvvv.
+**Vocabulary:** an **element** is what travels; a **token** is an element plus its **decoration** (punctuation). A **pair** is what the pairing makes: a source unit and the target unit it journeys to, either of which may be absent. A **reading** is a word's (spelling, language) variant — a spelling shared by several languages has several readings. Spaces with positions have **coordinates** (never "chart"). The navigator's settings are its **options** (Stride, Drift, PathsExplored, MaxSteps, CandidatesPerStep, MinStep, Mode); a space's or affinity's strength in a mix is its **weight**. Travel modes are **Walk** and **Gradient**; **Drift** is the one straying option, read per mode. A result is made of **characters** (one per visible character). Positions in a sequence are **indices**. The built per-language data are **packs** (semantic packs, phonetic packs); the downloads they are built from are **sources**. The whole-timeline progress shapers (bounce/pingpong/ease…) are *not* library types — they drive the progress pin from vvvv.
 
 ## 15. Open / next
 
@@ -183,5 +183,4 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 - **[open]** the phonetic distance's costs know articulation, not the ear: s and θ are neighbors by place yet easy to tell apart, f and θ are not; perceptual confusion data could set the costs (the coordinates follow whatever the costs say).
 - **[open]** a shared affinity-penalty scale across travel modes — Walk adds penalties to (d ÷ Stride)², Gradient to raw d, so one weight bites differently per mode (§3, §4).
 - **[open]** the Walk beam's ranking mixes two scales: Σ (d ÷ Stride)² step costs + the raw remaining distance, so cheap sideways steps can crowd goal-ward paths out of the beam. Tried 2026-10-14: measuring the remaining distance in strides too shortened some walks (sound: rain → sane → snow, was 26 steps) and sent others wandering (sound: sun → moon 16 steps, was 3) — not adopted; needs a proper study (§3).
-- **[open]** names still to settle: the results family (component names), BeamWidth, by the readability test.
 - **[open]** data/perf runway: HNSW upgrade for Propose recall/speed, sub-step character lerping between path words (§9).

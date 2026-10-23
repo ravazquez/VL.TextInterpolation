@@ -186,16 +186,16 @@ public class ParameterEffectTests
         Assert.True(connected.Count >= 6, $"8 proposals should chain through, got {string.Join(" → ", connected)}");
     }
 
-    // ── BeamWidth: invariants at every width; effect proven on real data ────────
+    // ── PathsExplored: invariants at every setting; effect proven on real data ────────
 
     [Theory]
     [InlineData(1)]
     [InlineData(4)]
     [InlineData(32)]
-    public void Any_beam_width_keeps_the_journey_valid(int beam)
+    public void Any_number_of_paths_explored_keeps_the_journey_valid(int paths)
     {
         var space = EvenArc(out var w);
-        var path = Travel(space, new NavigatorOptions(Stride: 0.13f, BeamWidth: beam), w[0], w[^1]);
+        var path = Travel(space, new NavigatorOptions(Stride: 0.13f, PathsExplored: paths), w[0], w[^1]);
 
         Assert.Equal(w[0], path[0]);
         Assert.Equal(w[^1], path[^1]);
@@ -203,14 +203,14 @@ public class ParameterEffectTests
     }
 
     [Fact]
-    public void Beam_width_changes_walks_on_a_real_vocabulary()
+    public void Paths_explored_change_walks_on_a_real_vocabulary()
     {
         var space = RealData.LoadSemantic("en");
 
-        var greedy = Travel(space, new NavigatorOptions(BeamWidth: 1, MinStep: 0.15f), "cat", "moon");
-        var wide = Travel(space, new NavigatorOptions(BeamWidth: 32, MinStep: 0.15f), "cat", "moon");
+        var greedy = Travel(space, new NavigatorOptions(PathsExplored: 1, MinStep: 0.15f), "cat", "moon");
+        var wide = Travel(space, new NavigatorOptions(PathsExplored: 32, MinStep: 0.15f), "cat", "moon");
 
-        Assert.NotEqual(greedy, wide); // over a real vocabulary a wider beam finds a different (better) route
+        Assert.NotEqual(greedy, wide); // over a real vocabulary exploring more paths finds a different (better) route
     }
 
     // ── Mode-awareness: Walk-only dials must do NOTHING in Gradient ──────────────
@@ -220,9 +220,9 @@ public class ParameterEffectTests
     {
         var space = EvenArc(out var w);
         var a = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient,
-            Stride: 0.6f, BeamWidth: 1, CandidatesPerStep: 2), w[0], w[^1]);
+            Stride: 0.6f, PathsExplored: 1, CandidatesPerStep: 2), w[0], w[^1]);
         var b = Travel(space, new NavigatorOptions(Mode: TravelMode.Gradient,
-            Stride: 0.058f, BeamWidth: 64, CandidatesPerStep: 50), w[0], w[^1]);
+            Stride: 0.058f, PathsExplored: 64, CandidatesPerStep: 50), w[0], w[^1]);
 
         Assert.Equal(a, b);
     }

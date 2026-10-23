@@ -8,7 +8,7 @@ namespace VL.TextInterpolation.Navigation;
 public enum TravelMode
 {
     /// <summary>
-    /// Step through neighbors, each step judged by the mixed distance (beam search). Works in
+    /// Step through neighbors, each step judged by the mixed distance, several paths explored side by side. Works in
     /// every space — it only needs distances and proposals.
     /// </summary>
     Walk,
