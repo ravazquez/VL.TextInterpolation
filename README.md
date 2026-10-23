@@ -37,6 +37,7 @@ An image that helps: the navigator is a creature walking from A to B, and each s
 ```csharp
 using VL.TextInterpolation;
 using VL.TextInterpolation.Behaviors;
+using VL.TextInterpolation.Affinities;
 using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
 using Path = VL.Lib.IO.Path;
@@ -53,6 +54,15 @@ var meaning = Semantic.Load(new[] {
 var gradient = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 8);
 var royal = new TextLerp("king", "queen", new Navigator(meaning, gradient));
 var crossing = new TextLerp("night", "día", new Navigator(meaning, gradient));
+
+// Prefer everyday words: the rarity packs rank each language's words, most common first, so a
+// journey favors the words people actually use over rare ones
+var everyday = Rarity.Load(new[] {
+    new Path(data + @"\rarity\en.txt"),
+    new Path(data + @"\rarity\es.txt") });
+var plain = new Navigator(new[] { new WeightedSpace(meaning, 1f) },
+    new[] { new WeightedAffinity(everyday, 0.3f) }, gradient);
+var animals = new TextLerp("mouse", "horse", plain);
 
 // Sound: one phonetic pack per language, the same symmetric loading; spelling over the vocabulary
 var sound = Phonetic.Load(new[] {
@@ -78,6 +88,7 @@ What those journeys pass through on the real data:
 ```
 royal     king → kingdom → reinar → royal → reina → queen
 crossing  night → atardecer → daytime → weekday → day → día
+animals   mouse → rat → hamster → cat → dog → donkey → caballo → horse
 ```
 
 `new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text` and its `Elements` — each word (or character) on screen with what it journeys from and to, whether it shows the source, the target or a tween on the way, its own progress, its positions in both texts, its languages when a language-aware space is in the mix, and where it sits in the text — ready-made per-element instance data for a renderer.
