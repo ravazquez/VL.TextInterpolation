@@ -34,12 +34,12 @@ public class DeepMixTests
         float o = ortho.Distance("cat", "dog");
         float f = phonetic.Distance("cat", "dog");
 
-        var even = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 1f, 1f });
+        var even = new Navigator(new[] { new SpaceOptions(ortho, 1f), new SpaceOptions(phonetic, 1f) });
         Assert.True(Math.Abs(even.Distance("cat", "dog") - (o + f) / 2f) < 1e-4f);
 
         // At the extremes, a single space wins — that's the weight.
-        var orthoOnly = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 1f, 0f });
-        var phoneticOnly = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 0f, 1f });
+        var orthoOnly = new Navigator(new[] { new SpaceOptions(ortho, 1f), new SpaceOptions(phonetic, 0f) });
+        var phoneticOnly = new Navigator(new[] { new SpaceOptions(ortho, 0f), new SpaceOptions(phonetic, 1f) });
         Assert.True(Math.Abs(orthoOnly.Distance("cat", "dog") - o) < 1e-4f);
         Assert.True(Math.Abs(phoneticOnly.Distance("cat", "dog") - f) < 1e-4f);
     }
@@ -49,7 +49,7 @@ public class DeepMixTests
     {
         var phonetic = RealData.LoadPhonetic("en");
         var ortho = new Orthographic(phonetic.Elements);
-        var nav = new Navigator(new ISpace[] { ortho, phonetic }, new[] { 0.7f, 0.3f });
+        var nav = new Navigator(new[] { new SpaceOptions(ortho, 0.7f), new SpaceOptions(phonetic, 0.3f) });
 
         var path = nav.Travel(Route.Between("cat", "dog"));
 

@@ -17,17 +17,18 @@ public class RealPoemTests
     private const string EnTarget = "a warm sun,\nthe bright day";
     private const string EsSource = "la luna blanca\nla noche negra";
 
-    private static readonly NavigatorOptions Meaning =
-        new(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 6);
-    private static readonly NavigatorOptions Sound =
-        new(Mode: TravelMode.Walk, PathsExplored: 8, Stride: 0.6f, MinStep: 0.02f, CandidatesPerStep: 32, MaxSteps: 8, Drift: 0.15f);
+    private static Navigator Meaning(ISpace space) => new(
+        new[] { new SpaceOptions(space, MinStep: 0.15f, MaxSteps: 6) }, null, new NavigatorOptions(Mode: TravelMode.Gradient));
+    private static Navigator Sound(ISpace space) => new(
+        new[] { new SpaceOptions(space, Stride: 0.6f, MinStep: 0.02f, MaxSteps: 8) }, null,
+        new NavigatorOptions(Mode: TravelMode.Walk, PathsExplored: 8, CandidatesPerStep: 32, Drift: 0.15f));
 
     // ── 1. poem → poem, same language (English only) ──
 
     [Fact]
     public void English_poem_to_english_poem_by_meaning()
     {
-        var lerp = new TextLerp(EnSource, EnTarget, new Navigator(RealData.LoadSemantic("en"), Meaning));
+        var lerp = new TextLerp(EnSource, EnTarget, Meaning(RealData.LoadSemantic("en")));
         var journeyWords = SweepAndCheck(lerp, EnSource, EnTarget);
 
         AssertLanguages(journeyWords, RealData.LoadSemantic("en"), "en");
@@ -38,7 +39,7 @@ public class RealPoemTests
     public void English_poem_to_english_poem_by_sound()
     {
         var phonetic = RealData.LoadPhonetic("en");
-        var lerp = new TextLerp(EnSource, EnTarget, new Navigator(phonetic, Sound));
+        var lerp = new TextLerp(EnSource, EnTarget, Sound(phonetic));
         var journeyWords = SweepAndCheck(lerp, EnSource, EnTarget);
 
         AssertLanguages(journeyWords, phonetic, "en");
@@ -49,7 +50,7 @@ public class RealPoemTests
     [Fact]
     public void Spanish_poem_to_english_poem_by_meaning()
     {
-        var lerp = new TextLerp(EsSource, EnTarget, new Navigator(RealData.LoadSemantic("es", "en"), Meaning));
+        var lerp = new TextLerp(EsSource, EnTarget, Meaning(RealData.LoadSemantic("es", "en")));
         var journeyWords = SweepAndCheck(lerp, EsSource, EnTarget);
 
         // Every in-between word belongs to Spanish or English — no third language can leak,
@@ -63,7 +64,7 @@ public class RealPoemTests
     {
         var phonetic = RealData.LoadPhonetic("es", "en");
 
-        var lerp = new TextLerp(EsSource, EnTarget, new Navigator(phonetic, Sound));
+        var lerp = new TextLerp(EsSource, EnTarget, Sound(phonetic));
         var journeyWords = SweepAndCheck(lerp, EsSource, EnTarget);
 
         AssertLanguages(journeyWords, phonetic, "es", "en"); // judged by the space actually navigated

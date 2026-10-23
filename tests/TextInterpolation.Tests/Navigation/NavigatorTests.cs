@@ -11,8 +11,8 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class NavigatorTests
 {
-    // One letter per step keeps these tests of the navigator's mechanics exact.
-    private static Navigator Spelling(NavigatorOptions? options = null) => new(RealData.Orthographic("en", maxEditDistance: 1), options);
+    private static Navigator Spelling(NavigatorOptions? options = null, int? maxSteps = null)
+        => new(new[] { new SpaceOptions(RealData.Orthographic("en"), MaxSteps: maxSteps) }, null, options);
 
     private static void AssertRealWordsInSingleLetterSteps(IReadOnlyList<string> path)
     {
@@ -52,20 +52,20 @@ public class NavigatorTests
     {
         var nav = Spelling();
 
-        var exact = nav.TravelLeg("cat", new Fixed("dog"));
-        var loose = nav.TravelLeg("cat", new Fixed("dog", epsilon: 0.7f)); // a word one letter off "dog" already counts
+        var exact = nav.TravelLeg("black", new Fixed("white"));
+        var loose = nav.TravelLeg("black", new Fixed("white", epsilon: 0.45f)); // a word two letters off "white" already counts
 
         // A loose goal is reached from a near-miss word, so the leg ends sooner (the target is
         // still appended for graceful arrival).
         Assert.True(loose.Count < exact.Count,
             $"epsilon should shorten the leg: {string.Join(" → ", loose)} vs {string.Join(" → ", exact)}");
-        Assert.Equal("dog", loose[^1]);
+        Assert.Equal("white", loose[^1]);
     }
 
     [Fact]
     public void An_open_goal_wanders_without_a_target()
     {
-        var path = Spelling(new NavigatorOptions(MaxSteps: 6)).TravelLeg("cat", new Open());
+        var path = Spelling(maxSteps: 6).TravelLeg("cat", new Open());
 
         Assert.Equal("cat", path[0]);
         Assert.True(path.Count > 1);

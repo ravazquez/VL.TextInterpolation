@@ -51,17 +51,18 @@ var letters = new TextLerp("cat", "dog", new Navigator(Ordinal.Alphabet("en")));
 var meaning = Semantic.Load(new[] {
     new Path(data + @"\semantic\en.sempack"),
     new Path(data + @"\semantic\es.sempack") });
-var gradient = new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 8);
-var royal = new TextLerp("king", "queen", new Navigator(meaning, gradient));
-var crossing = new TextLerp("night", "día", new Navigator(meaning, gradient));
+// Meaning has coordinates, so a journey follows the straight line through it (the gradient),
+// with meaning's own pace and number of waypoints — nothing to tune
+var royal = new TextLerp("king", "queen", new Navigator(meaning));
+var crossing = new TextLerp("night", "día", new Navigator(meaning));
 
 // Prefer everyday words: the rarity packs rank each language's words, most common first, so a
 // journey favors the words people actually use over rare ones
 var everyday = Rarity.Load(new[] {
     new Path(data + @"\rarity\en.txt"),
     new Path(data + @"\rarity\es.txt") });
-var plain = new Navigator(new[] { new WeightedSpace(meaning, 1f) },
-    new[] { new WeightedAffinity(everyday, 0.3f) }, gradient);
+var plain = new Navigator(new[] { new SpaceOptions(meaning) },
+    new[] { new WeightedAffinity(everyday, 0.3f) });
 var animals = new TextLerp("mouse", "horse", plain);
 
 // Sound: one phonetic pack per language, the same symmetric loading; spelling over the vocabulary
@@ -70,8 +71,15 @@ var sound = Phonetic.Load(new[] {
     new Path(data + @"\phonetic\es.txt") });
 var spelling = new Orthographic(meaning.Elements);
 
-// Deep mix: the spaces vote together on every step
-var mix = new Navigator(new ISpace[] { meaning, spelling, sound }, new[] { 0.5f, 0.3f, 0.2f });
+// Each space has its own settings; set one and the rest stay the space's own. Stride is the
+// pace of a walk: shorter gives more, smaller steps
+var slow = new TextLerp("day", "night", new Navigator(new[] { new SpaceOptions(spelling, Stride: 0.3f) }));
+
+// Deep mix: the spaces vote together on every step, each with its weight (and its own settings)
+var mix = new Navigator(new[] {
+    new SpaceOptions(meaning, Weight: 0.5f),
+    new SpaceOptions(spelling, Weight: 0.3f),
+    new SpaceOptions(sound, Weight: 0.2f) });
 var blended = new TextLerp("cat", "dog", mix);
 
 // Behaviors shape how the path performs over progress
@@ -86,9 +94,11 @@ Console.WriteLine(royal.Sample(0.5f).Text);
 What those journeys pass through on the real data:
 
 ```
-royal     king → kingdom → reinar → royal → reina → queen
-crossing  night → atardecer → daytime → weekday → day → día
-animals   mouse → rat → hamster → cat → dog → donkey → caballo → horse
+royal     king → tito → reinado → realeza → monarch → reina → queen
+crossing  night → nightly → medianoche → atardecer → saturday → noon → domingo → semana → day → día
+animals   mouse → rat → hamster → gerbil → conejo → animal → burro → donkey → palomino → pony → caballo → horse
+slow      day → daya → daga → naga → night
+blended   cat → ratón → hamster → ferret → vet → pet → poodle → cachorro → dog
 ```
 
 `new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text` and its `Elements` — each word (or character) on screen with what it journeys from and to, whether it shows the source, the target or a tween on the way, its own progress, its positions in both texts, its languages when a language-aware space is in the mix, and where it sits in the text — ready-made per-element instance data for a renderer.
@@ -97,7 +107,7 @@ animals   mouse → rat → hamster → cat → dog → donkey → caballo → h
 
 Reference `src/VL.TextInterpolation/VL.TextInterpolation.csproj` (or the NuGet package once published) and patch:
 
-`Load (Semantic)` (a spread of semantic-pack Paths) / `Load (Phonetic)` (a spread of phonetic-pack Paths) / `Alphabet (Ordinal)` → `Create NavigatorOptions` → `Navigator` (spaces + weights as parallel spreads) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Loading and planning take from a fraction of a second to a few seconds; so the patch never waits, use their background versions — `Load (Async)` (beside each space's `Load`) and `TextLerp (Async)` — which redo their work when an input changes, keep the last result until the new one is ready (TextLerp (Async) shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built for vvvv gamma 8 (.NET 10, VL.Core 2026.8.0-0230 — a preview, published on vvvv's own package feed, which the repository's `nuget.config` adds).
+`Load (Semantic)` (a spread of semantic-pack Paths) / `Load (Phonetic)` (a spread of phonetic-pack Paths) / `Alphabet (Ordinal)` → one `SpaceOptions` per space (its weight; leave Stride, Min Step and Max Steps empty for the space's own) → `Cons` them into one spread → `Navigator` (with `NavigatorOptions` for the travel mode and drift) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Loading and planning take from a fraction of a second to a few seconds; so the patch never waits, use their background versions — `Load (Async)` (beside each space's `Load`) and `TextLerp (Async)` — which redo their work when an input changes, keep the last result until the new one is ready (TextLerp (Async) shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built for vvvv gamma 8 (.NET 10, VL.Core 2026.8.0-0230 — a preview, published on vvvv's own package feed, which the repository's `nuget.config` adds).
 
 ## Data
 

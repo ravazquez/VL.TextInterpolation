@@ -30,7 +30,7 @@ public class AffinityTests
     }
 
     private static Navigator WithLength(int value, TravelMode mode) => new(
-        new[] { new WeightedSpace(ForkSpace(), 1f) },
+        new[] { new SpaceOptions(ForkSpace(), 1f) },
         new[] { new WeightedAffinity(new Length(value), 1f) },
         new NavigatorOptions(Mode: mode));
 
@@ -61,7 +61,7 @@ public class AffinityTests
     {
         // With weight 0 the penalty is multiplied away — the affinity must not influence scores.
         var nav = new Navigator(
-            new[] { new WeightedSpace(ForkSpace(), 1f) },
+            new[] { new SpaceOptions(ForkSpace(), 1f) },
             new[] { new WeightedAffinity(new Length(2), 0f) },
             new NavigatorOptions(Mode: TravelMode.Walk));
 
@@ -111,7 +111,7 @@ public class AffinityTests
     public void Rarity_zero_picks_the_everyday_fork(TravelMode mode)
     {
         var nav = new Navigator(
-            new[] { new WeightedSpace(RegisterForkSpace(), 1f) },
+            new[] { new SpaceOptions(RegisterForkSpace(), 1f) },
             new[] { new WeightedAffinity(EnglishRarity(0f), 1f) },
             new NavigatorOptions(Mode: mode));
 
@@ -126,7 +126,7 @@ public class AffinityTests
     public void Rarity_one_picks_the_rare_fork(TravelMode mode)
     {
         var nav = new Navigator(
-            new[] { new WeightedSpace(RegisterForkSpace(), 1f) },
+            new[] { new SpaceOptions(RegisterForkSpace(), 1f) },
             new[] { new WeightedAffinity(EnglishRarity(1f), 1f) },
             new NavigatorOptions(Mode: mode));
 
@@ -214,7 +214,7 @@ public class AffinityTests
     public void Language_picks_the_fork_in_the_preferred_language(TravelMode mode, string language, string chosen, string avoided)
     {
         var nav = new Navigator(
-            new[] { new WeightedSpace(LanguageForkSpace(), 1f) },
+            new[] { new SpaceOptions(LanguageForkSpace(), 1f) },
             new[] { new WeightedAffinity(new Language(new[] { language }), 1f) },
             new NavigatorOptions(Mode: mode));
 

@@ -16,7 +16,7 @@ public class JourneyTests
     {
         var meaning = RealData.LoadSemantic("en");
 
-        var path = new Navigator(meaning).Travel(Route.Between("rain", "snow"));
+        var path = new Navigator(meaning, new NavigatorOptions(Mode: TravelMode.Walk)).Travel(Route.Between("rain", "snow"));
 
         Assert.Equal("rain", path[0]);
         Assert.Equal("snow", path[^1]);
@@ -54,8 +54,7 @@ public class JourneyTests
     [Fact]
     public void Blended_spaces_still_complete_the_lerp()
     {
-        var blend = new Navigator(
-            new ISpace[] { RealData.LoadSemantic("en"), RealData.Orthographic("en") }, new[] { 0.5f, 0.5f });
+        var blend = new Navigator(new[] { new SpaceOptions(RealData.LoadSemantic("en"), 0.5f), new SpaceOptions(RealData.Orthographic("en"), 0.5f) });
 
         var path = blend.Travel(Route.Between("cat", "dog"));
 

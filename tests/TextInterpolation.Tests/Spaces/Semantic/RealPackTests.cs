@@ -28,11 +28,11 @@ public class RealPackTests
 
         foreach (var mode in new[] { TravelMode.Gradient, TravelMode.Walk })
         {
-            var options = new NavigatorOptions(Mode: mode, MinStep: 0.15f);
+            var options = new NavigatorOptions(Mode: mode);
             foreach (var (from, to) in new[] { ("gift", "poison"), ("casa", "house"), ("night", "love") })
                 Assert.Equal(
-                    new Navigator(forward, options).Travel(Route.Between(from, to)),
-                    new Navigator(reversed, options).Travel(Route.Between(from, to)));
+                    new Navigator(new[] { new SpaceOptions(forward, MinStep: 0.15f) }, null, options).Travel(Route.Between(from, to)),
+                    new Navigator(new[] { new SpaceOptions(reversed, MinStep: 0.15f) }, null, options).Travel(Route.Between(from, to)));
         }
     }
 
@@ -87,7 +87,7 @@ public class RealPackTests
     public void Close_pairs_journey_and_every_journey_approaches_monotonically()
     {
         var space = RealData.LoadSemantic("en");
-        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 8));
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0.15f, MaxSteps: 8) }, null, new NavigatorOptions(Mode: TravelMode.Gradient));
 
         // Close pairs (king~queen is 0.08 apart) must still be journeys, not a single jump.
         foreach (var (a, b) in new[] { ("king", "queen"), ("cat", "dog"), ("day", "night") })
@@ -129,7 +129,7 @@ public class RealPackTests
     public void English_gradient_journeys_are_structurally_sound()
     {
         var space = RealData.LoadSemantic("en");
-        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0.15f) }, null, new NavigatorOptions(Mode: TravelMode.Gradient));
 
         foreach (var (a, b) in new[] { ("cat", "dog"), ("day", "night"), ("water", "fire") })
         {
@@ -154,7 +154,7 @@ public class RealPackTests
     public void Journeys_bridge_across_languages()
     {
         var space = RealData.LoadSemantic(RealData.Languages);
-        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f));
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0.15f, MaxSteps: 24) }, null, new NavigatorOptions(Mode: TravelMode.Gradient));
 
         // Journeys between different-language endpoints must produce real bridges…
         foreach (var (a, b) in new[] { ("hund", "gatto"), ("agua", "feuer"), ("собака", "cachorro") })

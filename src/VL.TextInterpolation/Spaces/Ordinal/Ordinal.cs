@@ -58,6 +58,12 @@ public sealed class Ordinal : ISpace
     /// <inheritdoc />
     public string Name { get; }
 
+    /// <summary>How many characters the order holds.</summary>
+    internal int Count => _order.Length;
+
+    /// <summary>The distance between two neighboring characters of the order.</summary>
+    internal float OneCharacter => _order.Length < 2 ? 1f : 1f / (_order.Length - 1);
+
     /// <inheritdoc />
     public Granularity Granularity => Granularity.Character;
 

@@ -29,26 +29,25 @@ public class OrthographicTests
     [Fact]
     public void A_spelling_walk_morphs_where_one_letter_at_a_time_gets_stuck()
     {
-        // No chain of real words leads from light to dark one letter at a time, so with one letter
-        // per step the walk ends in a jump (… aright → dark, five letters at once). Up to two
-        // letters per step, the default, fill the gap: every step stays small.
-        int LargestStep(IReadOnlyList<string> path) => path.Zip(path.Skip(1), RealData.LetterEdits).Max();
-        var oneLetter = new Navigator(RealData.Orthographic("en", maxEditDistance: 1)).Travel(Route.Between("light", "dark"));
-        var twoLetters = new Navigator(RealData.Orthographic("en")).Travel(Route.Between("light", "dark"));
-
-        Assert.True(LargestStep(oneLetter) > 2, $"expected a jump: {string.Join(" → ", oneLetter)}");
-        Assert.True(LargestStep(twoLetters) <= 2, $"expected small steps: {string.Join(" → ", twoLetters)}");
+        // No chain of real words leads from light to dark one letter at a time; a step may change
+        // two letters, so the walk morphs (light → flight → … → dirt → dirk → dark) instead of
+        // ending in a jump that swaps five letters at once.
+        var path = new Navigator(RealData.Orthographic("en")).Travel(Route.Between("light", "dark"));
+        Assert.True(path.Zip(path.Skip(1), RealData.LetterEdits).Max() <= 2, $"expected small steps: {string.Join(" → ", path)}");
     }
 
     [Fact]
-    public void MaxEditDistance_widens_the_neighborhood()
+    public void Stride_sets_the_pace_of_a_spelling_walk()
     {
-        // cat → cost is two edits.
-        var tight = RealData.Orthographic("en", maxEditDistance: 1);
-        var wide = RealData.Orthographic("en", maxEditDistance: 2);
+        // The dial that matters in spelling: a short stride walks in many small steps, a long one
+        // in fewer, bigger ones (day → daya → saya → saga → naga → night at 0.3; day → dag → dig →
+        // nig → nigh → night at 1.0).
+        var spelling = RealData.Orthographic("en");
+        int WordsBetween(float stride) => new[] { ("day", "night"), ("black", "white"), ("rain", "snow"), ("heart", "mind"), ("cold", "warm") }
+            .Sum(p => new Navigator(new[] { new SpaceOptions(spelling, Stride: stride) }).Travel(Route.Between(p.Item1, p.Item2)).Count - 2);
 
-        Assert.DoesNotContain("cost", tight.Propose("cat", 1000));
-        Assert.Contains("cost", wide.Propose("cat", 1000));
+        int slow = WordsBetween(0.3f), brisk = WordsBetween(1.0f);
+        Assert.True(slow > brisk, $"stride 0.3: {slow} words between, stride 1.0: {brisk}");
     }
 
     [Fact]

@@ -26,9 +26,7 @@ Show("Orthographic (word space)  the cat → the dog",
 if (File.Exists(enIpa))
 {
     var sound = Phonetic.Load(new[] { new VL.Lib.IO.Path(enIpa) });
-    var mix = new Navigator(
-        new ISpace[] { new Orthographic(vocab), sound },
-        new[] { 0.6f, 0.4f });
+    var mix = new Navigator(new[] { new SpaceOptions(new Orthographic(vocab), 0.6f), new SpaceOptions(sound, 0.4f) });
     Show("Deep mix (spelling + sound)  the cat → the dog",
         new TextLerp("the cat", "the dog", mix));
 }

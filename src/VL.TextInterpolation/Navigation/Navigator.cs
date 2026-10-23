@@ -12,16 +12,23 @@ namespace VL.TextInterpolation.Navigation;
 /// </summary>
 public sealed class Navigator
 {
-    private readonly IReadOnlyList<WeightedSpace> _spaces;
+    private readonly IReadOnlyList<SpaceOptions> _spaces;
+    private readonly float[] _strides;   // per space: the stride in force
+    private readonly float[] _minSteps;  // per space: the smallest step in force
     private readonly IReadOnlyList<WeightedAffinity> _affinities;
     private readonly NavigatorOptions _options;
     private readonly float _totalSpaceWeight;
-    private readonly ICoordinateSpace? _coordinateSpace; // highest-weighted coordinate space (gradient axis provider)
+    private readonly ICoordinateSpace? _coordinateSpace; // the space that draws a gradient's line: the coordinate space counting most
+    private readonly int _gradientSegments;              // how many pieces that line is cut into: its space's MaxSteps
+    private readonly int _walkSteps;                     // a walk's cap: the MaxSteps of the most generous space
     private readonly IReadOnlyList<ILanguageAware> _languageAware; // every language-aware space in the mix
 
-    /// <summary>Creates a navigator over one or more weighted spaces and optional weighted affinities.</summary>
+    /// <summary>
+    /// Creates a navigator over one or more spaces, each with its own settings
+    /// (<see cref="SpaceOptions"/>), and optional weighted affinities.
+    /// </summary>
     public Navigator(
-        IReadOnlyList<WeightedSpace> spaces,
+        IReadOnlyList<SpaceOptions> spaces,
         IReadOnlyList<WeightedAffinity>? affinities = null,
         NavigatorOptions? options = null)
     {
@@ -29,6 +36,8 @@ public sealed class Navigator
             throw new ArgumentException("At least one space is required.", nameof(spaces));
 
         _spaces = spaces;
+        _strides = spaces.Select(s => s.StrideInForce).ToArray();
+        _minSteps = spaces.Select(s => s.MinStepInForce).ToArray();
         _affinities = affinities ?? Array.Empty<WeightedAffinity>();
         _options = options ?? new NavigatorOptions();
         _totalSpaceWeight = spaces.Sum(s => s.Weight);
@@ -37,58 +46,56 @@ public sealed class Navigator
             throw new ArgumentException("Space weights must sum to more than zero.", nameof(spaces));
 
         Granularity = spaces[0].Space.Granularity;
-        foreach (var (space, _) in spaces)
-            if (space.Granularity != Granularity)
+        foreach (var entry in spaces)
+            if (entry.Space.Granularity != Granularity)
                 throw new ArgumentException("All spaces in a navigator must share one granularity.", nameof(spaces));
 
         _languageAware = spaces.Select(s => s.Space).OfType<ILanguageAware>().ToArray();
 
-        _coordinateSpace = spaces
+        var drawsTheLine = spaces
             .Where(s => s.Space is ICoordinateSpace)
             .OrderByDescending(s => s.Weight)
-            .Select(s => (ICoordinateSpace)s.Space)
             .FirstOrDefault();
-
-        if (_options.Mode == TravelMode.Gradient && _coordinateSpace is null)
-            throw new ArgumentException(
-                "Gradient mode needs at least one space with coordinates (an ICoordinateSpace, e.g. Semantic). " +
-                "Use TravelMode.Walk for distance-only spaces.", nameof(options));
+        _coordinateSpace = drawsTheLine?.Space as ICoordinateSpace;
+        _gradientSegments = drawsTheLine?.MaxStepsInForce ?? 0;
+        _walkSteps = spaces.Max(s => s.MaxStepsInForce);
     }
 
-    /// <summary>
-    /// Creates a navigator from parallel lists of spaces and weights — no tuples, the vvvv-friendly
-    /// form. Wire spaces into one spread and their weights into another; missing weights default to 1.
-    /// </summary>
-    public Navigator(IReadOnlyList<ISpace> spaces, IReadOnlyList<float> weights, NavigatorOptions? options = null)
-        : this(Combine(spaces, weights), null, options) { }
-
-    /// <summary>Convenience constructor for a single space at full weight.</summary>
+    /// <summary>A navigator over a single space, with that space's own settings.</summary>
     public Navigator(ISpace space, NavigatorOptions? options = null)
-        : this(new[] { new WeightedSpace(space, 1f) }, null, options) { }
-
-    private static IReadOnlyList<WeightedSpace> Combine(IReadOnlyList<ISpace> spaces, IReadOnlyList<float> weights)
-    {
-        if (spaces is null || spaces.Count == 0)
-            throw new ArgumentException("At least one space is required.", nameof(spaces));
-        var list = new List<WeightedSpace>(spaces.Count);
-        for (int i = 0; i < spaces.Count; i++)
-            list.Add(new WeightedSpace(spaces[i], weights is not null && i < weights.Count ? weights[i] : 1f));
-        return list;
-    }
+        : this(new[] { new SpaceOptions(space) }, null, options) { }
 
     /// <summary>The granularity of the space(s) this navigator moves through.</summary>
     public Granularity Granularity { get; }
 
-    /// <summary>The weighted spaces this navigator travels through.</summary>
-    public IReadOnlyList<WeightedSpace> Spaces => _spaces;
+    /// <summary>The spaces this navigator travels through, each with its settings.</summary>
+    public IReadOnlyList<SpaceOptions> Spaces => _spaces;
 
     /// <summary>The mixed distance: the weighted average of each space's distance (docs/DESIGN.md §6).</summary>
     public float Distance(string a, string b)
     {
         float sum = 0f;
-        foreach (var (space, weight) in _spaces)
-            sum += weight * space.Distance(a, b);
+        foreach (var entry in _spaces)
+            sum += entry.Weight * entry.Space.Distance(a, b);
         return sum / _totalSpaceWeight;
+    }
+
+    // A step measured once for its three uses: the mixed distance; the step in each space's own
+    // strides, mixed the same way (what the step costs); and whether it is smaller than some
+    // space's MinStep (then it is no step).
+    private (float Distance, float Strides, bool TooSmall) Measure(string from, string to)
+    {
+        float distance = 0f, strides = 0f;
+        bool tooSmall = false;
+        for (int i = 0; i < _spaces.Count; i++)
+        {
+            var entry = _spaces[i];
+            float d = entry.Space.Distance(from, to);
+            distance += entry.Weight * d;
+            strides += entry.Weight * d / Math.Max(_strides[i], 1e-3f);
+            if (entry.Weight > 0f && d < _minSteps[i]) tooSmall = true;
+        }
+        return (distance / _totalSpaceWeight, strides / _totalSpaceWeight, tooSmall);
     }
 
     /// <summary>
@@ -151,7 +158,7 @@ public sealed class Navigator
         Node? bestArrival = null;   // cheapest path that actually reached the goal
         Node bestEffort = start;     // closest we ever got (for graceful arrival when we can't reach it)
 
-        for (int step = 0; step < _options.MaxSteps && explored.Count > 0; step++)
+        for (int step = 0; step < _walkSteps && explored.Count > 0; step++)
         {
             var successors = new List<Node>();
 
@@ -175,17 +182,16 @@ public sealed class Navigator
                     if (remaining > node.Remaining + _options.Drift)
                         continue;
 
-                    float d = Distance(node.Head, candidate);
+                    var (d, strides, tooSmall) = Measure(node.Head, candidate);
 
-                    // Minimum step: skip near-synonyms / inflections (tiny moves) so each waypoint is
-                    // a distinct concept — unless the candidate is the goal itself (always allowed).
-                    // A step that does not move at all (homophones: rain → reign) is never one.
-                    if ((d < _options.MinStep || d <= 0f) && !goal.IsReached(candidate, Distance))
+                    // A step smaller than some space allows (a near-duplicate in meaning: cat → cats)
+                    // is no step, so each waypoint is distinct — unless the candidate is the goal
+                    // itself. A step that does not move at all (homophones: rain → reign) is never one.
+                    if ((tooSmall || d <= 0f) && !goal.IsReached(candidate, Distance))
                         continue;
 
-                    // Step cost grows with the square of the step measured in strides, so many
-                    // small steps beat one big jump — a short stride keeps the journey a smooth crawl.
-                    float strides = d / Math.Max(_options.Stride, 1e-3f);
+                    // A step costs the square of its size in each space's strides, so a walk keeps
+                    // each space's pace: many small steps beat one big jump.
                     float g = node.G + strides * strides + AffinityPenalty(candidate);
 
                     var next = new Node(node, candidate, g, remaining);
@@ -256,7 +262,7 @@ public sealed class Navigator
     /// <summary>
     /// The gradient leg (docs/DESIGN.md §3): draw the straight line from A to B through the space's
     /// coordinates, project every element onto it (t = its true progress from A to B,
-    /// off-line = how far it sits from the line), split the line into MaxSteps segments, and keep
+    /// off-line = how far it sits from the line), cut the line into its space's MaxSteps pieces, and keep
     /// a small near-the-line candidate pool per segment (Drift widens it). The path is then the
     /// ADVANCING CHAIN through that corridor: a dynamic program picks at most one word per
     /// segment such that, once the journey has left its start, every waypoint sits strictly
@@ -277,7 +283,7 @@ public sealed class Navigator
                 ? new[] { from }
                 : new[] { from, to };
 
-        int bins = Math.Max(1, _options.MaxSteps);
+        int bins = Math.Max(1, _gradientSegments);
         const int PoolSize = 8; // candidates kept per segment for Drift/blend re-ranking
         var pools = new List<(string Word, float OffLine)>[bins];
 
@@ -355,7 +361,6 @@ public sealed class Navigator
         if (stages.Count == 0)
             return new[] { from, to };
 
-        float minStep = _options.MinStep;
         const float Tolerance = 1e-4f;
 
         // Distance-to-goal per candidate (the advance gate) — computed once.
@@ -386,8 +391,8 @@ public sealed class Navigator
                 var (word, affinity) = stage[c];
 
                 // Enter directly from the start — leaving the start is free...
-                float dFrom = Distance(from, word);
-                bool canStart = dFrom >= minStep;
+                var (dFrom, _, startTooSmall) = Measure(from, word);
+                bool canStart = !startTooSmall;
                 float best = canStart ? dFrom + affinity : float.PositiveInfinity;
                 int bestCount = canStart ? 1 : 0, bestS = -1, bestC = -1;
 
@@ -399,8 +404,8 @@ public sealed class Navigator
                     {
                         if (float.IsPositiveInfinity(pCost[pc])) continue;
                         if (remaining[s][c] >= remaining[ps][pc]) continue; // no ground given back
-                        float d = Distance(stages[ps][pc].Word, word);
-                        if (d < minStep) continue; // near-synonym step — not a distinct concept
+                        var (d, _, tooSmall) = Measure(stages[ps][pc].Word, word);
+                        if (tooSmall) continue; // a near-duplicate — not a distinct waypoint
                         float total = pCost[pc] + d + affinity;
                         int totalCount = count[ps][pc] + 1;
                         if (totalCount > bestCount ||
@@ -468,8 +473,8 @@ public sealed class Navigator
     {
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (target is not null) candidates.Add(target);
-        foreach (var (space, _) in _spaces)
-            foreach (var candidate in space.Propose(head, _options.CandidatesPerStep))
+        foreach (var entry in _spaces)
+            foreach (var candidate in entry.Space.Propose(head, _options.CandidatesPerStep))
                 candidates.Add(candidate);
         return candidates;
     }

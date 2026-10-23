@@ -8,16 +8,16 @@ namespace VL.TextInterpolation.Navigation;
 public enum TravelMode
 {
     /// <summary>
-    /// Step through neighbors, each step judged by the mixed distance, several paths explored side by side. Works in
-    /// every space — it only needs distances and proposals.
+    /// Step through neighbors, each step judged by the mixed distance, several paths explored side
+    /// by side. Works in every space — it only needs distances and proposals.
     /// </summary>
     Walk,
 
     /// <summary>
-    /// Draw the straight line from A to B through the coordinates of an
-    /// <see cref="ICoordinateSpace"/> and pick the elements lying along it — the true gradient
-    /// between the two meanings. Needs at least one space with coordinates; legs whose endpoints
-    /// have no coordinates fall back to <see cref="Walk"/>.
+    /// The default. Draw the straight line from A to B through the coordinates of an
+    /// <see cref="ICoordinateSpace"/> (meaning, sound) and pick the elements lying along it — the
+    /// true gradient between the two. Where no space in the mix has coordinates (spelling, look,
+    /// characters), or an endpoint has none, the journey walks.
     /// </summary>
     Gradient,
 }

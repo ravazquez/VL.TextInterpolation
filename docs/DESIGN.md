@@ -44,24 +44,32 @@ The crisp tests that keep the categories clean:
 
 ## 3. The navigator — planning **[decided; built]**
 
-Two **travel modes**, selected on `NavigatorOptions.Mode`:
+Two **travel modes**, selected on `NavigatorOptions.Mode`. **Gradient is the default**: whenever meaning or sound is in the mix, a journey follows the line through it; with only spelling, look or characters (no coordinates), it walks.
 
 **Walk** — step through neighbors, judged by the mixed distance. A beam search (default width 8) keeps the most promising partial paths alive so it can route around local dead-ends instead of jumping. Works in every space — it needs only distances and proposals.
 
 ```
-step cost  = (step(current, candidate) ÷ Stride)²       // superlinear: many small steps beat one jump
+step cost  = (Σ weight × step ÷ Stride, per space)²      // in each space's own strides; many small steps beat one jump
 path score = Σ step costs + remaining(head, goal)        // + Σ affinity penalties per step
 ```
 
-**Gradient** — draw the straight line from A to B through a space's coordinates, project *every* element onto it (t = its true progress along the axis, off-line = how far it sits from the line), split the line into MaxSteps segments, and keep a near-the-line candidate pool per segment (width set by Drift). The path is then the **advancing chain** through that corridor: a dynamic program picks at most one word per segment such that, **once the journey has left its start, every waypoint sits strictly closer to the goal (mixed distance) than the one before** — no in-and-out wobble, no stepping away and coming back, and a route never revisits its own earlier words. Leaving the start is free: the start anchors the line, it is not a waypoint (requiring the first waypoint to beat the start would collapse close pairs like king → queen into a single jump). Among advancing chains, the most waypoints win (a journey covers its span — it is deliberately not a shortest path), with mixed path length + affinities breaking ties. Endpoints without coordinates fall back to Walk.
+**Gradient** — draw the straight line from A to B through a space's coordinates, project *every* element onto it (t = its true progress along the axis, off-line = how far it sits from the line), cut the line into the MaxSteps of the space that draws it, and keep a near-the-line candidate pool per segment (width set by Drift). The path is then the **advancing chain** through that corridor: a dynamic program picks at most one word per segment such that, **once the journey has left its start, every waypoint sits strictly closer to the goal (mixed distance) than the one before** — no in-and-out wobble, no stepping away and coming back, and a route never revisits its own earlier words. Leaving the start is free: the start anchors the line, it is not a waypoint (requiring the first waypoint to beat the start would collapse close pairs like king → queen into a single jump). Among advancing chains, the most waypoints win (a journey covers its span — it is deliberately not a shortest path), with mixed path length + affinities breaking ties. Endpoints without coordinates fall back to Walk.
 
-**The options** (`NavigatorOptions`; mode-aware where noted — one idea, read per mode):
+**The journey's options** (`NavigatorOptions`; mode-aware where noted — one idea, read per mode):
 
-- **Stride** *(Walk)* — how long a comfortable step is, in the space's own distance. A short stride gives many small, smooth steps; a long stride allows leaps.
+- **Mode** — Gradient (default) or Walk.
 - **Drift** — *permission to stray from the direct path.* Walk: how much a step may fail to progress toward the goal before rejection (0 = strict beeline, can dead-end; raise to escape valleys). Gradient: how far beyond the most on-line element a waypoint may sit (0 = strictest gradient; raise to let the mix pick near-the-line alternatives).
 - **PathsExplored** *(Walk)* — how many paths the walk explores side by side before committing (a beam search). 1 = greedy; 8 default; 32–64 for one important lerp.
-- **MaxSteps** — Walk: max steps per leg. Gradient: number of line segments = max waypoints (the gradient's resolution).
-- **MinStep** — minimum distance a step must cover; skips near-synonyms so each waypoint is a distinct concept (~0.15 suits Semantic; 0 for character spaces).
+- **CandidatesPerStep** *(Walk)* — how many neighbors each space proposes per step.
+
+**Each space's options** (`SpaceOptions` — one per space in the mix, so a space and its settings travel together and no list has to line up with another; a setting left empty is the space's own):
+
+- **Weight** — how much the space counts in the mix.
+- **Stride** *(Walk)* — the pace: how big a step the space likes, in its own distance. Shorter gives more, smaller steps (spelling at 0.3: day → daya → saga → naga → night; at 1.0: day → dag → dig → nig → nigh → night). It is per space because spaces differ in scale: an alphabet's neighboring letters are 0.04 apart, neighboring words 0.15–0.25.
+- **MinStep** — the smallest step the space allows; a step smaller than any space's MinStep is no step, so meaning keeps near-duplicates (cat → cats) out even in a mix with spelling.
+- **MaxSteps** — Walk: the cap on a leg's steps (a mix allows as many as its most generous space). Gradient: how many pieces the line is cut into — the most waypoints — taken from the space that draws the line.
+- Defaults: meaning Stride 0.6 · MinStep 0.1 · MaxSteps 12 (more waypoints let rare words in); sound 0.6 · 0 · 12 (more get noisy); spelling and look 0.6 · 0 · 24; characters along an order: one character per step, every character reachable (a → z visits all 26 letters).
+- Spelling and look always consider words up to two letters away: a walk prefers one-letter steps and changes two only where none leads on; three or more found the same walks at every pace, so there is no setting for it.
 
 | | **Low drift** | **High drift** |
 |---|---|---|
@@ -91,7 +99,7 @@ This is why `Wave`/`Shuffle`/`Typewriter`/`Fade` are **not a separate "effects" 
 - Navigate a **weighted mix of spaces** at once: the navigator's distance is the weighted average of each space's distance, so the spaces *vote together on each step* and produce one coherent path ("combine the judgment, not the finished output").
 - The magic lives where spaces **agree** — cognates are exactly the words close in sound *and* spelling *and* meaning at once. A mix hugs that ridge.
 - Requirement: every space must score **any** candidate, not just ones it proposed. (Cost note: deep-mixing Semantic needs embeddings over the whole vocabulary, not just a translation dictionary.)
-- Weights may be animated over progress — like faders on a mixer (start by sound, end by meaning).
+- Each space comes with its **weight** (and its own pace and limits) in one `SpaceOptions`. Weights may be animated over progress — like faders on a mixer (start by sound, end by meaning).
 
 ## 7. Granularity & pairing **[decided; built except merge/split & reflow]**
 
@@ -171,7 +179,7 @@ Real-time lerping between two multi-paragraph poems at 60fps+ is achievable beca
 | Goals | the adjective completing "a ___ goal" | `Fixed`, `Open` |
 | Pairings | the adjective completing "___ pairing" | `Ordered`, `Positional`, `Closest` (later `Free`) |
 
-**Vocabulary:** an **element** is what travels; a **token** is an element plus its **decoration** (punctuation). A **pair** is what the pairing makes: a source unit and the target unit it journeys to, either of which may be absent. A **reading** is a word's (spelling, language) variant — a spelling shared by several languages has several readings. Spaces with positions have **coordinates** (never "chart"). The navigator's settings are its **options** (Stride, Drift, PathsExplored, MaxSteps, CandidatesPerStep, MinStep, Mode); a space's or affinity's strength in a mix is its **weight**. Travel modes are **Walk** and **Gradient**; **Drift** is the one straying option, read per mode. A result is made of **elements**, each with an **origin** (Source, Target, Tween); an element's place in the source or target text is its **position**. The built per-language data are **packs** (semantic packs, phonetic packs); the downloads they are built from are **sources**. The whole-timeline progress shapers (bounce/pingpong/ease…) are *not* library types — they drive the progress pin from vvvv.
+**Vocabulary:** an **element** is what travels; a **token** is an element plus its **decoration** (punctuation). A **pair** is what the pairing makes: a source unit and the target unit it journeys to, either of which may be absent. A **reading** is a word's (spelling, language) variant — a spelling shared by several languages has several readings. Spaces with positions have **coordinates** (never "chart"). The journey's settings are its **options** (`NavigatorOptions`: Mode, Drift, PathsExplored, CandidatesPerStep); each space in a mix has its own (`SpaceOptions`: Weight, Stride, MinStep, MaxSteps); a space's or affinity's strength in a mix is its **weight**. Travel modes are **Walk** and **Gradient**; **Drift** is the one straying option, read per mode. A result is made of **elements**, each with an **origin** (Source, Target, Tween); an element's place in the source or target text is its **position**. The built per-language data are **packs** (semantic packs, phonetic packs); the downloads they are built from are **sources**. The whole-timeline progress shapers (bounce/pingpong/ease…) are *not* library types — they drive the progress pin from vvvv.
 
 ## 15. Open / next
 

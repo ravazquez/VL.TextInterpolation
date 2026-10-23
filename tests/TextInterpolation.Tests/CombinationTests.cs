@@ -20,8 +20,7 @@ public class CombinationTests
         var ortho = RealData.Orthographic("en");
         var visual = RealData.Visual("en");
 
-        var nav = new Navigator(
-            new ISpace[] { semantic, ortho, visual }, new[] { 0.5f, 0.3f, 0.2f });
+        var nav = new Navigator(new[] { new SpaceOptions(semantic, 0.5f), new SpaceOptions(ortho, 0.3f), new SpaceOptions(visual, 0.2f) });
 
         float expected = 0.5f * semantic.Distance("cat", "dog")
                        + 0.3f * ortho.Distance("cat", "dog")
@@ -34,10 +33,7 @@ public class CombinationTests
     [InlineData(TravelMode.Gradient)]
     public void Three_space_blend_completes_a_journey_in_both_modes(TravelMode mode)
     {
-        var nav = new Navigator(
-            new ISpace[] { RealData.LoadSemantic("en"), RealData.Orthographic("en"), RealData.Visual("en") },
-            new[] { 0.5f, 0.3f, 0.2f },
-            new NavigatorOptions(Mode: mode));
+        var nav = new Navigator(new[] { new SpaceOptions(RealData.LoadSemantic("en"), 0.5f), new SpaceOptions(RealData.Orthographic("en"), 0.3f), new SpaceOptions(RealData.Visual("en"), 0.2f) }, null, new NavigatorOptions(Mode: mode));
 
         var path = nav.Travel(Route.Between("rain", "snow"));
 
@@ -113,7 +109,7 @@ public class CombinationTests
 
         foreach (var spaces in new[] { new ISpace[] { meaning, sound }, new ISpace[] { sound, meaning } })
         {
-            var lerp = new TextLerp("pain", "night", new Navigator(spaces, new[] { 1f, 1f }));
+            var lerp = new TextLerp("pain", "night", new Navigator(spaces.Select(s => new SpaceOptions(s)).ToArray()));
             Assert.Equal(new[] { "en", "fr" }, Assert.Single(lerp.Sample(0f).Elements).Languages);
         }
     }

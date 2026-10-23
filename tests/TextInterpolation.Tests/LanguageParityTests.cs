@@ -37,7 +37,7 @@ public class LanguageParityTests
         Assert.Contains(space.Elements.Take(50), w => space.Propose(w, 5).Any());
 
         // …and a journey runs, all within this language.
-        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0.15f, MaxSteps: 6));
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0.15f, MaxSteps: 6) }, null, new NavigatorOptions(Mode: TravelMode.Gradient));
         var path = nav.Travel(Route.Between(space.Elements[0], space.Elements[space.Elements.Count / 2]));
         Assert.Equal(space.Elements[0], path[0]);
         foreach (var word in path)
@@ -65,7 +65,7 @@ public class LanguageParityTests
         Assert.InRange(space.Distance(proposer!, space.Propose(proposer!, 1).First()), 0f, 0.99f);
 
         // …and a journey runs, all within this language.
-        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient, MinStep: 0f, MaxSteps: 6));
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0f, MaxSteps: 6) }, null, new NavigatorOptions(Mode: TravelMode.Gradient));
         var path = nav.Travel(Route.Between(space.Elements[0], space.Elements[space.Elements.Count / 2]));
         Assert.Equal(space.Elements[0], path[0]);
         foreach (var word in path)

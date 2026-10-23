@@ -3,16 +3,16 @@ using VL.TextInterpolation.Spaces;
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
-/// Tuning for the journey's feel (docs/DESIGN.md §3). The two independent dials are
-/// <see cref="Stride"/> and <see cref="Drift"/>; <see cref="PathsExplored"/> and
-/// <see cref="MaxSteps"/> are the performance/quality levers. Defaults aim at the
-/// "smooth, efficient crawl" cell (short stride, low drift).
+/// The settings of the journey as a whole (docs/DESIGN.md §3) — how it travels and how much it may
+/// stray. What depends on a space (its pace, its smallest step, how many steps it takes) belongs
+/// to that space: <see cref="SpaceOptions"/>.
 /// </summary>
-/// <param name="Stride">
-/// Walk only: how long a comfortable step is, in the space's own distance (0 = same … 1 = far).
-/// Steps longer than the stride cost more and more (quadratically), so a <b>short stride</b>
-/// gives many small, smooth steps and a <b>long stride</b> allows big leaps. Set it relative to
-/// how far apart the words of your space are (a tight cluster wants a short stride).
+/// <param name="Mode">
+/// How to travel (docs/DESIGN.md §3). <see cref="TravelMode.Gradient"/>, the default, follows the
+/// straight line through meaning or sound — whichever space with coordinates counts most in the
+/// mix — and picks the words along it; where no space has coordinates (spelling, look,
+/// characters), the journey walks. <see cref="TravelMode.Walk"/> always steps from neighbor to
+/// neighbor.
 /// </param>
 /// <param name="Drift">
 /// Permission to stray from the direct path — one idea, read per mode. <b>Walk:</b> how much a
@@ -29,28 +29,10 @@ namespace VL.TextInterpolation.Navigation;
 /// mend → mind) at interactive planning cost; push to 32–64 for the best routes on a single
 /// important lerp, or drop toward 1 when planning very large texts.
 /// </param>
-/// <param name="MaxSteps">
-/// Cap on a single leg's length. <b>Walk:</b> max steps taken. <b>Gradient:</b> the number of
-/// segments the A→B line is split into = max waypoints (resolution of the gradient).
-/// </param>
 /// <param name="CandidatesPerStep">Walk only: how many candidates (neighbors) each space proposes per step.</param>
-/// <param name="Mode">
-/// How to travel (docs/DESIGN.md §3): <see cref="TravelMode.Walk"/> steps through neighbors
-/// (works everywhere); <see cref="TravelMode.Gradient"/> follows the straight line through an
-/// <see cref="ICoordinateSpace"/>'s coordinates (the meaning-gradient).
-/// </param>
-/// <param name="MinStep">
-/// Minimum distance a single step must cover (0 = off). Each step must move at least this far,
-/// so the path skips near-synonyms and inflections (cat→cats, dog→dogs, pup→pooch→doggy) and
-/// each waypoint is a genuinely distinct concept. ~0.15–0.25 suits Semantic; leave 0 for the
-/// character spaces. The goal itself is always allowed even if it is closer than this.
-/// </param>
 public sealed record NavigatorOptions(
-    float Stride = 0.6f,
+    TravelMode Mode = TravelMode.Gradient,
     float Drift = 0.1f,
     int PathsExplored = 8,
-    int MaxSteps = 24,
-    int CandidatesPerStep = 24,
-    float MinStep = 0f,
-    TravelMode Mode = TravelMode.Walk
+    int CandidatesPerStep = 24
 );

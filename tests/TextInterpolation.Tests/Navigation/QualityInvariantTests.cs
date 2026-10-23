@@ -33,7 +33,7 @@ public class QualityInvariantTests
         var space = ArcSpace(out var words);
         // Stride is scale-relative: this arc's whole span is ~0.15, so the stride must be short
         // for "prefer small steps" to bite — that's the dial doing exactly its job.
-        var nav = new Navigator(space, new NavigatorOptions(Mode: mode, Stride: 0.13f));
+        var nav = new Navigator(new[] { new SpaceOptions(space, Stride: 0.13f, MinStep: 0f) }, null, new NavigatorOptions(Mode: mode));
 
         var path = nav.Travel(Route.Between(words[0], words[^1]));
 
@@ -52,7 +52,7 @@ public class QualityInvariantTests
     public void Gradient_waypoints_come_in_true_progress_order()
     {
         var space = ArcSpace(out var words);
-        var nav = new Navigator(space, new NavigatorOptions(Mode: TravelMode.Gradient));
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0f) }, null, new NavigatorOptions(Mode: TravelMode.Gradient));
 
         var path = nav.Travel(Route.Between(words[0], words[^1]));
 
@@ -72,7 +72,8 @@ public class QualityInvariantTests
         v.Add("ice", "en", new[] { 1f, 0f });
         v.Add("cold", "en", new[] { (float)Math.Cos(18 * Math.PI / 180), (float)Math.Sin(18 * Math.PI / 180) });
         v.Add("hot", "en", new[] { 0f, 1f });
-        var nav = new Navigator(new Semantic(v, buildIndex: false), new NavigatorOptions(Mode: TravelMode.Gradient));
+        var nav = new Navigator(new[] { new SpaceOptions(new Semantic(v, buildIndex: false), MinStep: 0f) }, null,
+            new NavigatorOptions(Mode: TravelMode.Gradient)); // ice → cold is closer than meaning's default MinStep
 
         var lerp = new TextLerp("ice", "hot", nav);
         Assert.Equal("ice", lerp.Sample(0f).Text);

@@ -4,7 +4,10 @@ namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// The neighbor lookup behind the spelling and appearance spaces: which vocabulary words lie
-/// within N character edits of a word. Built once per space — words bucketed by length, plus a
+/// within two character edits of a word. Two is all a walk ever uses: it prefers one-letter
+/// steps, which cost less, and changes two only where no one-letter step leads on (light →
+/// flight → flirt → dirt → dark, not light → aright → dark); three or more found the same walks
+/// at every pace. Built once per space — words bucketed by length, plus a
 /// 1–3-letter n-gram index that pre-filters candidates — and answers are cached per word.
 /// Results follow vocabulary order, so they are deterministic run to run.
 /// </summary>
@@ -13,12 +16,11 @@ internal sealed class VocabularyIndex
     private readonly Dictionary<int, List<string>> _byLength = new();
     private readonly Dictionary<string, HashSet<string>> _byNgram = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, string[]> _cache = new(StringComparer.OrdinalIgnoreCase);
-    private readonly int _maxEditDistance;
+    private const int MaxEditDistance = 2;
 
-    public VocabularyIndex(IEnumerable<string> vocabulary, int maxEditDistance)
+    public VocabularyIndex(IEnumerable<string> vocabulary)
     {
         ArgumentNullException.ThrowIfNull(vocabulary);
-        _maxEditDistance = Math.Max(1, maxEditDistance);
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var raw in vocabulary)
@@ -49,22 +51,18 @@ internal sealed class VocabularyIndex
     {
         if (word.Length == 0) return Array.Empty<string>();
 
-        int minLen = Math.Max(1, word.Length - _maxEditDistance);
-        int maxLen = word.Length + _maxEditDistance;
+        int minLen = Math.Max(1, word.Length - MaxEditDistance);
+        int maxLen = word.Length + MaxEditDistance;
 
         // Pre-filter: candidates sharing an n-gram with the word (cheap; exact check follows).
-        HashSet<string>? candidates = null;
-        if (_maxEditDistance <= 2)
-        {
-            candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var lower = word.ToLowerInvariant();
-            for (int len = 1; len <= Math.Min(3, lower.Length); len++)
-                for (int i = 0; i + len <= lower.Length; i++)
-                    if (_byNgram.TryGetValue(lower.Substring(i, len), out var matches))
-                        foreach (var match in matches)
-                            if (match.Length >= minLen && match.Length <= maxLen)
-                                candidates.Add(match);
-        }
+        var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var lower = word.ToLowerInvariant();
+        for (int len = 1; len <= Math.Min(3, lower.Length); len++)
+            for (int i = 0; i + len <= lower.Length; i++)
+                if (_byNgram.TryGetValue(lower.Substring(i, len), out var matches))
+                    foreach (var match in matches)
+                        if (match.Length >= minLen && match.Length <= maxLen)
+                            candidates.Add(match);
 
         var result = new List<string>();
         for (int len = minLen; len <= maxLen; len++)
@@ -73,8 +71,8 @@ internal sealed class VocabularyIndex
             foreach (var candidate in bucket)
             {
                 if (candidate.Equals(word, StringComparison.OrdinalIgnoreCase)) continue;
-                if (candidates is not null && !candidates.Contains(candidate)) continue;
-                if (BoundedEditDistance(word, candidate, _maxEditDistance) <= _maxEditDistance)
+                if (!candidates.Contains(candidate)) continue;
+                if (BoundedEditDistance(word, candidate, MaxEditDistance) <= MaxEditDistance)
                     result.Add(candidate);
             }
         }
