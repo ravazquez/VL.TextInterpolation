@@ -90,7 +90,7 @@ public sealed class TextLerp
         int sourceAt = 0, targetAt = 0; // how many elements of each text come before the next pair
         foreach (var blockPair in blockPairs)
         {
-            if (!blockPair.IsPaired)
+            if (blockPair.State != PairState.Travels)
             {
                 var wholeBlock = blockPair.Source is not null ? sourceBlocks[blockPair.SourceIndex] : targetBlocks[blockPair.TargetIndex];
                 int blockElements = wholeBlock.Sum(line => Tokenize(line, _granularity).Count);
@@ -107,7 +107,7 @@ public sealed class TextLerp
             var lines = new List<LinePlan>(linePairs.Count);
             foreach (var linePair in linePairs)
             {
-                if (!linePair.IsPaired)
+                if (linePair.State != PairState.Travels)
                 {
                     int lineElements = Tokenize(linePair.Source ?? linePair.Target!, _granularity).Count;
                     lines.Add(LinePlan.Unit(Unit(linePair, lineElements, ref sourceAt, ref targetAt)));
@@ -151,7 +151,7 @@ public sealed class TextLerp
         var plans = new List<PairPlan>(pairs.Count);
         foreach (var pair in pairs)
         {
-            if (!pair.IsPaired)
+            if (pair.State != PairState.Travels)
             {
                 // Appear/disappear: the unit is the full decorated token, revealed/hidden whole.
                 var token = pair.Source is not null
@@ -430,7 +430,7 @@ public sealed class TextLerp
 
         public string Render(float progress, out ElementOrigin origin, out string element)
         {
-            if (_pair.IsAppearing)
+            if (_pair.State == PairState.Appears)
             {
                 origin = ElementOrigin.Target;
                 element = _pair.Target!;
@@ -439,7 +439,7 @@ public sealed class TextLerp
                 return Reveal(_pair.Target!, Math.Clamp((progress - 0.5f) * 2f, 0f, 1f)).TrimEnd('\n');
             }
 
-            if (_pair.IsDisappearing)
+            if (_pair.State == PairState.Disappears)
             {
                 origin = ElementOrigin.Source;
                 element = _pair.Source!;

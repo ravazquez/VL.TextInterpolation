@@ -18,12 +18,8 @@ public readonly record struct Pair(
     int SourceIndex,
     int TargetIndex)
 {
-    /// <summary>Both endpoints present: this unit lerps from source to target.</summary>
-    public bool IsPaired => Source is not null && Target is not null;
-
-    /// <summary>No source: this unit appears (fades/grows in).</summary>
-    public bool IsAppearing => Source is null;
-
-    /// <summary>No target: this unit disappears (fades/shrinks out).</summary>
-    public bool IsDisappearing => Target is null;
+    /// <summary>What happens to this unit: it travels, appears or disappears.</summary>
+    public PairState State => Source is null ? PairState.Appears
+                            : Target is null ? PairState.Disappears
+                            : PairState.Travels;
 }

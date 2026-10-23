@@ -17,7 +17,7 @@ public class PairingTests
     private static string[] Words(string text) => text.Split(' ');
 
     private static string Show(IReadOnlyList<Pair> pairs) => string.Join("  ", pairs.Select(t =>
-        t.IsPaired ? $"{t.Source}→{t.Target}" : t.IsAppearing ? $"+{t.Target}" : $"-{t.Source}"));
+        t.State switch { PairState.Travels => $"{t.Source}→{t.Target}", PairState.Appears => $"+{t.Target}", _ => $"-{t.Source}" }));
 
     public static IEnumerable<object[]> Pairings =>
         new IPairing[] { new Ordered(), new Positional(), new Closest() }.Select(p => new object[] { p });
