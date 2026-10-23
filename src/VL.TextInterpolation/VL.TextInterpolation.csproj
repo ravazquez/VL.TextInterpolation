@@ -33,7 +33,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="VL.Core" Version="2026.8.0-0127-gb8e9e6a34a" />
+    <PackageReference Include="VL.Core" Version="2026.8.0-0230-gfb9f4f8349" />
   </ItemGroup>
 
   <ItemGroup>
