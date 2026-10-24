@@ -328,9 +328,15 @@ public sealed class Navigator
             for (int d = 0; d < dim; d++) { float off = v[d] - (vFrom[d] + t * axis[d]); perp2 += off * off; }
 
             int bin = Math.Min(bins - 1, (int)(t * bins));
-            var pool = pools[bin] ??= new List<(string, float)>(PoolSize + 1);
-            if (pool.Count == PoolSize && perp2 >= pool[^1].OffLine) continue;
+            var pool = pools[bin];
+            if (pool is not null && pool.Count == PoolSize && perp2 >= pool[^1].OffLine) continue;
 
+            // Words that cannot be waypoints never take a place in the pool: the start or the goal
+            // again (matin, Abend on a morning → evening line, with all languages loaded, would
+            // fill every segment), or a word an earlier leg passed.
+            if ((exclude is not null && exclude.Contains(word)) || SamePoint(word, from) || SamePoint(word, to)) continue;
+
+            pool ??= pools[bin] = new List<(string, float)>(PoolSize + 1);
             int at = pool.Count;
             while (at > 0 && perp2 < pool[at - 1].OffLine) at--;
             pool.Insert(at, (word, perp2));
@@ -353,8 +359,6 @@ public sealed class Navigator
             foreach (var (word, offLine) in pool)
             {
                 if (offLine > limit) break; // pool is sorted by off-line distance
-                if (exclude is not null && exclude.Contains(word)) continue;
-                if (SamePoint(word, from) || SamePoint(word, to)) continue; // the start or the goal again (in another language)
                 float affinity = AffinityPenalty(word);
                 minAffinity = Math.Min(minAffinity, affinity);
                 (stage ??= new List<(string, float)>(pool.Count)).Add((word, affinity));

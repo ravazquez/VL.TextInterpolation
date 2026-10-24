@@ -35,6 +35,20 @@ public class SamePointTests
         Assert.True(meaning.Distance("pain", "paint") > 0.12f);
     }
 
+    [Fact]
+    public void The_start_and_goal_in_other_languages_leave_room_for_the_way()
+    {
+        // With every language loaded, the words nearest a morning → evening line are morning and
+        // evening again (matin, mattina, Abend, soir…). They are no waypoints, so they must not
+        // crowd out the words that are: the journey still passes the day.
+        var navigator = new Navigator(RealData.LoadSemantic(RealData.Languages), new NavigatorOptions(Mode: TravelMode.Gradient));
+        foreach (var (from, to) in new[] { ("morning", "evening"), ("день", "ночь"), ("grape", "wine") })
+        {
+            var path = navigator.Travel(Route.Between(from, to));
+            Assert.True(path.Count >= 5, $"{from} → {to}: {string.Join(" → ", path)}");
+        }
+    }
+
     [Theory]
     [InlineData(TravelMode.Gradient)]
     [InlineData(TravelMode.Walk)]
