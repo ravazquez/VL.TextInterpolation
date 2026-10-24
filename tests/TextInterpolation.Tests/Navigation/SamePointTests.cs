@@ -5,20 +5,34 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Every language's words are points in one space; a word and its translation sit at (almost) the
-/// same point, so a journey that crosses languages never passes the same point twice — no two of
-/// its words closer than the space's MinStep, whatever their languages (no pacifist … pacifista,
-/// no caballo right before horse). Real English and Spanish meaning.
+/// Every language's words are points in one space. A word and its translations are ONE point —
+/// the dictionary's translation tables say which (perro, chien and dog) — and so is the same word
+/// in another form or language (triste and tristeza, silence and silent, plant and planta). A
+/// journey never passes the same point twice — no two of its words closer than the space's
+/// MinStep, whatever their languages (no pacifist … pacifista, no caballo right before horse).
+/// Real meaning data.
 /// </summary>
 public class SamePointTests
 {
     [Fact]
-    public void A_word_and_its_translation_sit_at_the_same_point()
+    public void A_word_and_its_translations_are_one_point()
     {
-        // Under meaning's MinStep (0.12): one point, whatever the language.
+        var meaning = RealData.LoadSemantic("en", "es", "fr");
+        foreach (var (a, b) in new[] { ("perro", "dog"), ("chien", "dog"), ("perro", "chien"), ("caballo", "horse"), ("reina", "queen") })
+            Assert.True(meaning.Distance(a, b) == 0f, $"{a} / {b}: {meaning.Distance(a, b):F3}");
+        // Words that are not translations of one another keep their distance.
+        Assert.True(meaning.Distance("perro", "gato") > 0.12f);
+        Assert.True(meaning.Distance("dog", "chat") > 0.12f);
+    }
+
+    [Fact]
+    public void The_same_word_in_another_form_or_language_is_one_point()
+    {
         var meaning = RealData.LoadSemantic("en", "es");
-        foreach (var (a, b) in new[] { ("perro", "dog"), ("burro", "donkey"), ("pacifist", "pacifista"), ("caballo", "horse"), ("reina", "queen"), ("pacífico", "peaceful") })
-            Assert.True(meaning.Distance(a, b) < 0.12f, $"{a} / {b}: {meaning.Distance(a, b):F3}");
+        foreach (var (a, b) in new[] { ("triste", "tristeza"), ("silence", "silent"), ("plant", "planta"), ("pacifist", "pacifista") })
+            Assert.True(meaning.Distance(a, b) == 0f, $"{a} / {b}: {meaning.Distance(a, b):F3}");
+        // Sharing a beginning is not enough: pain and paint mean different things.
+        Assert.True(meaning.Distance("pain", "paint") > 0.12f);
     }
 
     [Theory]
@@ -26,9 +40,9 @@ public class SamePointTests
     [InlineData(TravelMode.Walk)]
     public void A_journey_across_languages_never_passes_the_same_point_twice(TravelMode mode)
     {
-        var meaning = RealData.LoadSemantic("en", "es");
+        var meaning = RealData.LoadSemantic(RealData.Languages);
         var navigator = new Navigator(meaning, new NavigatorOptions(Mode: mode));
-        foreach (var (from, to) in new[] { ("war", "peace"), ("mouse", "horse"), ("cat", "dog"), ("red", "blue"), ("night", "día"), ("perro", "cat") })
+        foreach (var (from, to) in new[] { ("war", "peace"), ("mouse", "horse"), ("cat", "dog"), ("red", "blue"), ("night", "día"), ("perro", "cat"), ("vide", "cheio") })
         {
             var path = navigator.Travel(Route.Between(from, to));
             for (int i = 0; i < path.Count; i++)

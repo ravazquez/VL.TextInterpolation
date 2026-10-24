@@ -140,6 +140,50 @@ public class DictionaryCheckTests
         Assert.Contains("talento", italian);
     }
 
+    public static IEnumerable<object[]> WordsThatAreAlsoForms => new[]
+    {
+        // Each is also an inflected form of another word — Italian rosa of rodere (to gnaw),
+        // triste of tristo, tardi of tardo; French souris of sourire (I smile); Spanish mojado of
+        // mojar — and a word with a meaning of its own: a rose, sad, late, a mouse, wet.
+        new object[] { "it", new[] { "rosa", "triste", "tardi" } },
+        new object[] { "fr", new[] { "souris" } },
+        new object[] { "es", new[] { "mojado" } },
+    };
+
+    [Theory]
+    [MemberData(nameof(WordsThatAreAlsoForms))]
+    public void A_word_that_is_also_a_form_of_another_stays_when_it_means_something_of_its_own(string lang, string[] words)
+    {
+        var meaning = new HashSet<string>(RealData.LoadSemantic(lang).Elements);
+        var sound = new HashSet<string>(RealData.LoadPhonetic(lang).Elements);
+        foreach (var word in words)
+        {
+            Assert.Contains(word, meaning);
+            Assert.Contains(word, sound);
+        }
+    }
+
+    [Fact]
+    public void Words_the_dictionary_knows_only_as_forms_of_another_leave()
+    {
+        // children is only the plural of child; Spanish quererlo, esperarla only querer, esperar
+        // with a pronoun attached.
+        Assert.DoesNotContain("children", RealData.LoadSemantic("en").Elements);
+        var spanish = new HashSet<string>(RealData.LoadSemantic("es").Elements);
+        foreach (var form in new[] { "quererlo", "esperarla" })
+            Assert.DoesNotContain(form, spanish);
+    }
+
+    [Fact]
+    public void German_meaning_keeps_its_eszett()
+    {
+        // The meaning source writes ß as ss; the pack spells German as German is written.
+        var german = new HashSet<string>(RealData.LoadSemantic("de").Elements);
+        foreach (var word in new[] { "heiß", "weiß", "groß", "süß" })
+            Assert.Contains(word, german);
+        Assert.DoesNotContain("heiss", german);
+    }
+
     [Fact]
     public void Inflected_forms_are_ranked()
     {

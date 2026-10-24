@@ -17,6 +17,7 @@ internal sealed class WordVectors
     private readonly List<string> _words = new();
     private readonly List<string> _langs = new();    // ISO code per word, parallel to _words
     private readonly List<float[]> _vectors = new(); // unit-normalized, parallel to _words
+    private readonly List<string> _points = new();   // the point a reading shares with its translations, parallel to _words ("" = none)
     private int _dim = -1;
 
     /// <summary>Number of stored words.</summary>
@@ -54,13 +55,21 @@ internal sealed class WordVectors
     internal string LanguageAt(int row) => _langs[row];
 
     /// <summary>
+    /// The point a reading shares with its translations — named by the English word they all
+    /// translate (Spanish perro and French chien carry "dog"; English dog carries itself) — or
+    /// empty when the data knows no translation for it.
+    /// </summary>
+    internal string PointAt(int row) => _points[row];
+
+    /// <summary>
     /// Adds a word, its language, and its vector (stored normalized). A word is a
     /// (spelling, language) pair: the same spelling in several languages keeps EVERY
     /// reading — languages combine symmetrically, load order means nothing. Re-adding the
     /// same (spelling, language) replaces that reading's vector. Every reading has a language;
-    /// no-op for an empty word, a zero vector or a dimension mismatch.
+    /// no-op for an empty word, a zero vector or a dimension mismatch. The optional
+    /// <paramref name="point"/> is the point the reading shares with its translations (see <see cref="PointAt"/>).
     /// </summary>
-    public void Add(string word, string language, float[] vector)
+    public void Add(string word, string language, float[] vector, string? point = null)
     {
         if (string.IsNullOrWhiteSpace(language))
             throw new ArgumentException($"'{word}' has no language — every reading names its language.", nameof(language));
@@ -79,6 +88,7 @@ internal sealed class WordVectors
                 if (string.Equals(_langs[row], language, StringComparison.OrdinalIgnoreCase))
                 {
                     _vectors[row] = unit; // same reading re-added: refresh its vector
+                    _points[row] = point ?? string.Empty;
                     return;
                 }
             }
@@ -92,13 +102,15 @@ internal sealed class WordVectors
         _words.Add(word);
         _langs.Add(language);
         _vectors.Add(unit);
+        _points.Add(point ?? string.Empty);
     }
 
     /// <summary>Whether the store has a vector for <paramref name="word"/>.</summary>
     public bool Contains(string word) => _index.ContainsKey(word);
 
     /// <summary>
-    /// Cosine distance: 0 = identical direction, 0.5 ≈ unrelated, 1 = opposite. Returns 1 if either
+    /// Cosine distance: 0 = identical direction, 0.5 ≈ unrelated, 1 = opposite — and 0 for words
+    /// at the same point: translations of one another (perro, chien and dog). Returns 1 if either
     /// word has no vector (a space is unavailable for words it lacks data on — docs/DESIGN.md §11).
     /// </summary>
     public float Distance(string a, string b)
@@ -111,7 +123,10 @@ internal sealed class WordVectors
         float best = float.NegativeInfinity;
         foreach (int ia in rowsA)
             foreach (int ib in rowsB)
+            {
+                if (_points[ia].Length > 0 && string.Equals(_points[ia], _points[ib], StringComparison.Ordinal)) return 0f;
                 best = Math.Max(best, Dot(_vectors[ia], _vectors[ib]));
+            }
         return CosineToDistance(best);
     }
 
@@ -207,6 +222,7 @@ internal sealed class WordVectors
         {
             writer.Write(_words[i]);
             writer.Write(_langs[i]);
+            writer.Write(_points[i]);
             writer.Write(MemoryMarshal.AsBytes<float>(_vectors[i].AsSpan()));
         }
     }
@@ -230,6 +246,7 @@ internal sealed class WordVectors
         {
             string word = reader.ReadString();
             string lang = reader.ReadString();
+            string point = reader.ReadString();
             var bytes = reader.ReadBytes(byteCount);
             if (bytes.Length != byteCount)
                 throw new EndOfStreamException($"Vector data ends mid-row ({i + 1} of {count}).");
@@ -241,6 +258,7 @@ internal sealed class WordVectors
             store._words.Add(word);
             store._langs.Add(lang);
             store._vectors.Add(vector);
+            store._points.Add(point);
         }
         return store;
     }

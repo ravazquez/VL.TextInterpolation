@@ -9,7 +9,7 @@ namespace VL.TextInterpolation.Spaces;
 internal static class SemanticPack
 {
     private const uint Magic = 0x564C5350; // "VLSP"
-    private const int Version = 2;         // v2: each word carries a language code
+    private const int Version = 3;         // v2: each word carries a language code; v3: and the point it shares with its translations
 
     /// <summary>Writes the vectors and their index to <paramref name="path"/>.</summary>
     public static void Save(string path, WordVectors vectors, IvfIndex index)
@@ -40,12 +40,12 @@ internal static class SemanticPack
         // Combine symmetrically: gather every reading from every pack, then add them in ONE
         // canonical order (spelling, then language). The combined store, its rows, and its
         // index are then identical whatever order the packs were listed in.
-        var readings = new List<(string Word, string Language, float[] Vector)>();
+        var readings = new List<(string Word, string Language, float[] Vector, string Point)>();
         foreach (var path in paths)
         {
             var data = Load(path);
             for (int row = 0; row < data.Vectors.Count; row++)
-                readings.Add((data.Vectors.WordAt(row), data.Vectors.LanguageAt(row), data.Vectors.RawVector(row)));
+                readings.Add((data.Vectors.WordAt(row), data.Vectors.LanguageAt(row), data.Vectors.RawVector(row), data.Vectors.PointAt(row)));
         }
         readings.Sort((a, b) =>
         {
@@ -64,7 +64,7 @@ internal static class SemanticPack
                 string.Equals(readings[i - 1].Language, r.Language, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(
                     $"'{r.Word}' ({r.Language}) is in more than one of the loaded packs — load each language once.");
-            merged.Add(r.Word, r.Language, r.Vector);
+            merged.Add(r.Word, r.Language, r.Vector, r.Point);
         }
         return new SemanticData(merged, new IvfIndex(merged));
     }

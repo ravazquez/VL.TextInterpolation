@@ -40,10 +40,17 @@ public class OrthographicTests
     public void Stride_sets_the_pace_of_a_spelling_walk()
     {
         // The dial that matters in spelling: a short stride walks in many small steps, a long one
-        // in fewer, bigger ones (day → daya → saya → saga → naga → night at 0.3; day → dag → dig →
-        // nig → nigh → night at 1.0).
+        // in fewer, bigger ones (day → davy → navy → nave → naive → native → negative → night at
+        // 0.3; day → dag → dig → nig → nigh → night at 1.0). Pair by pair it varies — some walks
+        // come out the same — so the pace shows over many (and not below ~0.3: docs/DESIGN.md, open).
         var spelling = RealData.Orthographic("en");
-        int WordsBetween(float stride) => new[] { ("day", "night"), ("black", "white"), ("rain", "snow"), ("heart", "mind"), ("cold", "warm") }
+        var pairs = new[]
+        {
+            ("day", "night"), ("black", "white"), ("rain", "snow"), ("heart", "mind"), ("cold", "warm"), ("love", "hate"),
+            ("king", "queen"), ("sun", "moon"), ("fire", "water"), ("bread", "wine"), ("light", "dark"), ("cat", "dog"),
+            ("hope", "fear"), ("war", "peace"), ("tree", "flower"), ("summer", "winter"),
+        };
+        int WordsBetween(float stride) => pairs
             .Sum(p => new Navigator(new[] { new SpaceOptions(spelling, Stride: stride) }).Travel(Route.Between(p.Item1, p.Item2)).Count - 2);
 
         int slow = WordsBetween(0.3f), brisk = WordsBetween(1.0f);

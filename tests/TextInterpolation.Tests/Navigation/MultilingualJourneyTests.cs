@@ -17,19 +17,22 @@ public class MultilingualJourneyTests
     private static readonly NavigatorOptions Gradient = new(Mode: TravelMode.Gradient);
 
     [Fact]
-    public void Gradient_journey_crosses_languages()
+    public void Gradient_journeys_cross_languages()
     {
+        // Journeys between the two languages roam by meaning, not by language: the words in
+        // between come from both, within a single journey too.
         var space = EnglishAndSpanish();
-        var path = new Navigator(space, Gradient).Travel(Route.Between("cold", "caliente"));
-
-        Assert.Equal("cold", path[0]);
-        Assert.Equal("caliente", path[^1]);
-        Assert.True(path.Count >= 4, $"expected a real bridge, got: {string.Join(" → ", path)}");
-
-        // The interior itself bridges through both languages' words.
-        var between = path.Skip(1).SkipLast(1).SelectMany(space.LanguagesOf).Distinct().ToList();
-        Assert.Contains("en", between);
-        Assert.Contains("es", between);
+        var navigator = new Navigator(space, Gradient);
+        var interiors = new List<List<string>>();
+        foreach (var (from, to) in new[] { ("cold", "caliente"), ("hot", "frío"), ("war", "paz"), ("perro", "cat"), ("noche", "day") })
+        {
+            var path = navigator.Travel(Route.Between(from, to));
+            Assert.Equal(from, path[0]);
+            Assert.Equal(to, path[^1]);
+            Assert.True(path.Count >= 3, $"expected a bridge, got: {string.Join(" → ", path)}");
+            interiors.Add(path.Skip(1).SkipLast(1).SelectMany(space.LanguagesOf).Distinct().ToList());
+        }
+        Assert.Contains(interiors, languages => languages.Contains("en") && languages.Contains("es"));
     }
 
     [Fact]

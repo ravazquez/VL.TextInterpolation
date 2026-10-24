@@ -7,9 +7,10 @@ namespace VL.TextInterpolation.Spaces;
 /// Semantic: closeness by meaning — semantic similarity via cross-lingual word embeddings
 /// (docs/DESIGN.md §11). <see cref="Distance"/> is cosine distance between word vectors and
 /// <see cref="Propose"/> returns the nearest words by meaning. Every language's words are points
-/// in one shared space, so a journey crosses languages freely; a word and its translation sit at
-/// (almost) the same point (perro ~ dog 0.02), and a journey never passes the same point twice.
-/// Loaded from
+/// in one shared space, so a journey crosses languages freely. A word and its translations sit at
+/// the same point (perro, chien and dog: distance 0, from the dictionary's translation tables), and
+/// so does the same word in another form or language (triste and tristeza, silence and silent,
+/// plantar and planta) — a journey never passes the same point twice. Loaded from
 /// semantic packs (<see cref="Load"/>; ConceptNet Numberbatch, one pack per language). Siblings:
 /// <see cref="Orthographic"/> (spelling), <see cref="Visual"/> (look), <see cref="Phonetic"/> (sound);
 /// mixable with all of them. A coordinate space (<see cref="ICoordinateSpace"/>): every word has a
@@ -19,6 +20,15 @@ namespace VL.TextInterpolation.Spaces;
 public sealed class Semantic : ICoordinateSpace, ILanguageAware
 {
     private const int IndexThreshold = 10_000;
+
+    // The same word in another form or language: close in meaning while sharing most of its
+    // beginning, accents and case aside — at least 3 first letters and 55% of the longer word,
+    // within 0.35 (triste ~ tristeza 0.13, silence ~ silent, plantar ~ planta 0.19). Measured on
+    // journeys people judged: this catches half the repeats they marked, and rarely a word they
+    // judged a good step of its own (prisoner after prison).
+    private const int SharedLetters = 3;
+    private const float SharedShare = 0.55f;
+    private const float SameWordReach = 0.35f;
 
     private readonly WordVectors _vectors;
     private readonly IvfIndex? _index;
@@ -75,7 +85,7 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
         {
             string language = _vectors.LanguageAt(row);
             if (allowed.Contains(language))
-                subset.Add(_vectors.WordAt(row), language, (float[])_vectors.RawVector(row).Clone());
+                subset.Add(_vectors.WordAt(row), language, (float[])_vectors.RawVector(row).Clone(), _vectors.PointAt(row));
         }
         return new Semantic(subset);
     }
@@ -87,7 +97,31 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
     public Granularity Granularity => Granularity.Word;
 
     /// <inheritdoc />
-    public float Distance(string a, string b) => _vectors.Distance(a, b);
+    /// <remarks>0 for words at the same point: translations of one another, and the same word in another form or language.</remarks>
+    public float Distance(string a, string b)
+    {
+        float distance = _vectors.Distance(a, b);
+        return distance > 0f && distance < SameWordReach && SharesItsBeginning(a, b) ? 0f : distance;
+    }
+
+    private static bool SharesItsBeginning(string a, string b)
+    {
+        string x = Folded(a), y = Folded(b);
+        int shared = 0;
+        while (shared < x.Length && shared < y.Length && x[shared] == y[shared]) shared++;
+        return shared >= SharedLetters && shared >= SharedShare * Math.Max(x.Length, y.Length);
+    }
+
+    // Lowercase, without accents (é, ü, й count as e, u, и), ß as ss and ё as е.
+    private static string Folded(string word)
+    {
+        var decomposed = word.Trim().ToLowerInvariant().Replace("ß", "ss").Replace('ё', 'е').Normalize(System.Text.NormalizationForm.FormD);
+        var letters = new System.Text.StringBuilder(decomposed.Length);
+        foreach (char c in decomposed)
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                letters.Append(c);
+        return letters.ToString();
+    }
 
     /// <inheritdoc />
     /// <remarks>

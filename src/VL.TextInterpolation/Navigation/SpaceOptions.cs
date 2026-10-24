@@ -7,7 +7,7 @@ namespace VL.TextInterpolation.Navigation;
 /// one of these per space, so a space and its settings always travel together. Leave a setting
 /// empty and the space's own default applies:
 /// <list type="table">
-/// <item><term>meaning (<see cref="Semantic"/>)</term><description>Stride 0.6 · MinStep 0.12 (a word and its translation are one point: perro ~ dog 0.02, burro ~ donkey 0.12) · MaxSteps 12 (rich journeys; more waypoints let rare words in)</description></item>
+/// <item><term>meaning (<see cref="Semantic"/>)</term><description>Stride 0.6 · MinStep 0.12 (near-duplicates collapse; a word, its translations and its other forms are distance 0) · MaxSteps 12 (rich journeys; more waypoints let rare words in)</description></item>
 /// <item><term>sound (<see cref="Phonetic"/>)</term><description>Stride 0.6 · MinStep 0 · MaxSteps 12 (a clean morph; more waypoints get noisy)</description></item>
 /// <item><term>spelling, look (<see cref="Orthographic"/>, <see cref="Visual"/>), and spaces of your own</term><description>Stride 0.6 · MinStep 0 · MaxSteps 24</description></item>
 /// <item><term>characters along an order (<see cref="Ordinal"/>)</term><description>a Stride that steps one character at a time · MinStep 0 · MaxSteps long enough to pass every character (a → z visits all 26 letters)</description></item>
@@ -17,8 +17,9 @@ namespace VL.TextInterpolation.Navigation;
 /// <param name="Weight">How much this space counts in the mix, relative to the others (1 = normal, 0 = not at all).</param>
 /// <param name="Stride">
 /// The pace of a walk through this space: how big a step it likes, in its own distance (0 = same
-/// … 1 = far). Smaller gives more, smaller steps (spelling at 0.3: day → daya → saya → saga →
-/// naga → night); larger gives fewer, bigger ones (at 1.0: day → dag → dig → nig → nigh → night).
+/// … 1 = far). Smaller gives more, smaller steps (spelling at 0.3: day → davy → navy → nave →
+/// naive → native → negative → night); larger gives fewer, bigger ones (at 1.0: day → dag → dig →
+/// nig → nigh → night).
 /// Steps longer than the stride cost more and more, so a walk keeps to its pace.
 /// </param>
 /// <param name="MinStep">

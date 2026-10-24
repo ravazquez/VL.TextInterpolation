@@ -201,9 +201,12 @@ public sealed class Navigator
                     // each space's pace: many small steps beat one big jump.
                     float g = node.G + strides * strides + AffinityPenalty(candidate);
 
-                    var next = new Node(node, candidate, g, remaining);
+                    // Reaching the goal's point is arriving: at the goal's own word, not at a
+                    // translation of it (lleno for cheio is the same point — the journey ends on cheio).
+                    bool arrives = goal.IsReached(candidate, Distance);
+                    var next = new Node(node, arrives && goal.Target is { } goalWordItself ? goalWordItself : candidate, g, remaining);
 
-                    if (goal.IsReached(candidate, Distance))
+                    if (arrives)
                     {
                         // Stepping from the start straight onto the goal is no journey. If no path
                         // through real words arrives, the graceful arrival below still ends there.

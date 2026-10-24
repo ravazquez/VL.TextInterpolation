@@ -65,15 +65,8 @@ static class Wiktionary
     /// since an edition's inflection tables run to millions of forms. A language without an entry
     /// keeps every word.
     /// </param>
-    /// <returns>
-    /// Per language, its words; and, of those, the words whose capitalized spelling is a word in
-    /// its own right — so running text writing them capitalized does not make them names: listed
-    /// capitalized as an adjective or verb (English, French, Christmas) or as a month or weekday
-    /// (August, beside the lowercase august, majestic), or capitalized with no lowercase entry at
-    /// all (Monday). A capitalized noun sense alone does not count: names have
-    /// those (Charlie, a code word; Tom, a two-dollar bill), next to a lowercase word (charlie, tom).
-    /// </returns>
-    public static (Dictionary<string, HashSet<string>> Words, Dictionary<string, HashSet<string>> Capitalized) ReadWords(
+    /// <returns>What the editions say about the words: see <see cref="WiktionaryWords"/>.</returns>
+    public static WiktionaryWords ReadWords(
         IReadOnlyList<(string Edition, string Path)> editions,
         IReadOnlyCollection<string> languages, IReadOnlyDictionary<string, HashSet<string>> candidates)
     {
@@ -81,6 +74,11 @@ static class Wiktionary
         var capitalizedAsWords = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
         var capitalizedOnly = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
         var lowercase = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var ownMeaning = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var entries = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var meaningful = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var translations = new List<(string English, string Language, string Word)>();
+        var firstEntry = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
 
         // Every spelling the English edition lists in these languages — as a word, a form, a name
         // or a misspelling. It decides those; another edition only adds what it does not know.
@@ -98,7 +96,7 @@ static class Wiktionary
             using (stream)
                 foreach (var line in Lines(stream))
                 {
-                    var (word, language, partOfSpeech, noWordSense, monthOrWeekday) = ReadEntry(line.Span);
+                    var (word, language, partOfSpeech, noWordSense, monthOrWeekday, ownSense, ownMeaningSense) = ReadEntry(line.Span);
                     if (word is null || language is null || partOfSpeech is null) continue;
                     if (!words.TryGetValue(language, out var set)) continue;
                     // A native edition files names as plain nouns (the Russian edition's Джон, the
@@ -126,14 +124,73 @@ static class Wiktionary
                         if (!char.IsUpper(word[0])) lowercase[language].Add(key);
                         else if (partOfSpeech is "adj" or "verb" || monthOrWeekday) capitalizedAsWords[language].Add(key);
                         else capitalizedOnly[language].Add(key);
+                        if (!english) continue;
+                        entries[language].Add(key);
+                        if (ownSense) meaningful[language].Add(key);
+                        // A page lists a word's main entry first: Italian rosa opens as a noun (a
+                        // rose), English ran as the past of run — so the first entry decides.
+                        if (firstEntry[language].Add(key) && ownMeaningSense && partOfSpeech is "noun" or "adj" or "adv")
+                            ownMeaning[language].Add(key);
                     }
+                    // The English word's translations, which put a word and its translations on one point.
+                    if (english && language == MultilingualEdition && !word.Contains(' ') && line.Span.IndexOf(TranslationsKey) >= 0)
+                        foreach (var englishWord in Keys(word, language).Take(1))
+                            if (wanted is null || wanted.Contains(englishWord))
+                                foreach (var (other, translation) in ReadTranslations(line.Span))
+                                    if (other != MultilingualEdition && words.ContainsKey(other))
+                                        foreach (var key in Keys(translation, other))
+                                            if (!candidates.TryGetValue(other, out var w) || w.Contains(key))
+                                                translations.Add((englishWord, other, key));
                 }
         }
         var capitalized = languages.ToDictionary(
             l => l,
             l => capitalizedAsWords[l].Union(capitalizedOnly[l].Where(key => !lowercase[l].Contains(key))).ToHashSet(StringComparer.Ordinal),
             StringComparer.OrdinalIgnoreCase);
-        return (words, capitalized);
+        var formsOnly = languages.ToDictionary(l => l, l => entries[l].Where(key => !meaningful[l].Contains(key)).ToHashSet(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        return new WiktionaryWords(words, capitalized, ownMeaning, formsOnly, translations.Distinct().ToList());
+    }
+
+    private static readonly byte[] TranslationsKey = Encoding.UTF8.GetBytes("\"translations\"");
+
+    // The translations an English entry lists under its first sense, per language (dog: Spanish
+    // perro, from "Canis lupus familiaris"; not can, from a later sense). One word each, as written.
+    private static List<(string Language, string Word)> ReadTranslations(ReadOnlySpan<byte> json)
+    {
+        var found = new List<(string, string)>();
+        var firstSense = new Dictionary<string, string>(StringComparer.Ordinal);
+        var reader = new Utf8JsonReader(json);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return found;
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            if (!reader.ValueTextEquals("translations"u8))
+            {
+                reader.Read();
+                reader.Skip();
+                continue;
+            }
+            reader.Read(); // [
+            while (reader.Read() && reader.TokenType == JsonTokenType.StartObject)
+            {
+                string? language = null, word = null, sense = null;
+                while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+                {
+                    if (reader.ValueTextEquals("lang_code"u8)) { reader.Read(); language = reader.GetString(); }
+                    else if (reader.ValueTextEquals("word"u8)) { reader.Read(); word = reader.GetString(); }
+                    else if (reader.ValueTextEquals("sense"u8)) { reader.Read(); sense = reader.GetString(); }
+                    else
+                    {
+                        reader.Read();
+                        reader.Skip();
+                    }
+                }
+                if (language is null || string.IsNullOrEmpty(word) || word.Contains(' ')) continue;
+                sense ??= string.Empty;
+                if (!firstSense.TryGetValue(language, out var first)) firstSense[language] = first = sense;
+                if (sense == first) found.Add((language, word));
+            }
+        }
+        return found;
     }
 
     // An acronym or initialism written in capitals (DAT, IGT): lowercased it would pass for a word.
@@ -203,13 +260,18 @@ static class Wiktionary
     }
 
     // The top-level word, lang_code and pos of one entry, whether every one of its senses is
-    // tagged as no word of its own (NotWordSenses), and whether it is filed under a language's
-    // Months or Days of the week. Everything else in the (sometimes very large) entry is skipped.
-    private static (string? Word, string? Language, string? PartOfSpeech, bool NoWordSense, bool MonthOrWeekday) ReadEntry(ReadOnlySpan<byte> json)
+    // tagged as no word of its own (NotWordSenses), whether it is filed under a language's
+    // Months or Days of the week, whether one of its senses is its own (a word sense that is not a
+    // form or another spelling of another word; a contraction is its own), and whether one of
+    // those is a meaning of its own:
+    // more than the act of doing what it inflects (whispering: "the act of one who whispers"), and
+    // not a meaning only its plural has (dogs, a greyhound race: a plural stays a plural).
+    // Everything else in the (sometimes very large) entry is skipped.
+    private static (string? Word, string? Language, string? PartOfSpeech, bool NoWordSense, bool MonthOrWeekday, bool OwnSense, bool OwnMeaning) ReadEntry(ReadOnlySpan<byte> json)
     {
         string? word = null, language = null, partOfSpeech = null;
         int senses = 0, notWords = 0;
-        bool monthOrWeekday = false;
+        bool monthOrWeekday = false, ownSense = false, ownMeaning = false;
         var reader = new Utf8JsonReader(json);
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return default;
 
@@ -224,7 +286,7 @@ static class Wiktionary
                 while (reader.Read() && reader.TokenType == JsonTokenType.StartObject)
                 {
                     senses++;
-                    bool notWord = false, abbreviation = false, shortened = false;
+                    bool notWord = false, abbreviation = false, shortened = false, formOf = false, actOf = false, glossed = false, plural = false;
                     while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
                     {
                         if (reader.ValueTextEquals("tags"u8))
@@ -237,6 +299,23 @@ static class Wiktionary
                                 foreach (var tag in ShortenedWords)
                                     if (reader.ValueTextEquals(tag)) shortened = true;
                                 if (reader.ValueTextEquals("abbreviation"u8)) abbreviation = true;
+                                if (reader.ValueTextEquals("form-of"u8) || reader.ValueTextEquals("alt-of"u8)) formOf = true;
+                                if (reader.ValueTextEquals("plural"u8) || reader.ValueTextEquals("plural-only"u8)) plural = true;
+                            }
+                        }
+                        else if (reader.ValueTextEquals("form_of"u8) || reader.ValueTextEquals("alt_of"u8))
+                        {
+                            formOf = true;
+                            reader.Read();
+                            reader.Skip();
+                        }
+                        else if (reader.ValueTextEquals("glosses"u8))
+                        {
+                            reader.Read(); // [
+                            while (reader.Read() && reader.TokenType == JsonTokenType.String)
+                            {
+                                if (!glossed) actOf = ActOf(reader.GetString()!);
+                                glossed = true;
                             }
                         }
                         else
@@ -245,7 +324,13 @@ static class Wiktionary
                             reader.Skip();
                         }
                     }
-                    if (notWord || (abbreviation && !shortened)) notWords++;
+                    bool noWord = notWord || (abbreviation && !shortened);
+                    if (noWord) notWords++;
+                    else if (glossed && (!formOf || shortened)) // a contraction is a word of its own (im = in dem), though filed as a form
+                    {
+                        ownSense = true;
+                        ownMeaning |= !actOf && !plural;
+                    }
                 }
             }
             else if (reader.ValueTextEquals("categories"u8))
@@ -265,8 +350,15 @@ static class Wiktionary
                 reader.Skip();
             }
         }
-        return (word, language, partOfSpeech, senses > 0 && notWords == senses, monthOrWeekday);
+        return (word, language, partOfSpeech, senses > 0 && notWords == senses, monthOrWeekday, ownSense, ownMeaning);
     }
+
+    // A gloss that only names the doing of what the word inflects: whispering, "the act of one who
+    // whispers"; colliding, "the action of …".
+    private static bool ActOf(string gloss)
+        => ActGlosses.Any(start => gloss.StartsWith(start, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] ActGlosses = { "the act of", "the act or", "an act of", "an act or", "the action of", "an action of", "the process of" };
 
     // Splits the stream into lines as raw UTF-8 bytes (entries can be hundreds of kilobytes).
     private static IEnumerable<ReadOnlyMemory<byte>> Lines(Stream stream)
@@ -300,3 +392,37 @@ static class Wiktionary
         }
     }
 }
+
+/// <summary>
+/// What the Wiktionary editions say about each language's words (<see cref="Wiktionary.ReadWords"/>).
+/// </summary>
+/// <param name="Words">Per language, its words.</param>
+/// <param name="Capitalized">
+/// Per language, the words whose capitalized spelling is a word in its own right — so running
+/// text writing them capitalized does not make them names: listed capitalized as an adjective or
+/// verb (English, French, Christmas) or as a month or weekday (August, beside the lowercase august,
+/// majestic), or capitalized with no lowercase entry at all (Monday). A capitalized noun sense
+/// alone does not count: names have those (Charlie, a code word; Tom, a two-dollar bill), next to a
+/// lowercase word (charlie, tom).
+/// </param>
+/// <param name="OwnMeaning">
+/// From the English edition, per language: the words whose main (first) entry gives them a meaning
+/// of their own as a thing, quality or manner — a noun, adjective or adverb sense that is not just a form of another word
+/// (Italian rosa, a rose, although also a form of rodere; French souris, a mouse, although also a
+/// form of sourire), nor just the act of doing what it inflects (whispering), nor a meaning only
+/// its plural has (dogs).
+/// </param>
+/// <param name="FormsOnly">
+/// From the English edition, per language: the words it knows only as forms or other spellings of
+/// another word (children, Spanish quererlo).
+/// </param>
+/// <param name="Translations">
+/// From the English edition: each English word's translations under its first sense, per language
+/// (dog: Spanish perro, French chien) — lowercase, without stress marks.
+/// </param>
+sealed record WiktionaryWords(
+    Dictionary<string, HashSet<string>> Words,
+    Dictionary<string, HashSet<string>> Capitalized,
+    Dictionary<string, HashSet<string>> OwnMeaning,
+    Dictionary<string, HashSet<string>> FormsOnly,
+    IReadOnlyList<(string English, string Language, string Word)> Translations);

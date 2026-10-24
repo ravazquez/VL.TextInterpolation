@@ -145,8 +145,23 @@ language) reading kept, a nearest-neighbor index per pack:
       --top 50000 \
       --semantic-out src/Data/processed/semantic/{lang}.sempack
 
-`--langs` is an unordered selection; nothing about one language depends on another or on the
-order given. A language with no vectors in the source is an error and **no packs are written** —
+Numberbatch writes German *ß* as *ss* (*heiss* for *heiß*); the pack spells each word as the
+vocabulary does, and where both spellings are frequent (*heiß* and the Swiss *heiss*) the more
+frequent one names it.
+
+**A word and its translations are one point.** With the dictionary check, each meaning pack also
+carries, for every word, the point it shares with its translations: Wiktionary's English edition
+lists each English word's translations (under its first sense: *dog* — Spanish *perro*, French
+*chien*), and each word joins the English word it sits closest to among those, when the two
+already sit near each other (within 0.3 — a translation of another sense, *peace* ~ *Ruhe*
+"quiet", keeps its own place). The point is named by that English word (English words name their
+own), and meaning measures words at one point at distance 0 — so a journey never passes a word and
+its translation, whatever languages are loaded, and languages without English share points too
+(*perro* and *chien*). Building the points needs English among `--langs`.
+
+`--langs` is an unordered selection; apart from the translation points, which read English,
+nothing about one language depends on another or on the order given. A language with no vectors
+in the source is an error and **no packs are written** —
 a build never silently produces an empty pack. Adding a language: see
 [Adding a language, or your own data](#adding-a-language-or-your-own-data).
 
@@ -168,7 +183,7 @@ seven languages: ~2 s).
 PackBuilder expects, per language (each optional — a missing one is reported); the same curation feeds both the semantic and the phonetic packs:
 
 - `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`. The same lists also become the rarity packs (below).
-- `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*).
+- `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*) **or its main Wiktionary entry gives it a meaning of its own** as a thing, quality or manner — Italian *rosa* (a rose; also a form of *rodere*, to gnaw), *triste*, *tardi*; French *souris* (a mouse; also "I smile"); Spanish *mojado* (wet). Not when the word's main entry is the form (*ran*, past of *run*, though a rare noun too), nor for a meaning that is only the act of doing what it inflects or one only its plural has (*dogs*, a greyhound race). With the dictionary check, words Wiktionary knows **only** as forms or other spellings of another word leave too, where the lemma list misses them: *children*, Spanish *quererlo* (*querer* with a pronoun attached).
 
 - `tools/PackBuilder/blocklists/<lang>.txt` — ours, committed: one vetoed word per line (`#` comments) — slurs, subtitle fragments, junk that real journeys surfaced. A veto applies **to that language only**: vetoing English *sotto* leaves Italian *sotto* ("under") alone.
 - `tools/PackBuilder/allowlists/<lang>.txt` — ours, committed: the opposite, one word per line (`#` comments) kept **whatever the dictionary and capitalization checks say** — real words the checks get wrong (Russian *рождество*, Christmas, is written capitalized in news, so it reads as a name). For that language only; a word on both lists is an error.

@@ -184,10 +184,14 @@ var frequentWords = frequent.ToDictionary(kv => kv.Key, kv => kv.Value.ToHashSet
 
 Dictionary<string, HashSet<string>>? dictionary = null;
 Dictionary<string, HashSet<string>>? capitalizedWords = null;
+Dictionary<string, HashSet<string>>? ownMeaning = null; // words with a meaning of their own (rosa, souris), though also a form of another word
+Dictionary<string, HashSet<string>>? formsOnly = null;  // words the dictionary knows only as a form of another word (children, quererlo)
+IReadOnlyList<(string English, string Language, string Word)>? translations = null; // dog: perro, chien
 if (wiktionaryEditions.Count > 0)
 {
     Console.WriteLine($"reading the dictionary check from the Wiktionary editions [{string.Join(", ", wiktionaryEditions.Select(e => e.Edition))}] ...");
-    (dictionary, capitalizedWords) = Wiktionary.ReadWords(wiktionaryEditions, langs, frequentWords);
+    var read = Wiktionary.ReadWords(wiktionaryEditions, langs, frequentWords);
+    (dictionary, capitalizedWords, ownMeaning, formsOnly, translations) = (read.Words, read.Capitalized, read.OwnMeaning, read.FormsOnly, read.Translations);
     Console.WriteLine($"  {string.Join(", ", langs.Select(l => $"{l}:{dictionary[l].Count:N0}"))} words in {sw.Elapsed.TotalSeconds:F0}s");
     var noWords = langs.Where(l => dictionary[l].Count == 0).ToArray();
     if (noWords.Length > 0)
@@ -285,7 +289,12 @@ foreach (var lang in langs)
 
             // Lemma filter: drop words that are inflected forms of ANOTHER word (kittens, yelled,
             // colors...; irregulars like mice/went too). A word that is ALSO a lemma in its own
-            // right stays — e.g. German "Feuer" (noun) is a form of "feuern" (verb) but must survive.
+            // right stays — e.g. German "Feuer" (noun) is a form of "feuern" (verb) but must survive
+            // — and so does a word the dictionary gives a meaning of its own as a thing, quality
+            // or manner, which the lemma list does not know: Italian rosa (a rose, also a form of
+            // rodere, to gnaw), triste, tardi; French souris (a mouse, also "I smile"); Spanish
+            // mojado (wet).
+            var spared = ownMeaning?[lang];
             var lemmaFile = lemmaDir is not null ? Path.Combine(lemmaDir, $"lemmatization-{lang}.txt") : null;
             if (lemmaFile is not null && File.Exists(lemmaFile))
             {
@@ -300,13 +309,19 @@ foreach (var lang in langs)
                     forms.Add((lemma, parts[1]));
                 }
                 foreach (var (lemma, form) in forms)
-                    if (!form.Equals(lemma, StringComparison.OrdinalIgnoreCase) && !lemmas.Contains(form))
+                    if (!form.Equals(lemma, StringComparison.OrdinalIgnoreCase) && !lemmas.Contains(form)
+                        && !(spared is not null && spared.Contains(form.ToLowerInvariant())))
                         vocabulary.Remove(form);
             }
             else
             {
                 Console.WriteLine($"  [{lang}] no lemma list — inflected forms stay in the vocabulary");
             }
+            // And the forms the lemma list does not know, which the dictionary knows only as a form
+            // of another word (children; Spanish quererlo, querer with a pronoun attached).
+            if (formsOnly is not null)
+                vocabulary.RemoveWhere(word => formsOnly[lang].Contains(word.ToLowerInvariant())
+                    && !(allowlists.TryGetValue(lang, out var allowed) && allowed.Contains(word.ToLowerInvariant())));
 
             vocabularies[lang] = vocabulary;
             Console.WriteLine($"  [{lang}] vocabulary: {vocabulary.Count:N0} words (top {top:N0} frequent, {beforeLemma - vocabulary.Count:N0} inflected forms removed)");
@@ -437,13 +452,33 @@ if (numberbatch is not null)
     Console.WriteLine($"loading vectors from {numberbatch} ...");
     // The vocabularies already passed the dictionary check; without frequency lists, the
     // dictionary itself is the vocabulary.
-    var vocabularyByLanguage = vocabularies ?? dictionary?.ToDictionary(kv => kv.Key, kv => (ISet<string>)kv.Value, StringComparer.OrdinalIgnoreCase);
+    var vocabularyByLanguage = vocabularies?.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase)
+        ?? dictionary?.ToDictionary(kv => kv.Key, kv => (ISet<string>)kv.Value, StringComparer.OrdinalIgnoreCase);
+    // Numberbatch writes ß as ss (heiss for heiß, weiss for weiß): each word is looked up by that
+    // spelling and kept under its own. Where the vocabulary has both (heiß, and the Swiss heiss),
+    // the more frequent one names the word.
+    var respelled = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+    if (vocabularyByLanguage is not null)
+        foreach (var (lang, words) in vocabularyByLanguage.ToList())
+        {
+            if (!words.Any(w => w.Contains('ß'))) continue;
+            var order = frequent.TryGetValue(lang, out var f) ? f.Select((w, i) => (w, i)).ToDictionary(x => x.w, x => x.i) : new();
+            var spelling = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var word in words.OrderBy(w => order.TryGetValue(w, out var i) ? i : int.MaxValue))
+                spelling.TryAdd(word.Replace("ß", "ss"), word);
+            respelled[lang] = spelling;
+            vocabularyByLanguage[lang] = spelling.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
     var vectors = SemanticSources.ReadNumberbatch(numberbatch, langs, wordsByLanguage: vocabularyByLanguage, excludeByLanguage: blocklists);
 
     perLanguage = langs.ToDictionary(l => l, _ => new WordVectors(), StringComparer.OrdinalIgnoreCase);
     for (int row = 0; row < vectors.Count; row++)
         if (perLanguage.TryGetValue(vectors.LanguageAt(row), out var store))
-            store.Add(vectors.WordAt(row), vectors.LanguageAt(row), vectors.RawVector(row));
+        {
+            var word = vectors.WordAt(row);
+            if (respelled.TryGetValue(vectors.LanguageAt(row), out var spelling) && spelling.TryGetValue(word, out var own)) word = own;
+            store.Add(word, vectors.LanguageAt(row), vectors.RawVector(row));
+        }
     Console.WriteLine($"  {vectors.Count:N0} readings in {sw.Elapsed.TotalSeconds:F0}s " +
         $"({string.Join(", ", langs.Select(l => $"{l}:{perLanguage[l].Count:N0}"))})");
 
@@ -455,6 +490,40 @@ if (numberbatch is not null)
             "or a language Numberbatch does not cover. Nothing was written.");
         return 1;
     }
+
+    // 3b. A word and its translations are one point (perro, chien and dog). The dictionary says
+    //     which words translate which English word (its first sense's translations); each word
+    //     joins the English word it sits closest to among those, when it already sits near it
+    //     (within 0.3 — a translation of another sense, peace ~ Ruhe "quiet", keeps its own place).
+    //     The point is named by that English word; English words name their own.
+    const float TranslationReach = 0.3f;
+    if (translations is not null && perLanguage.TryGetValue("en", out var english))
+    {
+        var joins = new Dictionary<(string Language, string Word), (string English, float Distance)>();
+        foreach (var (englishWord, lang, word) in translations)
+        {
+            if (!perLanguage.TryGetValue(lang, out var store) || english.Rows(englishWord) is not { } e || store.Rows(word) is not { } w) continue;
+            float distance = WordVectors.CosineToDistance(WordVectors.Dot(english.RawVector(e[0]), store.RawVector(w[0])));
+            if (distance < TranslationReach && (!joins.TryGetValue((lang, word), out var join) || distance < join.Distance))
+                joins[(lang, word)] = (englishWord, distance);
+        }
+        foreach (var lang in langs)
+        {
+            var store = perLanguage[lang];
+            var withPoints = new WordVectors();
+            for (int row = 0; row < store.Count; row++)
+            {
+                var word = store.WordAt(row);
+                var point = lang == "en" ? word : joins.TryGetValue((lang, word), out var join) ? join.English : null;
+                withPoints.Add(word, lang, store.RawVector(row), point);
+            }
+            perLanguage[lang] = withPoints;
+        }
+        Console.WriteLine($"  translations: {joins.Count:N0} words share their point with an English word " +
+            $"({string.Join(", ", langs.Where(l => l != "en").Select(l => $"{l}:{joins.Keys.Count(k => k.Language == l):N0}"))})");
+    }
+    else if (translations is not null)
+        Console.WriteLine("  translations: English is not among --langs, so no word can join the English word it translates");
 }
 
 // 4. Write: the requested packs (semantic, phonetic, rarity) for every language.

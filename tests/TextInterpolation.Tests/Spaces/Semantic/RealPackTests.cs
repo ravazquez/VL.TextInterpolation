@@ -116,9 +116,9 @@ public class RealPackTests
             Assert.Contains(w, words);
 
         // …their inflected forms filtered out by the data pipeline (no stemming in the engine),
-        // including irregulars like "ran". (Forms that are ALSO lemmas — "running" the noun —
-        // rightly survive: that's the homograph rule.)
-        foreach (var w in new[] { "cats", "dogs", "houses", "ran", "nights" })
+        // including irregulars like "ran". (Forms that are ALSO words of their own rightly survive —
+        // "running" the noun, "nights" the adverb, as in "I work nights": that's the homograph rule.)
+        foreach (var w in new[] { "cats", "dogs", "houses", "ran", "walked" })
             Assert.DoesNotContain(w, words);
 
         // …and no ConceptNet compound nodes.

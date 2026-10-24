@@ -114,7 +114,7 @@ public class SemanticPackTests
             using (var writer = new BinaryWriter(File.Create(path)))
             {
                 writer.Write(0x564C5350u); // magic "VLSP"
-                writer.Write(2);           // version
+                writer.Write(3);           // version
                 writer.Write(-40);         // "dim" — hostile
                 writer.Write(int.MaxValue); // "count" — hostile
             }
