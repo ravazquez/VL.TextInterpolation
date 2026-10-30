@@ -10,8 +10,8 @@ namespace VL.TextInterpolation.Affinities;
 /// must be safe to read concurrently.
 /// </summary>
 /// <remarks>
-/// Scale note: the penalty joins a different score per mode — Walk adds it to
-/// (distance ÷ Stride)², Gradient to the raw step distance — so one weight can bite
+/// Scale note: the penalty joins a different score per mode — Walk adds it to the squared step
+/// (against each space's own scale), Gradient to the raw step distance — so one weight can bite
 /// differently across modes. A shared normalization is an open tuning item
 /// (docs/DESIGN.md §3); calibrate weights per mode for now.
 /// </remarks>

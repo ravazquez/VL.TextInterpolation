@@ -33,35 +33,30 @@ public class ParameterEffectTests
     // The arcs below are hand-made meaning spaces whose words sit closer together than meaning's
     // default MinStep, so their tests allow any step.
 
-    // ── Stride ──────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void A_short_stride_takes_small_steps_and_a_long_stride_leaps()
-    {
-        var space = EvenArc(out var w);
-        var shortStride = Travel(new SpaceOptions(space, Stride: 0.05f, MinStep: 0f), Walk, w[0], w[^1]);
-        var longStride = Travel(new SpaceOptions(space, Stride: 2f, MinStep: 0f), Walk, w[0], w[^1]);
-
-        Assert.True(shortStride.Count > longStride.Count,
-            $"short: {string.Join(" → ", shortStride)}; long: {string.Join(" → ", longStride)}");
-        Assert.Equal(w, shortStride); // every word along the arc, one step at a time
-        Assert.True(LongestStep(space, longStride) > LongestStep(space, shortStride));
-    }
-
-    private static float LongestStep(ISpace space, IReadOnlyList<string> path)
-        => path.Zip(path.Skip(1), space.Distance).Max();
+    // Walked, the alphabet steps one letter at a time: a geometry where each walk dial decides.
+    private static readonly Ordinal Letters = Ordinal.Alphabet("en");
 
     // ── MaxSteps ────────────────────────────────────────────────────────────────
 
     [Fact]
     public void MaxSteps_caps_the_walk()
     {
-        var space = EvenArc(out var w);
-        var tight = Travel(new SpaceOptions(space, Stride: 0.13f, MinStep: 0f, MaxSteps: 1), Walk, w[0], w[^1]);
-        var roomy = Travel(new SpaceOptions(space, Stride: 0.13f, MinStep: 0f, MaxSteps: 24), Walk, w[0], w[^1]);
+        var tight = Travel(new SpaceOptions(Letters, MaxSteps: 1), Walk, "a", "z");
+        var roomy = Travel(new SpaceOptions(Letters), Walk, "a", "z");
 
-        Assert.Equal(3, tight.Count);            // one step through a word, then the arrival
-        Assert.True(roomy.Count >= 6, $"expected a long crawl, got {string.Join(" → ", roomy)}");
+        Assert.Equal(3, tight.Count);            // one step through a letter, then the arrival
+        Assert.Equal(26, roomy.Count);           // every letter
+    }
+
+    [Fact]
+    public void MaxSteps_sets_how_many_characters_a_journey_passes_evenly_spaced()
+    {
+        string Journey(int steps, string from, string to) => string.Concat(Travel(new SpaceOptions(Letters, MaxSteps: steps), Gradient, from, to));
+
+        Assert.Equal("abcdefghijklmnopqrstuvwxyz", Journey(25, "a", "z"));
+        Assert.Equal("adinrwz", Journey(5, "a", "z"));       // every fifth letter
+        Assert.Equal("ywrmidb", Journey(5, "y", "b"));       // the other way just the same
+        Assert.Equal("cdefg", Journey(25, "c", "g"));        // never more than the letters between
     }
 
     // ── Never straight to the goal ──────────────────────────────────────────────
@@ -110,16 +105,16 @@ public class ParameterEffectTests
     [Fact]
     public void MinStep_skips_tiny_walk_steps()
     {
-        var space = EvenArc(out var w);
-        var dense = Travel(new SpaceOptions(space, Stride: 0.13f, MinStep: 0f), Walk, w[0], w[^1]);
-        var sparse = Travel(new SpaceOptions(space, Stride: 0.13f, MinStep: 0.02f), Walk, w[0], w[^1]);
+        float twoLetters = 2 * Letters.OneCharacter - 1e-4f;
+        var dense = Travel(new SpaceOptions(Letters), Walk, "a", "z");
+        var sparse = Travel(new SpaceOptions(Letters, MinStep: twoLetters), Walk, "a", "z");
 
         Assert.True(sparse.Count < dense.Count,
             $"MinStep should thin the path: {dense.Count} vs {sparse.Count}");
 
         // Every hop (except the always-allowed final arrival) honours the minimum.
         for (int i = 1; i < sparse.Count - 1; i++)
-            Assert.True(space.Distance(sparse[i - 1], sparse[i]) >= 0.02f - 1e-4f,
+            Assert.True(Letters.Distance(sparse[i - 1], sparse[i]) >= twoLetters,
                 $"undersized hop {sparse[i - 1]} → {sparse[i]}");
     }
 
@@ -185,8 +180,8 @@ public class ParameterEffectTests
         }
         var space = new Semantic(v, buildIndex: false);
 
-        var starved = Travel(new SpaceOptions(space, Stride: 0.13f, MinStep: 0f), Walk with { CandidatesPerStep = 1 }, "w0", "w8");
-        var connected = Travel(new SpaceOptions(space, Stride: 0.13f, MinStep: 0f), Walk with { CandidatesPerStep = 8 }, "w0", "w8");
+        var starved = Travel(new SpaceOptions(space, MinStep: 0f), Walk with { CandidatesPerStep = 1 }, "w0", "w8");
+        var connected = Travel(new SpaceOptions(space, MinStep: 0f), Walk with { CandidatesPerStep = 8 }, "w0", "w8");
 
         Assert.True(starved.Count <= 3, $"1 proposal should starve the walk, got {string.Join(" → ", starved)}");
         Assert.True(connected.Count >= 6, $"8 proposals should chain through, got {string.Join(" → ", connected)}");
@@ -201,7 +196,7 @@ public class ParameterEffectTests
     public void Any_number_of_paths_explored_keeps_the_journey_valid(int paths)
     {
         var space = EvenArc(out var w);
-        var path = Travel(new SpaceOptions(space, Stride: 0.13f, MinStep: 0f), Walk with { PathsExplored = paths }, w[0], w[^1]);
+        var path = Travel(new SpaceOptions(space, MinStep: 0f), Walk with { PathsExplored = paths }, w[0], w[^1]);
 
         Assert.Equal(w[0], path[0]);
         Assert.Equal(w[^1], path[^1]);
@@ -225,9 +220,9 @@ public class ParameterEffectTests
     public void Walk_only_dials_do_not_influence_gradient()
     {
         var space = EvenArc(out var w);
-        var a = Travel(new SpaceOptions(space, Stride: 0.6f, MinStep: 0f),
+        var a = Travel(new SpaceOptions(space, MinStep: 0f),
             Gradient with { PathsExplored = 1, CandidatesPerStep = 2 }, w[0], w[^1]);
-        var b = Travel(new SpaceOptions(space, Stride: 0.058f, MinStep: 0f),
+        var b = Travel(new SpaceOptions(space, MinStep: 0f),
             Gradient with { PathsExplored = 64, CandidatesPerStep = 50 }, w[0], w[^1]);
 
         Assert.Equal(a, b);

@@ -167,7 +167,7 @@ else
     })
     {
         sw.Restart();
-        var morph = Journey(new SpaceOptions(phonetic, Stride: 0.6f, MinStep: 0.02f, MaxSteps: 16), from, to, soundMorph);
+        var morph = Journey(new SpaceOptions(phonetic, MinStep: 0.02f, MaxSteps: 16), from, to, soundMorph);
         var morphMs = sw.ElapsedMilliseconds;
         sw.Restart();
         var drift = Journey(new SpaceOptions(phonetic, MinStep: 0.05f, MaxSteps: 8), from, to, soundDrift);

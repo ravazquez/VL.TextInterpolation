@@ -13,7 +13,7 @@ namespace VL.TextInterpolation.Navigation;
 public sealed class Navigator
 {
     private readonly IReadOnlyList<SpaceOptions> _spaces;
-    private readonly float[] _strides;   // per space: the stride in force
+    private readonly float[] _scales;    // per space: the size of step a walk through it settles on, its own
     private readonly float[] _minSteps;  // per space: the smallest step in force
     private readonly IReadOnlyList<WeightedAffinity> _affinities;
     private readonly NavigatorOptions _options;
@@ -36,7 +36,7 @@ public sealed class Navigator
             throw new ArgumentException("At least one space is required.", nameof(spaces));
 
         _spaces = spaces;
-        _strides = spaces.Select(s => s.StrideInForce).ToArray();
+        _scales = spaces.Select(s => s.StepScale).ToArray();
         _minSteps = spaces.Select(s => s.MinStepInForce).ToArray();
         _affinities = affinities ?? Array.Empty<WeightedAffinity>();
         _options = options ?? new NavigatorOptions();
@@ -80,22 +80,22 @@ public sealed class Navigator
         return sum / _totalSpaceWeight;
     }
 
-    // A step measured once for its three uses: the mixed distance; the step in each space's own
-    // strides, mixed the same way (what the step costs); and whether it is smaller than some
+    // A step measured once for its three uses: the mixed distance; the step against each space's
+    // own scale, mixed the same way (what the step costs); and whether it is smaller than some
     // space's MinStep (then it is no step).
-    private (float Distance, float Strides, bool TooSmall) Measure(string from, string to)
+    private (float Distance, float Scaled, bool TooSmall) Measure(string from, string to)
     {
-        float distance = 0f, strides = 0f;
+        float distance = 0f, scaled = 0f;
         bool tooSmall = false;
         for (int i = 0; i < _spaces.Count; i++)
         {
             var entry = _spaces[i];
             float d = entry.Space.Distance(from, to);
             distance += entry.Weight * d;
-            strides += entry.Weight * d / Math.Max(_strides[i], 1e-3f);
+            scaled += entry.Weight * d / _scales[i];
             if (entry.Weight > 0f && d < _minSteps[i]) tooSmall = true;
         }
-        return (distance / _totalSpaceWeight, strides / _totalSpaceWeight, tooSmall);
+        return (distance / _totalSpaceWeight, scaled / _totalSpaceWeight, tooSmall);
     }
 
     /// <summary>
@@ -189,7 +189,7 @@ public sealed class Navigator
                     if (remaining > node.Remaining + _options.Drift)
                         continue;
 
-                    var (d, strides, tooSmall) = Measure(node.Head, candidate);
+                    var (d, scaled, tooSmall) = Measure(node.Head, candidate);
 
                     // A step smaller than some space allows (a near-duplicate in meaning: cat → cats)
                     // is no step, so each waypoint is distinct — unless the candidate is the goal
@@ -197,9 +197,9 @@ public sealed class Navigator
                     if ((tooSmall || d <= 0f) && !goal.IsReached(candidate, Distance))
                         continue;
 
-                    // A step costs the square of its size in each space's strides, so a walk keeps
-                    // each space's pace: many small steps beat one big jump.
-                    float g = node.G + strides * strides + AffinityPenalty(candidate);
+                    // A step costs the square of its size against each space's own scale, so a walk
+                    // keeps each space's pace: many small steps beat one big jump.
+                    float g = node.G + scaled * scaled + AffinityPenalty(candidate);
 
                     // Reaching the goal's point is arriving: at the goal's own word, not at a
                     // translation of it (lleno for cheio is the same point — the journey ends on cheio).
@@ -328,6 +328,9 @@ public sealed class Navigator
             for (int d = 0; d < dim; d++) { float off = v[d] - (vFrom[d] + t * axis[d]); perp2 += off * off; }
 
             int bin = Math.Min(bins - 1, (int)(t * bins));
+            // Words equally near the line (characters along their order all are): the one nearest
+            // the segment's middle, so waypoints spread evenly (a → d → i → n → r → w → z, not a → b → f …).
+            perp2 += 1e-6f * Math.Abs(t * bins - bin - 0.5f);
             var pool = pools[bin];
             if (pool is not null && pool.Count == PoolSize && perp2 >= pool[^1].OffLine) continue;
 

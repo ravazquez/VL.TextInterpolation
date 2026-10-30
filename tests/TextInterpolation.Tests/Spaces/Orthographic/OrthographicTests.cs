@@ -37,12 +37,12 @@ public class OrthographicTests
     }
 
     [Fact]
-    public void Stride_sets_the_pace_of_a_spelling_walk()
+    public void MaxSteps_sets_the_pace_of_a_spelling_walk()
     {
-        // The dial that matters in spelling: a short stride walks in many small steps, a long one
-        // in fewer, bigger ones (day → davy → navy → nave → naive → native → negative → night at
-        // 0.3; day → dag → dig → nig → nigh → night at 1.0). Pair by pair it varies — some walks
-        // come out the same — so the pace shows over many (and not below ~0.3: docs/DESIGN.md, open).
+        // A spelling walk takes the smallest steps its words allow (light → flight → flighty →
+        // flirty → flirt → dirt → dirk → dark); fewer steps make them fewer and bigger (at 2:
+        // light → delight → dark). Pair by pair some walks come out the same, so the pace shows
+        // over many.
         var spelling = RealData.Orthographic("en");
         var pairs = new[]
         {
@@ -50,11 +50,15 @@ public class OrthographicTests
             ("king", "queen"), ("sun", "moon"), ("fire", "water"), ("bread", "wine"), ("light", "dark"), ("cat", "dog"),
             ("hope", "fear"), ("war", "peace"), ("tree", "flower"), ("summer", "winter"),
         };
-        int WordsBetween(float stride) => pairs
-            .Sum(p => new Navigator(new[] { new SpaceOptions(spelling, Stride: stride) }).Travel(Route.Between(p.Item1, p.Item2)).Count - 2);
+        IReadOnlyList<string>[] Walks(int steps) => pairs
+            .Select(p => new Navigator(new[] { new SpaceOptions(spelling, MaxSteps: steps) }).Travel(Route.Between(p.Item1, p.Item2))).ToArray();
+        static double LargestStep(IReadOnlyList<string>[] walks) => walks.Average(w => w.Zip(w.Skip(1), RealData.LetterEdits).Max());
 
-        int slow = WordsBetween(0.3f), brisk = WordsBetween(1.0f);
-        Assert.True(slow > brisk, $"stride 0.3: {slow} words between, stride 1.0: {brisk}");
+        var brisk = Walks(3);
+        var slow = Walks(24);
+        Assert.True(slow.Sum(w => w.Count) > brisk.Sum(w => w.Count), $"MaxSteps 24: {slow.Sum(w => w.Count - 2)} words between, 3: {brisk.Sum(w => w.Count - 2)}");
+        Assert.True(LargestStep(slow) < LargestStep(brisk), $"MaxSteps 24 should step smaller: {LargestStep(slow):F1} vs {LargestStep(brisk):F1} letters");
+        Assert.All(brisk, w => Assert.True(w.Count <= 5, string.Join(" → ", w))); // three steps at most, and the arrival
     }
 
     [Fact]

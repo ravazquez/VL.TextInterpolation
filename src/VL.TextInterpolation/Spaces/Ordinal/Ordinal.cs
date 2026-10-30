@@ -6,16 +6,24 @@ namespace VL.TextInterpolation.Spaces;
 /// <summary>
 /// Ordinal: closeness by position in an order of characters (docs/DESIGN.md §2) — how far apart
 /// two characters sit in a language's alphabet, the ASCII table, the Unicode table, or any
-/// sequence you give. A journey walks each character along its order (c → d → e …). Created by
+/// sequence you give. Every character's position along its order is its coordinate, so a journey
+/// runs along the order (c → d → e …) and MaxSteps says how many characters it passes, evenly
+/// spaced: all of them (a → b → c … → z), or every fifth (a → d → i → n → r → w → z). Created by
 /// naming the order: <see cref="Alphabet"/>, <see cref="Ascii"/>, <see cref="Unicode"/>,
 /// <see cref="Sequence"/>. A character outside the order has no position: it stays put, and is
 /// only ever identical to itself or far from everything else.
 /// </summary>
-public sealed class Ordinal : ISpace
+public sealed class Ordinal : ICoordinateSpace
 {
     private readonly string[] _order;                  // position → character
     private readonly Dictionary<string, int> _positions; // character → position
     private readonly bool _caseless;                   // alphabets: upper and lower case share a position
+    private readonly string[] _elements;               // every character with a position, both cases for an alphabet
+    private readonly float[][] _coordinates;           // parallel to _elements
+
+    // An alphabet's capitals sit at their letter's position, a hair to one side: a journey that
+    // starts and ends in capitals runs along the capitals, one that changes case changes it halfway.
+    private const float CapitalSide = 0.01f;
 
     private Ordinal(string name, IReadOnlyList<string> order, bool caseless)
     {
@@ -26,6 +34,12 @@ public sealed class Ordinal : ISpace
         for (int i = 0; i < _order.Length; i++)
             if (!_positions.TryAdd(_order[i], i))
                 throw new ArgumentException($"'{_order[i]}' appears twice in the order.");
+
+        var elements = new List<string>(_order);
+        if (caseless)
+            elements.AddRange(_order.Select(c => c.ToUpperInvariant()).Where(c => !_positions.ContainsKey(c)).Distinct());
+        _elements = elements.ToArray();
+        _coordinates = _elements.Select(e => Coordinate(PositionOf(e), Capital(e))).ToArray();
     }
 
     /// <summary>
@@ -67,6 +81,32 @@ public sealed class Ordinal : ISpace
     /// <inheritdoc />
     public Granularity Granularity => Granularity.Character;
 
+    // ── ICoordinateSpace: a character's coordinate is its position along the order ──
+
+    /// <inheritdoc />
+    public int Dimensions => _caseless ? 2 : 1;
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> Elements => _elements;
+
+    /// <inheritdoc />
+    public IReadOnlyList<float[]> CoordinatesOf(string element)
+    {
+        int position = PositionOf(element);
+        return position < 0 ? Array.Empty<float[]>() : new[] { Coordinate(position, Capital(element)) };
+    }
+
+    /// <inheritdoc />
+    public float[] CoordinateAt(int index) => _coordinates[index];
+
+    private float[] Coordinate(int position, bool capital)
+    {
+        float along = _order.Length < 2 ? 0f : position / (float)(_order.Length - 1);
+        return _caseless ? new[] { along, capital ? CapitalSide : 0f } : new[] { along };
+    }
+
+    private bool Capital(string element) => _caseless && element != element.ToLowerInvariant();
+
     /// <inheritdoc />
     public float Distance(string a, string b)
     {
@@ -82,7 +122,7 @@ public sealed class Ordinal : ISpace
         int position = PositionOf(element);
         if (position < 0) yield break;
 
-        bool upper = _caseless && element != element.ToLowerInvariant();
+        bool upper = Capital(element);
         int proposed = 0;
         for (int step = 1; proposed < count && (position - step >= 0 || position + step < _order.Length); step++)
         {

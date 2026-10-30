@@ -28,7 +28,7 @@ Five nouns (full design in [docs/DESIGN.md](docs/DESIGN.md)):
 
 An image that helps: the navigator is a creature walking from A to B, and each space you give it is like a *sense* — of sound, of spelling, of look, of meaning; its weight is how much the creature trusts that sense.
 
-**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence) · `Orthographic` (spelling), `Visual` (look), `Phonetic` (sound), `Semantic` (meaning) — the last two multilingual, with coordinates. Spaces can be **deep-mixed**: a weighted mix votes together on each step.
+**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence) · `Orthographic` (spelling), `Visual` (look), `Phonetic` (sound), `Semantic` (meaning) — the last two multilingual; they and `Ordinal` (each character's position along its order) have coordinates. Spaces can be **deep-mixed**: a weighted mix votes together on each step.
 
 **Travel modes:** `Walk` steps through neighbors (beam search; works in every space); `Gradient` follows the straight line through a space's coordinates (e.g. the meaning-line between two words) and picks the real words along it.
 
@@ -71,9 +71,9 @@ var sound = Phonetic.Load(new[] {
     new Path(data + @"\phonetic\es.txt") });
 var spelling = new Orthographic(meaning.Elements);
 
-// Each space has its own settings; set one and the rest stay the space's own. Stride is the
-// pace of a walk: shorter gives more, smaller steps
-var slow = new TextLerp("day", "night", new Navigator(new[] { new SpaceOptions(spelling, Stride: 0.3f) }));
+// Each space has its own settings; set one and the rest stay the space's own. MaxSteps is the
+// pace: the most steps a journey takes (fewer make them bigger)
+var brisk = new TextLerp("day", "night", new Navigator(new[] { new SpaceOptions(spelling, MaxSteps: 3) }));
 
 // Deep mix: the spaces vote together on every step, each with its weight (and its own settings)
 var mix = new Navigator(new[] {
@@ -107,7 +107,7 @@ blended   cat → ratón → hamster → ferret → vet → pet → poodle → c
 
 Reference `src/VL.TextInterpolation/VL.TextInterpolation.csproj` (or the NuGet package once published) and patch:
 
-`Load (Semantic)` (a spread of semantic-pack Paths) / `Load (Phonetic)` (a spread of phonetic-pack Paths) / `Alphabet (Ordinal)` → one `SpaceOptions` per space (its weight; leave Stride, Min Step and Max Steps empty for the space's own) → `Cons` them into one spread → `Navigator` (with `NavigatorOptions` for the travel mode and drift) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Loading and planning take from a fraction of a second to a few seconds; so the patch never waits, use their background versions — `Load (Async)` (beside each space's `Load`) and `TextLerp (Async)` — which redo their work when an input changes, keep the last result until the new one is ready (TextLerp (Async) shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built for vvvv gamma 8 (.NET 10, VL.Core 2026.8.0-0230 — a preview, published on vvvv's own package feed, which the repository's `nuget.config` adds).
+`Load (Semantic)` (a spread of semantic-pack Paths) / `Load (Phonetic)` (a spread of phonetic-pack Paths) / `Alphabet (Ordinal)` → one `SpaceOptions` per space (its weight; leave Min Step and Max Steps empty for the space's own) → `Cons` them into one spread → `Navigator` (with `NavigatorOptions` for the travel mode and drift) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Loading and planning take from a fraction of a second to a few seconds; so the patch never waits, use their background versions — `Load (Async)` (beside each space's `Load`) and `TextLerp (Async)` — which redo their work when an input changes, keep the last result until the new one is ready (TextLerp (Async) shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built for vvvv gamma 8 (.NET 10, VL.Core 2026.8.0-0230 — a preview, published on vvvv's own package feed, which the repository's `nuget.config` adds).
 
 ## Data
 

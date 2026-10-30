@@ -25,27 +25,38 @@ public class QualityInvariantTests
         return new Semantic(v, buildIndex: false);
     }
 
-    [Theory]
-    [InlineData(TravelMode.Walk)]
-    [InlineData(TravelMode.Gradient)]
-    public void A_journey_reaches_endpoints_without_repeats_and_with_small_steps(TravelMode mode)
+    [Fact]
+    public void A_gradient_reaches_its_endpoints_without_repeats_and_in_small_steps()
     {
         var space = ArcSpace(out var words);
-        // Stride is scale-relative: this arc's whole span is ~0.15, so the stride must be short
-        // for "prefer small steps" to bite — that's the dial doing exactly its job.
-        var nav = new Navigator(new[] { new SpaceOptions(space, Stride: 0.13f, MinStep: 0f) }, null, new NavigatorOptions(Mode: mode));
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0f) }, null, new NavigatorOptions(Mode: TravelMode.Gradient));
 
         var path = nav.Travel(Route.Between(words[0], words[^1]));
 
         Assert.Equal(words[0], path[0]);
         Assert.Equal(words[^1], path[^1]);
         Assert.Equal(path.Count, path.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        Assert.True(path.Count >= 4, $"[{mode}] expected a real bridge, got: {string.Join(" → ", path)}");
+        Assert.True(path.Count >= 4, $"expected a real bridge, got: {string.Join(" → ", path)}");
 
-        // Smoothness: every hop is a small move in the space (the whole span is ~0.15 here).
+        // Smoothness: every hop is a small move in the space (the whole span is 0.5 here).
         for (int i = 1; i < path.Count; i++)
-            Assert.True(space.Distance(path[i - 1], path[i]) <= 0.06f,
-                $"[{mode}] big jump {path[i - 1]} → {path[i]}");
+            Assert.True(space.Distance(path[i - 1], path[i]) <= 0.06f, $"big jump {path[i - 1]} → {path[i]}");
+    }
+
+    [Fact]
+    public void A_walk_reaches_its_endpoints_without_repeats_and_in_small_steps()
+    {
+        // Walked, the alphabet steps one letter at a time — the smallest steps it has.
+        var letters = Ordinal.Alphabet("en");
+        var nav = new Navigator(letters, new NavigatorOptions(Mode: TravelMode.Walk));
+
+        var path = nav.Travel(Route.Between("c", "q"));
+
+        Assert.Equal("c", path[0]);
+        Assert.Equal("q", path[^1]);
+        Assert.Equal(path.Count, path.Distinct(StringComparer.Ordinal).Count());
+        for (int i = 1; i < path.Count; i++)
+            Assert.True(letters.Distance(path[i - 1], path[i]) <= letters.OneCharacter + 1e-5f, $"big jump {path[i - 1]} → {path[i]}");
     }
 
     [Fact]

@@ -71,6 +71,20 @@ public class OrdinalTests
     }
 
     [Fact]
+    public void A_journey_along_an_alphabet_keeps_the_case_it_starts_and_ends_with()
+    {
+        var english = new Navigator(Ordinal.Alphabet("en"));
+        Assert.Equal("CDEFG", string.Concat(english.Travel(Route.Between("C", "G"))));
+        Assert.Equal("cdefg", string.Concat(english.Travel(Route.Between("c", "g"))));
+
+        // From small to capital, the case changes on the way.
+        var changing = english.Travel(Route.Between("c", "K"));
+        Assert.Equal("cdefghijk", string.Concat(changing).ToLowerInvariant());
+        Assert.Equal("d", changing[1]);
+        Assert.Equal("J", changing[^2]);
+    }
+
+    [Fact]
     public void A_character_outside_the_order_stays_put()
     {
         var english = Ordinal.Alphabet("en");

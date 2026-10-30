@@ -5,17 +5,16 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Each space in a mix carries its own settings (docs/DESIGN.md §3, §6): its pace (Stride), its
-/// smallest step (MinStep) and how many steps a journey through it takes (MaxSteps) — left empty,
-/// the space's own defaults apply, so every space behaves well without tuning. Real data.
+/// Each space in a mix carries its own settings (docs/DESIGN.md §3, §6): its smallest step
+/// (MinStep) and how many steps a journey through it takes, its pace (MaxSteps) — left empty, the
+/// space's own defaults apply, so every space behaves well without tuning. Real data.
 /// </summary>
 public class SpaceOptionsTests
 {
     [Fact]
-    public void Letters_walk_one_at_a_time_through_the_whole_alphabet()
+    public void Letters_pass_one_at_a_time_through_the_whole_alphabet()
     {
-        // The alphabet's own stride makes every step one letter, and its own MaxSteps lets a → z
-        // visit all 26 (one shared stride for every space walked a → e → i → m → r → v → x → y → z).
+        // Characters run along their order, and the alphabet's own MaxSteps lets a → z pass all 26.
         var path = new Navigator(Ordinal.Alphabet("en")).Travel(Route.Between("a", "z"));
         Assert.Equal("abcdefghijklmnopqrstuvwxyz".Select(c => c.ToString()), path);
     }
@@ -57,7 +56,7 @@ public class SpaceOptionsTests
     {
         var meaning = RealData.LoadSemantic("en");
         var leftEmpty = new Navigator(new[] { new SpaceOptions(meaning) }).Travel(Route.Between("war", "peace"));
-        var spelledOut = new Navigator(new[] { new SpaceOptions(meaning, 1f, Stride: 0.6f, MinStep: 0.12f, MaxSteps: 12) })
+        var spelledOut = new Navigator(new[] { new SpaceOptions(meaning, 1f, MinStep: 0.12f, MaxSteps: 12) })
             .Travel(Route.Between("war", "peace"));
         Assert.Equal(spelledOut, leftEmpty);
     }
