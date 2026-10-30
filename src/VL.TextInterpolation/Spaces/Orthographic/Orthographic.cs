@@ -15,7 +15,7 @@ public sealed class Orthographic : ISpace
     /// <summary>Creates the space over a word list, indexing it once for neighbor lookup.</summary>
     /// <param name="vocabulary">The words a journey may step through.</param>
     public Orthographic(IEnumerable<string> vocabulary)
-        => _vocabulary = new VocabularyIndex(vocabulary);
+        => _vocabulary = new VocabularyIndex(vocabulary, Distance);
 
     /// <inheritdoc />
     public string Name => "Orthographic";
@@ -28,5 +28,5 @@ public sealed class Orthographic : ISpace
 
     /// <inheritdoc />
     public IEnumerable<string> Propose(string element, int count)
-        => _vocabulary.Neighbors(element).OrderBy(word => Distance(element, word)).Take(count);
+        => _vocabulary.Neighbors(element).Take(count);
 }

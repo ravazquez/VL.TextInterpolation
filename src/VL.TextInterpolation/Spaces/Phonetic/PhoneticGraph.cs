@@ -24,6 +24,9 @@ internal sealed class PhoneticGraph
     private readonly string[] _languages;
     private readonly Phoneme[][] _sounds;        // per reading: its phonemes
     private readonly float[][] _coordinates;     // per reading: its coordinates
+    private readonly float[][] _axes;            // the directions the coordinates vary most along, orthonormal
+    private readonly float[] _onFirstAxes;       // per reading: its coordinates along the first half of those
+    private readonly float[] _onLaterAxes;       // … and along the second half (read only for readings still near)
     private readonly Dictionary<string, int[]> _readingsOf; // spelling → its readings
     private readonly Dictionary<string, int> _soundIds = new(StringComparer.Ordinal); // phoneme → id (0 = a word's edge)
     private readonly Dictionary<long, int[]> _readingsWithPair = new(); // pair of sounds → the readings that have it
@@ -68,6 +71,17 @@ internal sealed class PhoneticGraph
         {
             _sounds[i] = Split(ipas[i]);
             _coordinates[i] = PhoneticCoordinate.Of(_sounds[i]);
+        });
+
+        _axes = MainAxes(_coordinates, Axes);
+        _onFirstAxes = new float[n * Half];
+        _onLaterAxes = new float[n * Half];
+        Parallel.For(0, n, i =>
+        {
+            Span<float> onAxes = stackalloc float[Axes];
+            Project(_coordinates[i], onAxes);
+            onAxes[..Half].CopyTo(_onFirstAxes.AsSpan(i * Half, Half));
+            onAxes[Half..].CopyTo(_onLaterAxes.AsSpan(i * Half, Half));
         });
 
         var withPair = new Dictionary<long, List<int>>();
@@ -150,7 +164,7 @@ internal sealed class PhoneticGraph
         {
             var sounds = pronunciations[p];
             var candidates = new HashSet<int>(SharingMostPairs(sounds, perFinder));
-            candidates.UnionWith(NearestInCoordinates(coordinates[p], perFinder));
+            candidates.UnionWith(NearestInCoordinates(coordinates[p], perFinder, candidates));
 
             foreach (int row in candidates)
             {
@@ -217,27 +231,155 @@ internal sealed class PhoneticGraph
     }
 
     /// <summary>The readings nearest to this coordinate (straight-line distance).</summary>
-    private List<int> NearestInCoordinates(float[] coordinate, int count)
+    private List<int> NearestInCoordinates(float[] coordinate, int count, IReadOnlySet<int> likely)
     {
-        var nearest = new PriorityQueue<int, float>(count + 1); // the farthest kept comes out first
+        // The farthest kept comes out first; equally far, the later reading — so the readings kept
+        // are the nearest, the earlier of equally near ones, whatever order they are met in.
+        var nearest = new PriorityQueue<int, (float Distance, int Row)>(count + 1, Farthest);
+        var bound = (Distance: float.PositiveInfinity, Row: int.MaxValue); // once full: the farthest kept
+        Span<float> query = stackalloc float[Axes];
+        Project(coordinate, query);
+
+        void Consider(int row)
+        {
+            var key = (SquaredDistance(coordinate, _coordinates[row]), row);
+            if (nearest.Count < count)
+            {
+                nearest.Enqueue(row, key);
+                if (nearest.Count == count) nearest.TryPeek(out _, out bound);
+            }
+            else if (Farthest.Compare(key, bound) > 0)
+            {
+                nearest.EnqueueDequeue(row, key);
+                nearest.TryPeek(out _, out bound);
+            }
+        }
+
+        // Readings likely near (those sharing the most pairs of sounds) first: they tighten the
+        // bound from the start.
+        foreach (int row in likely) Consider(row);
         for (int row = 0; row < _coordinates.Length; row++)
         {
-            float d = SquaredDistance(coordinate, _coordinates[row]);
-            if (nearest.Count < count) nearest.Enqueue(row, -d);
-            else if (nearest.TryPeek(out _, out float farthest) && d < -farthest) nearest.EnqueueDequeue(row, -d);
+            // Most readings are far. Along the main axes alone a reading is never farther than it
+            // truly is, so one already too far there is passed over without its full distance (the
+            // margin keeps rounding from passing over one that would be kept).
+            if (FartherAlongAxes(query, row, bound.Distance * 1.001f + 1e-6f)) continue;
+            if (!likely.Contains(row)) Consider(row);
         }
         var rows = new List<int>(nearest.Count);
         while (nearest.Count > 0) rows.Add(nearest.Dequeue());
         return rows;
     }
 
-    private static float SquaredDistance(float[] a, float[] b)
+    // Orders the kept readings farthest first, and of equally far ones the later first.
+    private static readonly Comparer<(float Distance, int Row)> Farthest =
+        Comparer<(float Distance, int Row)>.Create((a, b) =>
+        {
+            int c = b.Distance.CompareTo(a.Distance);
+            return c != 0 ? c : b.Row.CompareTo(a.Row);
+        });
+
+    // How many main axes the nearest-coordinates search first looks along.
+    private const int Axes = 32, Half = Axes / 2;
+
+    // Whether a reading is farther from the query than the bound along the main axes alone: the
+    // first half of them first, the second half only for a reading not yet too far.
+    private bool FartherAlongAxes(ReadOnlySpan<float> query, int row, float bound)
+    {
+        if (float.IsPositiveInfinity(bound)) return false;
+        float along = SquaredDistance(query[..Half], _onFirstAxes.AsSpan(row * Half, Half));
+        return along > bound || along + SquaredDistance(query[Half..], _onLaterAxes.AsSpan(row * Half, Half)) > bound;
+    }
+
+    private void Project(float[] coordinate, Span<float> onAxes)
+    {
+        for (int k = 0; k < _axes.Length; k++)
+        {
+            var axis = _axes[k];
+            var sum = Vector<float>.Zero;
+            int i = 0;
+            for (; i <= axis.Length - Vector<float>.Count; i += Vector<float>.Count)
+                sum += new Vector<float>(axis, i) * new Vector<float>(coordinate, i);
+            float total = Vector.Sum(sum);
+            for (; i < axis.Length; i++) total += axis[i] * coordinate[i];
+            onAxes[k] = total;
+        }
+    }
+
+    // The directions the coordinates vary most along (principal axes), orthonormal: found from a
+    // sample of the readings by repeatedly multiplying by their covariance and
+    // re-orthonormalizing. Any orthonormal directions would keep the search exact; these make
+    // it fast, since along them most readings are already far.
+    private static float[][] MainAxes(float[][] coordinates, int count)
+    {
+        int dims = coordinates.Length == 0 ? 0 : coordinates[0].Length;
+        count = Math.Min(count, dims);
+        int stride = Math.Max(1, coordinates.Length / 4000);
+        var sample = new List<float[]>();
+        for (int i = 0; i < coordinates.Length; i += stride) sample.Add(coordinates[i]);
+
+        var mean = new double[dims];
+        foreach (var c in sample) for (int i = 0; i < dims; i++) mean[i] += c[i];
+        for (int i = 0; i < dims; i++) mean[i] /= Math.Max(1, sample.Count);
+        var covariance = new double[dims, dims];
+        var centered = new double[dims];
+        foreach (var c in sample)
+        {
+            for (int i = 0; i < dims; i++) centered[i] = c[i] - mean[i];
+            for (int i = 0; i < dims; i++)
+                for (int j = i; j < dims; j++)
+                    covariance[i, j] += centered[i] * centered[j];
+        }
+        for (int i = 0; i < dims; i++)
+            for (int j = 0; j < i; j++)
+                covariance[i, j] = covariance[j, i];
+
+        // Start from the coordinate directions themselves, so the result is the same every load.
+        var axes = new double[count][];
+        for (int k = 0; k < count; k++) { axes[k] = new double[dims]; axes[k][k] = 1.0; }
+        for (int iteration = 0; iteration < 30; iteration++)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                var next = new double[dims];
+                for (int i = 0; i < dims; i++)
+                {
+                    double sum = 0;
+                    for (int j = 0; j < dims; j++) sum += covariance[i, j] * axes[k][j];
+                    next[i] = sum;
+                }
+                axes[k] = next;
+            }
+            Orthonormalize(axes);
+        }
+        return axes.Select(a => a.Select(x => (float)x).ToArray()).ToArray();
+    }
+
+    private static void Orthonormalize(double[][] axes)
+    {
+        for (int k = 0; k < axes.Length; k++)
+        {
+            for (int p = 0; p < k; p++)
+            {
+                double dot = 0;
+                for (int i = 0; i < axes[k].Length; i++) dot += axes[k][i] * axes[p][i];
+                for (int i = 0; i < axes[k].Length; i++) axes[k][i] -= dot * axes[p][i];
+            }
+            double norm = Math.Sqrt(axes[k].Sum(x => x * x));
+            if (norm < 1e-12) { Array.Clear(axes[k]); continue; } // no variation left along it
+            for (int i = 0; i < axes[k].Length; i++) axes[k][i] /= norm;
+        }
+    }
+
+    private static float SquaredDistance(float[] a, float[] b) => SquaredDistance(a.AsSpan(), b.AsSpan());
+
+    private static float SquaredDistance(ReadOnlySpan<float> a, ReadOnlySpan<float> b)
     {
         var sum = Vector<float>.Zero;
         int i = 0;
         for (; i <= a.Length - Vector<float>.Count; i += Vector<float>.Count)
         {
-            var d = new Vector<float>(a, i) - new Vector<float>(b, i);
+            var d = new Vector<float>(a[i..]) - new Vector<float>(b[i..]);
             sum += d * d;
         }
         float total = Vector.Sum(sum);

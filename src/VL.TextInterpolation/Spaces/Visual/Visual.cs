@@ -14,7 +14,7 @@ public sealed class Visual : ISpace
     /// <summary>Creates the space over a word list, indexing it once for neighbor lookup.</summary>
     /// <param name="vocabulary">The words a journey may step through.</param>
     public Visual(IEnumerable<string> vocabulary)
-        => _vocabulary = new VocabularyIndex(vocabulary);
+        => _vocabulary = new VocabularyIndex(vocabulary, Distance);
 
     /// <inheritdoc />
     public string Name => "Visual";
@@ -27,5 +27,5 @@ public sealed class Visual : ISpace
 
     /// <inheritdoc />
     public IEnumerable<string> Propose(string element, int count)
-        => _vocabulary.Neighbors(element).OrderBy(word => Distance(element, word)).Take(count);
+        => _vocabulary.Neighbors(element).Take(count);
 }

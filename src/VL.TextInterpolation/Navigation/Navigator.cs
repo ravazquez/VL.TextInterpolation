@@ -162,6 +162,16 @@ public sealed class Navigator
         if (goal.IsReached(from, Distance))
             return new[] { from };
 
+        // What a candidate is to the goal, worked out once a leg: several paths propose the same words.
+        var known = new Dictionary<string, (bool Arrives, float Remaining, bool GoalsPoint, float Penalty)>(StringComparer.Ordinal);
+        (bool Arrives, float Remaining, bool GoalsPoint, float Penalty) About(string candidate)
+        {
+            if (!known.TryGetValue(candidate, out var about))
+                known[candidate] = about = (goal.IsReached(candidate, Distance), goal.Remaining(candidate, Distance),
+                    goal.Target is { } goalWord && SamePoint(candidate, goalWord), AffinityPenalty(candidate));
+            return about;
+        }
+
         var explored = new List<Node> { start };
         Node? bestArrival = null;   // cheapest path that actually reached the goal
         Node bestEffort = start;     // closest we ever got (for graceful arrival when we can't reach it)
@@ -175,24 +185,23 @@ public sealed class Navigator
                 // Besides the neighbors the spaces propose, the goal itself is always a candidate: a
                 // walk arrives whenever stepping onto it is worth the step, not only when the goal
                 // happens to be among the proposals (the walk would wander, then jump).
-                var steps = new List<(string Candidate, float Remaining, float Scaled, float Penalty)>();
+                var steps = new List<(string Candidate, bool Arrives, float Remaining, float Scaled, float Penalty)>();
                 foreach (var candidate in Candidates(node.Head, node.Parent is null ? null : goal.Target))
                 {
                     if (OnPath(node, candidate))
                         continue;
 
+                    var (arrives, remaining, goalsPoint, penalty) = About(candidate);
+
                     // A journey never passes the same point twice: a word closer than a space's
                     // MinStep to a word it has passed, or to where it is going, is that point again —
                     // whatever its language (pacifist … pacifista; caballo → horse).
-                    if (!goal.IsReached(candidate, Distance) &&
-                        (PassedAlready(node, candidate) || (goal.Target is { } goalWord && SamePoint(candidate, goalWord))))
+                    if (!arrives && (goalsPoint || PassedAlready(node, candidate)))
                         continue;
 
                     // A route never revisits earlier legs' words (the goal itself excepted).
-                    if (exclude is not null && exclude.Contains(candidate) && !goal.IsReached(candidate, Distance))
+                    if (exclude is not null && exclude.Contains(candidate) && !arrives)
                         continue;
-
-                    float remaining = goal.Remaining(candidate, Distance);
 
                     // Drift gate: reject steps that move too far away from the goal (docs/DESIGN.md §3).
                     if (remaining > node.Remaining + _options.Drift)
@@ -203,17 +212,17 @@ public sealed class Navigator
                     // A step smaller than some space allows (a near-duplicate in meaning: cat → cats)
                     // is no step, so each waypoint is distinct — unless the candidate is the goal
                     // itself. A step that does not move at all (homophones: rain → reign) is never one.
-                    if ((tooSmall || d <= 0f) && !goal.IsReached(candidate, Distance))
+                    if ((tooSmall || d <= 0f) && !arrives)
                         continue;
 
-                    steps.Add((candidate, remaining, scaled, AffinityPenalty(candidate)));
+                    steps.Add((candidate, arrives, remaining, scaled, penalty));
                 }
 
                 // Affinities choose among the steps on offer — each pays only what it costs beyond the
                 // best of them — so a preference never makes taking a step itself dearer (it would cut
                 // the journey short: a walk preferring everyday words leapt instead of stepping).
                 float bestPenalty = steps.Count == 0 ? 0f : steps.Min(s => s.Penalty);
-                foreach (var (candidate, remaining, scaled, penalty) in steps)
+                foreach (var (candidate, arrives, remaining, scaled, penalty) in steps)
                 {
                     // A step costs the square of its size against each space's own scale, so a walk
                     // keeps each space's pace: many small steps beat one big jump.
@@ -221,7 +230,6 @@ public sealed class Navigator
 
                     // Reaching the goal's point is arriving: at the goal's own word, not at a
                     // translation of it (lleno for cheio is the same point — the journey ends on cheio).
-                    bool arrives = goal.IsReached(candidate, Distance);
                     var next = new Node(node, arrives && goal.Target is { } goalWordItself ? goalWordItself : candidate, g, remaining);
 
                     if (arrives)
@@ -274,8 +282,14 @@ public sealed class Navigator
     }
 
     // Whether two words are the same point: closer than some space's MinStep — a word and its
-    // translation (perro, dog), whatever their languages.
-    private bool SamePoint(string a, string b) => Measure(a, b).TooSmall;
+    // translation (perro, dog), whatever their languages. Only spaces with a MinStep can say so.
+    private bool SamePoint(string a, string b)
+    {
+        for (int i = 0; i < _spaces.Count; i++)
+            if (_spaces[i].Weight > 0f && _minSteps[i] > 0f && _spaces[i].Space.Distance(a, b) < _minSteps[i])
+                return true;
+        return false;
+    }
 
     // Whether a candidate is a point the path has already passed.
     private bool PassedAlready(Node node, string candidate)
