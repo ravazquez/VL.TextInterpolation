@@ -553,7 +553,7 @@ public sealed class Navigator
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (target is not null) candidates.Add(target);
         foreach (var entry in _spaces)
-            foreach (var candidate in entry.Space.Propose(head, _options.CandidatesPerStep))
+            foreach (var candidate in entry.Space.Propose(head, entry.CandidatesPerStepInForce))
                 candidates.Add(candidate);
         return candidates;
     }

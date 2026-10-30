@@ -35,14 +35,24 @@ public class SpaceOptionsTests
     }
 
     [Fact]
-    public void Sound_walks_by_default()
+    public void Sound_walks_by_default_offering_48_neighbors_a_step()
     {
-        // Halfway between two words' sounds lies no word, so sound steps from neighbor to neighbor.
+        // Halfway between two words' sounds lies no word, so sound steps from neighbor to neighbor;
+        // 48 of them a step let it find ladders where 24 leave it to jump at the end
+        // (laugh → raff → cry at 24; laugh → lass → class → crass → cry at 48).
         var sound = RealData.LoadPhonetic("en");
-        var byDefault = new Navigator(sound).Travel(Route.Between("light", "night"));
-        var walk = new Navigator(new[] { new SpaceOptions(sound, Mode: TravelMode.Walk) }).Travel(Route.Between("light", "night"));
-
-        Assert.Equal(walk, byDefault);
+        int differFrom24 = 0;
+        foreach (var (from, to) in new[] { ("wet", "dry"), ("laugh", "cry"), ("seed", "tree") })
+        {
+            var byDefault = new Navigator(sound).Travel(Route.Between(from, to));
+            var spelledOut = new Navigator(new[] { new SpaceOptions(sound, Mode: TravelMode.Walk, CandidatesPerStep: 48) })
+                .Travel(Route.Between(from, to));
+            var at24 = new Navigator(new[] { new SpaceOptions(sound, Mode: TravelMode.Walk, CandidatesPerStep: 24) })
+                .Travel(Route.Between(from, to));
+            Assert.Equal(spelledOut, byDefault);
+            if (!at24.SequenceEqual(byDefault)) differFrom24++;
+        }
+        Assert.True(differFrom24 > 0, "the default should offer more neighbors than 24");
     }
 
     [Fact]

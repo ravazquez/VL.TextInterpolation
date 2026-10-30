@@ -156,7 +156,7 @@ else
     // Sound walks by default — the sound MORPH: the alignment-based phonetic distance makes each step
     // a near-single-sound edit (night → nice → knife → … → love). A gradient through the coordinates
     // is a different aesthetic — sound-texture DRIFT along the line.
-    var soundMorph = new NavigatorOptions(PathsExplored: 16, CandidatesPerStep: 32, Drift: 0.15f);
+    var soundMorph = new NavigatorOptions(PathsExplored: 16, Drift: 0.15f);
     var soundDrift = new NavigatorOptions(Drift: 0.5f);
 
     foreach (var (from, to) in new[]

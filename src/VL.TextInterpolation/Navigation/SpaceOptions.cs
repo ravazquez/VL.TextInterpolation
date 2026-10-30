@@ -7,10 +7,10 @@ namespace VL.TextInterpolation.Navigation;
 /// one of these per space, so a space and its settings always travel together. Leave a setting
 /// empty and the space's own default applies:
 /// <list type="table">
-/// <item><term>meaning (<see cref="Semantic"/>)</term><description>Gradient · MinStep 0.12 (near-duplicates collapse; a word, its translations and its other forms are distance 0) · MaxSteps 13 (rich journeys, up to 12 words between; more let rare words in)</description></item>
-/// <item><term>sound (<see cref="Phonetic"/>)</term><description>Walk · MinStep 0 · MaxSteps 13</description></item>
-/// <item><term>spelling, look (<see cref="Orthographic"/>, <see cref="Visual"/>), and spaces of your own</term><description>Walk · MinStep 0 · MaxSteps 25</description></item>
-/// <item><term>characters along an order (<see cref="Ordinal"/>)</term><description>Gradient · MinStep 0 · MaxSteps one step per character (a → z takes 25 steps through all 26 letters)</description></item>
+/// <item><term>meaning (<see cref="Semantic"/>)</term><description>Gradient · MinStep 0.12 (near-duplicates collapse; a word, its translations and its other forms are distance 0) · MaxSteps 13 (rich journeys, up to 12 words between; more let rare words in) · CandidatesPerStep 24</description></item>
+/// <item><term>sound (<see cref="Phonetic"/>)</term><description>Walk · MinStep 0 · MaxSteps 13 · CandidatesPerStep 48 (fewer final jumps)</description></item>
+/// <item><term>spelling, look (<see cref="Orthographic"/>, <see cref="Visual"/>), and spaces of your own</term><description>Walk · MinStep 0 · MaxSteps 25 · CandidatesPerStep 24</description></item>
+/// <item><term>characters along an order (<see cref="Ordinal"/>)</term><description>Gradient · MinStep 0 · MaxSteps one step per character (a → z takes 25 steps through all 26 letters) · CandidatesPerStep 24</description></item>
 /// </list>
 /// No space has affinities until you give it some.
 /// </summary>
@@ -41,6 +41,11 @@ namespace VL.TextInterpolation.Navigation;
 /// walk takes the smallest steps its words allow (light → flight → flighty → flirty → flirt →
 /// dirt → dirk → dark), and fewer allowed steps make them bigger (at 2: light → delight → dark).
 /// </param>
+/// <param name="CandidatesPerStep">
+/// Walk only: how many of its nearest neighbors this space offers a walk at each step. More let a
+/// walk find a ladder where fewer leave it to jump at the end: sound offers 48 (blind, 72 sound
+/// pairs, 2026-10-31: rated good 56% at 24, 72% at 48, at the same speed).
+/// </param>
 /// <param name="Affinities">
 /// What this space prefers among the words a journey could take — everyday words
 /// (<see cref="Affinities.Rarity"/>), a length, languages — each with its weight. They choose among
@@ -53,6 +58,7 @@ public sealed record SpaceOptions(
     TravelMode? Mode = null,
     float? MinStep = null,
     int? MaxSteps = null,
+    int? CandidatesPerStep = null,
     IReadOnlyList<WeightedAffinity>? Affinities = null)
 {
     /// <summary>How a journey led by this space travels: the one given, or the space's own.</summary>
@@ -72,15 +78,19 @@ public sealed record SpaceOptions(
     /// <summary>The most steps in force: the one given, or the space's own.</summary>
     internal int MaxStepsInForce => MaxSteps ?? Defaults.MaxSteps;
 
-    private (TravelMode Mode, float Scale, float MinStep, int MaxSteps) Defaults => Space switch
+    /// <summary>The neighbors offered per step in force: the one given, or the space's own.</summary>
+    internal int CandidatesPerStepInForce => CandidatesPerStep ?? Defaults.Candidates;
+
+    private (TravelMode Mode, float Scale, float MinStep, int MaxSteps, int Candidates) Defaults => Space switch
     {
-        Semantic => (TravelMode.Gradient, 0.6f, 0.12f, 13),
+        Semantic => (TravelMode.Gradient, 0.6f, 0.12f, 13, 24),
         // Sound walks: halfway between two words' sounds lies no word, so a line through sound
-        // hops between unrelated sounds (rated 2.6 of 5 against the walk's 4.0, 2026-10-31).
-        Phonetic => (TravelMode.Walk, 0.6f, 0f, 13),
+        // hops between unrelated sounds (rated 2.6 of 5 against the walk's 4.0, 2026-10-31). Its
+        // 48 neighbors a step cost no more than 24: it weighs about 800 readings to find them either way.
+        Phonetic => (TravelMode.Walk, 0.6f, 0f, 13, 48),
         // Characters travel along their order by Gradient; walked, this scale keeps every step to
         // one character (steps of about its square, halved).
-        Ordinal characters => (TravelMode.Gradient, MathF.Sqrt(characters.OneCharacter), 0f, Math.Max(1, characters.Count - 1)),
-        _ => (TravelMode.Walk, 0.6f, 0f, 25),
+        Ordinal characters => (TravelMode.Gradient, MathF.Sqrt(characters.OneCharacter), 0f, Math.Max(1, characters.Count - 1), 24),
+        _ => (TravelMode.Walk, 0.6f, 0f, 25, 24),
     };
 }

@@ -20,8 +20,8 @@ public class RealPoemTests
     private static Navigator Meaning(ISpace space) => new(
         new[] { new SpaceOptions(space, MinStep: 0.15f, MaxSteps: 6, Mode: TravelMode.Gradient) });
     private static Navigator Sound(ISpace space) => new(
-        new[] { new SpaceOptions(space, Mode: TravelMode.Walk, MinStep: 0.02f, MaxSteps: 8) },
-        new NavigatorOptions(PathsExplored: 8, CandidatesPerStep: 32, Drift: 0.15f));
+        new[] { new SpaceOptions(space, Mode: TravelMode.Walk, MinStep: 0.02f, MaxSteps: 8, CandidatesPerStep: 32) },
+        new NavigatorOptions(PathsExplored: 8, Drift: 0.15f));
 
     // ── 1. poem → poem, same language (English only) ──
 

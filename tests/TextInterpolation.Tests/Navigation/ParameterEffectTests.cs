@@ -139,8 +139,8 @@ public class ParameterEffectTests
         v.Add("goal", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
-        var strict = Travel(new SpaceOptions(space), Walk, "start", "goal", new NavigatorOptions(Drift: 0.02f, CandidatesPerStep: 2));
-        var loose = Travel(new SpaceOptions(space), Walk, "start", "goal", new NavigatorOptions(Drift: 0.30f, CandidatesPerStep: 2));
+        var strict = Travel(new SpaceOptions(space, CandidatesPerStep: 2), Walk, "start", "goal", new NavigatorOptions(Drift: 0.02f));
+        var loose = Travel(new SpaceOptions(space, CandidatesPerStep: 2), Walk, "start", "goal", new NavigatorOptions(Drift: 0.30f));
 
         Assert.Equal(new[] { "start", "goal" }, strict);   // valley rejected → direct only
         Assert.Contains("valley", loose);                   // drift admits the smoother detour
@@ -186,8 +186,8 @@ public class ParameterEffectTests
         }
         var space = new Semantic(v, buildIndex: false);
 
-        var starved = Travel(new SpaceOptions(space, MinStep: 0f), Walk, "w0", "w8", new NavigatorOptions(CandidatesPerStep: 1));
-        var connected = Travel(new SpaceOptions(space, MinStep: 0f), Walk, "w0", "w8", new NavigatorOptions(CandidatesPerStep: 8));
+        var starved = Travel(new SpaceOptions(space, MinStep: 0f, CandidatesPerStep: 1), Walk, "w0", "w8");
+        var connected = Travel(new SpaceOptions(space, MinStep: 0f, CandidatesPerStep: 8), Walk, "w0", "w8");
 
         Assert.True(starved.Count <= 3, $"1 proposal should starve the walk, got {string.Join(" → ", starved)}");
         Assert.True(connected.Count >= 6, $"8 proposals should chain through, got {string.Join(" → ", connected)}");
@@ -226,8 +226,8 @@ public class ParameterEffectTests
     public void Walk_only_dials_do_not_influence_gradient()
     {
         var space = EvenArc(out var w);
-        var a = Travel(new SpaceOptions(space, MinStep: 0f), Gradient, w[0], w[^1], new NavigatorOptions(PathsExplored: 1, CandidatesPerStep: 2));
-        var b = Travel(new SpaceOptions(space, MinStep: 0f), Gradient, w[0], w[^1], new NavigatorOptions(PathsExplored: 64, CandidatesPerStep: 50));
+        var a = Travel(new SpaceOptions(space, MinStep: 0f, CandidatesPerStep: 2), Gradient, w[0], w[^1], new NavigatorOptions(PathsExplored: 1));
+        var b = Travel(new SpaceOptions(space, MinStep: 0f, CandidatesPerStep: 50), Gradient, w[0], w[^1], new NavigatorOptions(PathsExplored: 64));
 
         Assert.Equal(a, b);
     }
