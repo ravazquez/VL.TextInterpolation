@@ -14,7 +14,8 @@ public class SpaceOptionsTests
     [Fact]
     public void Letters_pass_one_at_a_time_through_the_whole_alphabet()
     {
-        // Characters run along their order, and the alphabet's own MaxSteps lets a → z pass all 26.
+        // Characters run along their order, and the alphabet's own MaxSteps (one step per letter)
+        // lets a → z pass all 26.
         var path = new Navigator(Ordinal.Alphabet("en")).Travel(Route.Between("a", "z"));
         Assert.Equal("abcdefghijklmnopqrstuvwxyz".Select(c => c.ToString()), path);
     }
@@ -56,7 +57,7 @@ public class SpaceOptionsTests
     {
         var meaning = RealData.LoadSemantic("en");
         var leftEmpty = new Navigator(new[] { new SpaceOptions(meaning) }).Travel(Route.Between("war", "peace"));
-        var spelledOut = new Navigator(new[] { new SpaceOptions(meaning, 1f, MinStep: 0.12f, MaxSteps: 12) })
+        var spelledOut = new Navigator(new[] { new SpaceOptions(meaning, 1f, MinStep: 0.12f, MaxSteps: 13) })
             .Travel(Route.Between("war", "peace"));
         Assert.Equal(spelledOut, leftEmpty);
     }

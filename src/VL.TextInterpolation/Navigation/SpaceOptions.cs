@@ -7,10 +7,10 @@ namespace VL.TextInterpolation.Navigation;
 /// one of these per space, so a space and its settings always travel together. Leave a setting
 /// empty and the space's own default applies:
 /// <list type="table">
-/// <item><term>meaning (<see cref="Semantic"/>)</term><description>MinStep 0.12 (near-duplicates collapse; a word, its translations and its other forms are distance 0) · MaxSteps 12 (rich journeys; more waypoints let rare words in)</description></item>
-/// <item><term>sound (<see cref="Phonetic"/>)</term><description>MinStep 0 · MaxSteps 12 (a clean morph; more waypoints get noisy)</description></item>
-/// <item><term>spelling, look (<see cref="Orthographic"/>, <see cref="Visual"/>), and spaces of your own</term><description>MinStep 0 · MaxSteps 24</description></item>
-/// <item><term>characters along an order (<see cref="Ordinal"/>)</term><description>MinStep 0 · MaxSteps enough to pass every character (a → z visits all 26 letters)</description></item>
+/// <item><term>meaning (<see cref="Semantic"/>)</term><description>MinStep 0.12 (near-duplicates collapse; a word, its translations and its other forms are distance 0) · MaxSteps 13 (rich journeys, up to 12 words between; more let rare words in)</description></item>
+/// <item><term>sound (<see cref="Phonetic"/>)</term><description>MinStep 0 · MaxSteps 13 (a clean morph; more get noisy)</description></item>
+/// <item><term>spelling, look (<see cref="Orthographic"/>, <see cref="Visual"/>), and spaces of your own</term><description>MinStep 0 · MaxSteps 25</description></item>
+/// <item><term>characters along an order (<see cref="Ordinal"/>)</term><description>MinStep 0 · MaxSteps one step per character (a → z takes 25 steps through all 26 letters)</description></item>
 /// </list>
 /// </summary>
 /// <param name="Space">The space.</param>
@@ -23,13 +23,13 @@ namespace VL.TextInterpolation.Navigation;
 /// is always allowed.
 /// </param>
 /// <param name="MaxSteps">
-/// The most steps a journey through this space takes — its pace. Gradient: how many pieces the
-/// line is cut into, the most waypoints a journey can have, spread evenly (taken from the space
-/// that draws the line): characters a → z pass every letter at 25, every fifth at 5 (a → d → i →
-/// n → r → w → z); meaning passes more words the more pieces. Walk: the cap on a leg's steps (a
-/// mix allows as many as its most generous space) — a spelling walk takes the smallest steps its
-/// words allow (light → flight → flighty → flirty → flirt → dirt → dirk → dark), and fewer steps
-/// make them bigger (at 2: light → delight → dark).
+/// The most steps a journey through this space takes, its pace: at 5, a journey moves at most 5
+/// times (a → f → k → p → u → z), passing at most 4 elements on the way; at 1 it goes straight
+/// from start to goal. Gradient (taken from the space that draws the line): the steps come out
+/// even — characters a → z take one letter a step at 25 (every letter), five at 5; meaning passes
+/// more words the more steps. Walk (a mix allows as many as its most generous space): a spelling
+/// walk takes the smallest steps its words allow (light → flight → flighty → flirty → flirt →
+/// dirt → dirk → dark), and fewer allowed steps make them bigger (at 2: light → delight → dark).
 /// </param>
 public sealed record SpaceOptions(
     ISpace Space,
@@ -53,11 +53,11 @@ public sealed record SpaceOptions(
 
     private (float Scale, float MinStep, int MaxSteps) Defaults => Space switch
     {
-        Semantic => (0.6f, 0.12f, 12),
-        Phonetic => (0.6f, 0f, 12),
+        Semantic => (0.6f, 0.12f, 13),
+        Phonetic => (0.6f, 0f, 13),
         // Characters travel along their order by Gradient; walked, this scale keeps every step to
         // one character (steps of about its square, halved).
         Ordinal characters => (MathF.Sqrt(characters.OneCharacter), 0f, Math.Max(1, characters.Count - 1)),
-        _ => (0.6f, 0f, 24),
+        _ => (0.6f, 0f, 25),
     };
 }

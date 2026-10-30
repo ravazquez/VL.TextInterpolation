@@ -39,24 +39,30 @@ public class ParameterEffectTests
     // ── MaxSteps ────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void MaxSteps_caps_the_walk()
+    public void MaxSteps_counts_every_step_of_a_walk()
     {
-        var tight = Travel(new SpaceOptions(Letters, MaxSteps: 1), Walk, "a", "z");
-        var roomy = Travel(new SpaceOptions(Letters), Walk, "a", "z");
-
-        Assert.Equal(3, tight.Count);            // one step through a letter, then the arrival
-        Assert.Equal(26, roomy.Count);           // every letter
+        // MaxSteps is the most steps, the arrival included: at 1 straight to the goal, at 2 through
+        // one letter.
+        Assert.Equal(new[] { "a", "z" }, Travel(new SpaceOptions(Letters, MaxSteps: 1), Walk, "a", "z"));
+        Assert.Equal(3, Travel(new SpaceOptions(Letters, MaxSteps: 2), Walk, "a", "z").Count);
+        Assert.Equal(26, Travel(new SpaceOptions(Letters), Walk, "a", "z").Count); // every letter: 25 steps
+        foreach (var steps in new[] { 3, 5, 8 })
+            Assert.True(Travel(new SpaceOptions(Letters, MaxSteps: steps), Walk, "a", "z").Count - 1 <= steps);
     }
 
     [Fact]
-    public void MaxSteps_sets_how_many_characters_a_journey_passes_evenly_spaced()
+    public void MaxSteps_is_how_many_even_steps_a_journey_takes_along_the_characters()
     {
         string Journey(int steps, string from, string to) => string.Concat(Travel(new SpaceOptions(Letters, MaxSteps: steps), Gradient, from, to));
 
-        Assert.Equal("abcdefghijklmnopqrstuvwxyz", Journey(25, "a", "z"));
-        Assert.Equal("adinrwz", Journey(5, "a", "z"));       // every fifth letter
-        Assert.Equal("ywrmidb", Journey(5, "y", "b"));       // the other way just the same
-        Assert.Equal("cdefg", Journey(25, "c", "g"));        // never more than the letters between
+        Assert.Equal("abcdefghijklmnopqrstuvwxyz", Journey(25, "a", "z")); // 25 steps of one letter
+        Assert.Equal("afkpuz", Journey(5, "a", "z"));        // 5 steps of five letters
+        Assert.Equal("az", Journey(1, "a", "z"));            // 1 step: straight there
+        Assert.Equal("cdefg", Journey(25, "c", "g"));        // never more steps than letters
+        var back = Journey(5, "y", "b");                     // the other way just the same
+        Assert.Equal(6, back.Length);
+        Assert.Equal('y', back[0]);
+        Assert.Equal('b', back[^1]);
     }
 
     // ── Never straight to the goal ──────────────────────────────────────────────
@@ -96,8 +102,8 @@ public class ParameterEffectTests
         var coarse = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient, w[0], w[^1]);
         var fine = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 24), Gradient, w[0], w[^1]);
 
-        Assert.True(coarse.Count <= 4, $"2 segments must yield ≤2 waypoints, got {string.Join(" → ", coarse)}");
-        Assert.True(fine.Count >= 8, $"24 segments over 8 candidates must keep them all, got {string.Join(" → ", fine)}");
+        Assert.True(coarse.Count <= 3, $"2 steps leave room for one waypoint, got {string.Join(" → ", coarse)}");
+        Assert.True(fine.Count >= 8, $"24 steps over 8 candidates must keep them all, got {string.Join(" → ", fine)}");
     }
 
     // ── MinStep ─────────────────────────────────────────────────────────────────
@@ -146,19 +152,19 @@ public class ParameterEffectTests
     [Fact]
     public void Gradient_drift_trades_online_ness_for_smoothness()
     {
-        // Two candidates in the same segment: "online" sits closest to the A→B line but lopsided
-        // (a tiny hop from the start, then one big leap); "smooth" sits further off-line but makes
+        // Two candidates around the one waypoint place (MaxSteps 2: halfway): "online" sits closest
+        // to the A→B line but lopsided (a short hop from the start, then a long leap); "smooth" sits further off-line but makes
         // the straighter END-TO-END chain (two even steps, shorter total). Drift 0 must take
         // "online"; a wide Drift admits "smooth" into the pool, where the straighter chain wins.
         var v = new WordVectors();
         v.Add("a", "en", new[] { 1f, 0f, 0f });
-        v.Add("online", "en", new[] { 0.75f, 0.25f, 0f });
+        v.Add("online", "en", new[] { 0.65f, 0.35f, 0f });
         v.Add("smooth", "en", new[] { 0.75f, 0.75f, 0.2f });
         v.Add("b", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
-        var strict = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 1), Gradient with { Drift = 0f }, "a", "b");
-        var wide = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 1), Gradient with { Drift = 1.0f }, "a", "b");
+        var strict = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient with { Drift = 0f }, "a", "b");
+        var wide = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient with { Drift = 1.0f }, "a", "b");
 
         Assert.Equal(new[] { "a", "online", "b" }, strict);
         Assert.Equal(new[] { "a", "smooth", "b" }, wide);

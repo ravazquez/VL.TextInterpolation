@@ -19,8 +19,8 @@ public sealed class Navigator
     private readonly NavigatorOptions _options;
     private readonly float _totalSpaceWeight;
     private readonly ICoordinateSpace? _coordinateSpace; // the space that draws a gradient's line: the coordinate space counting most
-    private readonly int _gradientSegments;              // how many pieces that line is cut into: its space's MaxSteps
-    private readonly int _walkSteps;                     // a walk's cap: the MaxSteps of the most generous space
+    private readonly int _gradientSteps;                 // the most steps along that line: its space's MaxSteps
+    private readonly int _walkSteps;                     // the most steps a walk takes, arrival included: the MaxSteps of the most generous space
     private readonly IReadOnlyList<ILanguageAware> _languageAware; // every language-aware space in the mix
 
     /// <summary>
@@ -57,7 +57,7 @@ public sealed class Navigator
             .OrderByDescending(s => s.Weight)
             .FirstOrDefault();
         _coordinateSpace = drawsTheLine?.Space as ICoordinateSpace;
-        _gradientSegments = drawsTheLine?.MaxStepsInForce ?? 0;
+        _gradientSteps = drawsTheLine?.MaxStepsInForce ?? 0;
         _walkSteps = spaces.Max(s => s.MaxStepsInForce);
     }
 
@@ -222,6 +222,11 @@ public sealed class Navigator
                     if (bestArrival is not null && g >= bestArrival.G)
                         continue;
 
+                    // Toward a goal, a waypoint needs a step left after it to arrive: MaxSteps counts
+                    // every step, the arrival too.
+                    if (goal.Target is not null && step + 1 >= _walkSteps)
+                        continue;
+
                     successors.Add(next);
                     if (remaining < bestEffort.Remaining)
                         bestEffort = next;
@@ -284,8 +289,9 @@ public sealed class Navigator
     /// <summary>
     /// The gradient leg (docs/DESIGN.md §3): draw the straight line from A to B through the space's
     /// coordinates, project every element onto it (t = its true progress from A to B,
-    /// off-line = how far it sits from the line), cut the line into its space's MaxSteps pieces, and keep
-    /// a small near-the-line candidate pool per segment (Drift widens it). The path is then the
+    /// off-line = how far it sits from the line), mark a waypoint's place every 1/MaxSteps of the
+    /// way (so at most MaxSteps steps, even ones), and keep a small near-the-line candidate pool
+    /// around each place (Drift widens it). The path is then the
     /// ADVANCING CHAIN through that corridor: a dynamic program picks at most one word per
     /// segment such that, once the journey has left its start, every waypoint sits strictly
     /// closer to the goal than the one before (no in-and-out wobble, no stepping away and back),
@@ -305,8 +311,12 @@ public sealed class Navigator
                 ? new[] { from }
                 : new[] { from, to };
 
-        int bins = Math.Max(1, _gradientSegments);
-        const int PoolSize = 8; // candidates kept per segment for Drift/blend re-ranking
+        // A waypoint's place every 1/steps of the way: steps − 1 places between A and B, each
+        // gathering the words within half a step of it.
+        int steps = Math.Max(1, _gradientSteps);
+        int bins = steps - 1;
+        if (bins == 0) return new[] { from, to };
+        const int PoolSize = 8; // candidates kept per place for Drift/blend re-ranking
         var pools = new List<(string Word, float OffLine)>[bins];
 
         var elements = coordinateSpace.Elements;
@@ -327,10 +337,13 @@ public sealed class Navigator
             float perp2 = 0f;
             for (int d = 0; d < dim; d++) { float off = v[d] - (vFrom[d] + t * axis[d]); perp2 += off * off; }
 
-            int bin = Math.Min(bins - 1, (int)(t * bins));
+            float along = t * steps;
+            int place = (int)MathF.Round(along, MidpointRounding.AwayFromZero);
+            if (place < 1 || place > bins) continue; // within half a step of A or B: no place for a waypoint
+            int bin = place - 1;
             // Words equally near the line (characters along their order all are): the one nearest
-            // the segment's middle, so waypoints spread evenly (a → d → i → n → r → w → z, not a → b → f …).
-            perp2 += 1e-6f * Math.Abs(t * bins - bin - 0.5f);
+            // its place, so the steps come out even (a → f → k → p → u → z at 5, not a → b → g …).
+            perp2 += 1e-6f * Math.Abs(along - place);
             var pool = pools[bin];
             if (pool is not null && pool.Count == PoolSize && perp2 >= pool[^1].OffLine) continue;
 

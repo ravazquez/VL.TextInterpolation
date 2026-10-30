@@ -58,7 +58,7 @@ public class OrthographicTests
         var slow = Walks(24);
         Assert.True(slow.Sum(w => w.Count) > brisk.Sum(w => w.Count), $"MaxSteps 24: {slow.Sum(w => w.Count - 2)} words between, 3: {brisk.Sum(w => w.Count - 2)}");
         Assert.True(LargestStep(slow) < LargestStep(brisk), $"MaxSteps 24 should step smaller: {LargestStep(slow):F1} vs {LargestStep(brisk):F1} letters");
-        Assert.All(brisk, w => Assert.True(w.Count <= 5, string.Join(" → ", w))); // three steps at most, and the arrival
+        Assert.All(brisk, w => Assert.True(w.Count - 1 <= 3, string.Join(" → ", w))); // three steps at most, the arrival included
     }
 
     [Fact]
