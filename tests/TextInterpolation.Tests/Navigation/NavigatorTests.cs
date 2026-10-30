@@ -12,7 +12,7 @@ namespace VL.TextInterpolation.Tests;
 public class NavigatorTests
 {
     private static Navigator Spelling(NavigatorOptions? options = null, int? maxSteps = null)
-        => new(new[] { new SpaceOptions(RealData.Orthographic("en"), MaxSteps: maxSteps) }, null, options);
+        => new(new[] { new SpaceOptions(RealData.Orthographic("en"), MaxSteps: maxSteps) }, options);
 
     private static void AssertRealWordsInSingleLetterSteps(IReadOnlyList<string> path)
     {

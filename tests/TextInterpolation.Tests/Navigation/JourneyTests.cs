@@ -16,7 +16,7 @@ public class JourneyTests
     {
         var meaning = RealData.LoadSemantic("en");
 
-        var path = new Navigator(meaning, new NavigatorOptions(Mode: TravelMode.Walk)).Travel(Route.Between("rain", "snow"));
+        var path = new Navigator(new[] { new SpaceOptions(meaning, Mode: TravelMode.Walk) }).Travel(Route.Between("rain", "snow"));
 
         Assert.Equal("rain", path[0]);
         Assert.Equal("snow", path[^1]);

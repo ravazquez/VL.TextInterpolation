@@ -5,8 +5,9 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Each space in a mix carries its own settings (docs/DESIGN.md §3, §6): its smallest step
-/// (MinStep) and how many steps a journey through it takes, its pace (MaxSteps) — left empty, the
+/// Each space in a mix carries its own settings (docs/DESIGN.md §3, §6): how a journey led by it
+/// travels (Mode), its smallest step (MinStep) and how many steps a journey through it takes, its
+/// pace (MaxSteps) — left empty, the
 /// space's own defaults apply, so every space behaves well without tuning. Real data.
 /// </summary>
 public class SpaceOptionsTests
@@ -25,12 +26,43 @@ public class SpaceOptionsTests
     {
         var meaning = RealData.LoadSemantic("en");
         var byDefault = new Navigator(meaning).Travel(Route.Between("light", "dark"));
-        var gradient = new Navigator(meaning, new NavigatorOptions(Mode: TravelMode.Gradient)).Travel(Route.Between("light", "dark"));
-        var walk = new Navigator(meaning, new NavigatorOptions(Mode: TravelMode.Walk)).Travel(Route.Between("light", "dark"));
+        var gradient = new Navigator(new[] { new SpaceOptions(meaning, Mode: TravelMode.Gradient) }).Travel(Route.Between("light", "dark"));
+        var walk = new Navigator(new[] { new SpaceOptions(meaning, Mode: TravelMode.Walk) }).Travel(Route.Between("light", "dark"));
 
         Assert.Equal(gradient, byDefault);
         Assert.True(byDefault.Count > walk.Count,
             $"the gradient should pass more words: {string.Join(" → ", byDefault)} vs {string.Join(" → ", walk)}");
+    }
+
+    [Fact]
+    public void Sound_walks_by_default()
+    {
+        // Halfway between two words' sounds lies no word, so sound steps from neighbor to neighbor.
+        var sound = RealData.LoadPhonetic("en");
+        var byDefault = new Navigator(sound).Travel(Route.Between("light", "night"));
+        var walk = new Navigator(new[] { new SpaceOptions(sound, Mode: TravelMode.Walk) }).Travel(Route.Between("light", "night"));
+
+        Assert.Equal(walk, byDefault);
+    }
+
+    [Fact]
+    public void A_journey_travels_the_way_of_the_space_counting_most()
+    {
+        // Meaning draws a line, sound walks: whichever counts more in the mix leads.
+        var meaning = RealData.LoadSemantic("en");
+        var sound = RealData.LoadPhonetic("en");
+        Navigator Mix(float meaningWeight, TravelMode meaningMode) => new(new[]
+        {
+            new SpaceOptions(meaning, meaningWeight, Mode: meaningMode),
+            new SpaceOptions(sound, 1f - meaningWeight),
+        });
+
+        foreach (var (from, to) in new[] { ("war", "peace"), ("light", "dark") })
+        {
+            // Led by meaning, the mix follows meaning's way; led by sound, it walks whatever meaning's.
+            Assert.NotEqual(Mix(0.7f, TravelMode.Walk).Travel(Route.Between(from, to)), Mix(0.7f, TravelMode.Gradient).Travel(Route.Between(from, to)));
+            Assert.Equal(Mix(0.3f, TravelMode.Walk).Travel(Route.Between(from, to)), Mix(0.3f, TravelMode.Gradient).Travel(Route.Between(from, to)));
+        }
     }
 
     [Fact]
@@ -40,8 +72,7 @@ public class SpaceOptionsTests
         // whose own MinStep allows any step: every step but the arrival moves at least 0.12 in meaning.
         var meaning = RealData.LoadSemantic("en");
         var spelling = RealData.Orthographic("en");
-        var mix = new Navigator(new[] { new SpaceOptions(meaning, 0.5f), new SpaceOptions(spelling, 0.5f) }, null,
-            new NavigatorOptions(Mode: TravelMode.Walk));
+        var mix = new Navigator(new[] { new SpaceOptions(meaning, 0.5f), new SpaceOptions(spelling, 0.5f, Mode: TravelMode.Walk) });
 
         foreach (var (from, to) in new[] { ("cat", "dog"), ("rain", "snow"), ("cold", "warm"), ("house", "home") })
         {

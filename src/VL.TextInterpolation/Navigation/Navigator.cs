@@ -1,3 +1,4 @@
+using VL.TextInterpolation.Affinities;
 using VL.TextInterpolation.Goals;
 using VL.TextInterpolation.Spaces;
 
@@ -6,31 +7,30 @@ namespace VL.TextInterpolation.Navigation;
 /// <summary>
 /// Travels between real words through one or more spaces (docs/DESIGN.md §3). The navigator owns
 /// the step-vs-progress balance; spaces only supply distances/proposals (and, when they have them,
-/// coordinates), affinities only re-rank. Two <see cref="TravelMode"/>s: <b>Walk</b> steps
-/// neighbor-to-neighbor scored by the mixed distance; <b>Gradient</b> follows the straight line
-/// through an <see cref="ICoordinateSpace"/>'s coordinates and picks the elements along it.
+/// coordinates), affinities only choose among candidates. Two <see cref="TravelMode"/>s, each
+/// space with its own: <b>Walk</b> steps neighbor-to-neighbor scored by the mixed distance;
+/// <b>Gradient</b> follows the straight line through an <see cref="ICoordinateSpace"/>'s
+/// coordinates and picks the elements along it. A journey travels the way of the space that
+/// counts most in the mix.
 /// </summary>
 public sealed class Navigator
 {
     private readonly IReadOnlyList<SpaceOptions> _spaces;
     private readonly float[] _scales;    // per space: the size of step a walk through it settles on, its own
     private readonly float[] _minSteps;  // per space: the smallest step in force
-    private readonly IReadOnlyList<WeightedAffinity> _affinities;
+    private readonly (float Share, IAffinity Affinity, float Weight)[] _preferences; // every space's affinities, counting as much as their space
     private readonly NavigatorOptions _options;
     private readonly float _totalSpaceWeight;
-    private readonly ICoordinateSpace? _coordinateSpace; // the space that draws a gradient's line: the coordinate space counting most
+    private readonly ICoordinateSpace? _coordinateSpace; // the space that draws the line when the journey follows one; null when it walks
     private readonly int _gradientSteps;                 // the most steps along that line: its space's MaxSteps
     private readonly int _walkSteps;                     // the most steps a walk takes, arrival included: the MaxSteps of the most generous space
     private readonly IReadOnlyList<ILanguageAware> _languageAware; // every language-aware space in the mix
 
     /// <summary>
     /// Creates a navigator over one or more spaces, each with its own settings
-    /// (<see cref="SpaceOptions"/>), and optional weighted affinities.
+    /// (<see cref="SpaceOptions"/>: its weight, how it travels, its steps, its affinities).
     /// </summary>
-    public Navigator(
-        IReadOnlyList<SpaceOptions> spaces,
-        IReadOnlyList<WeightedAffinity>? affinities = null,
-        NavigatorOptions? options = null)
+    public Navigator(IReadOnlyList<SpaceOptions> spaces, NavigatorOptions? options = null)
     {
         if (spaces is null || spaces.Count == 0)
             throw new ArgumentException("At least one space is required.", nameof(spaces));
@@ -38,12 +38,17 @@ public sealed class Navigator
         _spaces = spaces;
         _scales = spaces.Select(s => s.StepScale).ToArray();
         _minSteps = spaces.Select(s => s.MinStepInForce).ToArray();
-        _affinities = affinities ?? Array.Empty<WeightedAffinity>();
         _options = options ?? new NavigatorOptions();
         _totalSpaceWeight = spaces.Sum(s => s.Weight);
 
         if (_totalSpaceWeight <= 0f)
             throw new ArgumentException("Space weights must sum to more than zero.", nameof(spaces));
+
+        float total = _totalSpaceWeight;
+        _preferences = spaces
+            .SelectMany(s => (s.Affinities ?? Array.Empty<WeightedAffinity>()).Select(a => (s.Weight / total, a.Affinity, a.Weight)))
+            .Where(p => p.Item1 > 0f && p.Weight != 0f)
+            .ToArray();
 
         Granularity = spaces[0].Space.Granularity;
         foreach (var entry in spaces)
@@ -52,9 +57,12 @@ public sealed class Navigator
 
         _languageAware = spaces.Select(s => s.Space).OfType<ILanguageAware>().ToArray();
 
+        // The journey travels the way of the space counting most: by the line it draws when that
+        // space follows one and has coordinates (meaning, characters), else by walking (sound,
+        // spelling, look). Among spaces counting equally, one that draws a line leads.
+        float heaviest = spaces.Max(s => s.Weight);
         var drawsTheLine = spaces
-            .Where(s => s.Space is ICoordinateSpace)
-            .OrderByDescending(s => s.Weight)
+            .Where(s => s.Weight == heaviest && s.ModeInForce == TravelMode.Gradient && s.Space is ICoordinateSpace)
             .FirstOrDefault();
         _coordinateSpace = drawsTheLine?.Space as ICoordinateSpace;
         _gradientSteps = drawsTheLine?.MaxStepsInForce ?? 0;
@@ -63,7 +71,7 @@ public sealed class Navigator
 
     /// <summary>A navigator over a single space, with that space's own settings.</summary>
     public Navigator(ISpace space, NavigatorOptions? options = null)
-        : this(new[] { new SpaceOptions(space) }, null, options) { }
+        : this(new[] { new SpaceOptions(space) }, options) { }
 
     /// <summary>The granularity of the space(s) this navigator moves through.</summary>
     public Granularity Granularity { get; }
@@ -124,8 +132,8 @@ public sealed class Navigator
     }
 
     /// <summary>
-    /// Travels a single leg from <paramref name="from"/> toward <paramref name="goal"/>, using
-    /// the configured <see cref="TravelMode"/>. Gradient handles targeted legs whose endpoints have
+    /// Travels a single leg from <paramref name="from"/> toward <paramref name="goal"/>, the way the
+    /// space counting most travels (<see cref="SpaceOptions.Mode"/>). Gradient handles targeted legs whose endpoints have
     /// coordinates; everything else (endpoints without coordinates, an open-ended <see cref="Open"/>)
     /// walks: it explores the <see cref="NavigatorOptions.PathsExplored"/> most promising
     /// partial paths side by side, so it can back out of dead ends (docs/DESIGN.md §3, §8).
@@ -134,7 +142,7 @@ public sealed class Navigator
 
     private IReadOnlyList<string> TravelLeg(string from, IGoal goal, ISet<string>? exclude)
     {
-        if (_options.Mode == TravelMode.Gradient && _coordinateSpace is not null && goal.Target is { } destination)
+        if (_coordinateSpace is not null && goal.Target is { } destination)
         {
             var fromReadings = _coordinateSpace.CoordinatesOf(from);
             var toReadings = _coordinateSpace.CoordinatesOf(destination);
@@ -167,6 +175,7 @@ public sealed class Navigator
                 // Besides the neighbors the spaces propose, the goal itself is always a candidate: a
                 // walk arrives whenever stepping onto it is worth the step, not only when the goal
                 // happens to be among the proposals (the walk would wander, then jump).
+                var steps = new List<(string Candidate, float Remaining, float Scaled, float Penalty)>();
                 foreach (var candidate in Candidates(node.Head, node.Parent is null ? null : goal.Target))
                 {
                     if (OnPath(node, candidate))
@@ -197,9 +206,18 @@ public sealed class Navigator
                     if ((tooSmall || d <= 0f) && !goal.IsReached(candidate, Distance))
                         continue;
 
+                    steps.Add((candidate, remaining, scaled, AffinityPenalty(candidate)));
+                }
+
+                // Affinities choose among the steps on offer — each pays only what it costs beyond the
+                // best of them — so a preference never makes taking a step itself dearer (it would cut
+                // the journey short: a walk preferring everyday words leapt instead of stepping).
+                float bestPenalty = steps.Count == 0 ? 0f : steps.Min(s => s.Penalty);
+                foreach (var (candidate, remaining, scaled, penalty) in steps)
+                {
                     // A step costs the square of its size against each space's own scale, so a walk
                     // keeps each space's pace: many small steps beat one big jump.
-                    float g = node.G + scaled * scaled + AffinityPenalty(candidate);
+                    float g = node.G + scaled * scaled + (penalty - bestPenalty);
 
                     // Reaching the goal's point is arriving: at the goal's own word, not at a
                     // translation of it (lleno for cheio is the same point — the journey ends on cheio).
@@ -552,13 +570,15 @@ public sealed class Navigator
     /// <summary>Whether any space in the mix knows which languages its elements belong to.</summary>
     public bool KnowsLanguages => _languageAware.Count > 0;
 
+    // What the mix's preferences hold against a candidate: each space's affinities, counting as
+    // much as their space does.
     private float AffinityPenalty(string candidate)
     {
-        if (_affinities.Count == 0) return 0f;
+        if (_preferences.Length == 0) return 0f;
         var languages = LanguagesOf(candidate);
         float sum = 0f;
-        foreach (var (affinity, weight) in _affinities)
-            sum += weight * affinity.Penalty(candidate, languages);
+        foreach (var (share, affinity, weight) in _preferences)
+            sum += share * weight * affinity.Penalty(candidate, languages);
         return sum;
     }
 }

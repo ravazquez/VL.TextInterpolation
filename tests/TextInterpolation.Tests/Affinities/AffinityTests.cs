@@ -30,9 +30,7 @@ public class AffinityTests
     }
 
     private static Navigator WithLength(int value, TravelMode mode) => new(
-        new[] { new SpaceOptions(ForkSpace(), 1f) },
-        new[] { new WeightedAffinity(new Length(value), 1f) },
-        new NavigatorOptions(Mode: mode));
+        new[] { new SpaceOptions(ForkSpace(), 1f, Mode: mode, Affinities: new[] { new WeightedAffinity(new Length(value), 1f) }) });
 
     [Theory]
     [InlineData(TravelMode.Walk)]
@@ -61,9 +59,7 @@ public class AffinityTests
     {
         // With weight 0 the penalty is multiplied away — the affinity must not influence scores.
         var nav = new Navigator(
-            new[] { new SpaceOptions(ForkSpace(), 1f) },
-            new[] { new WeightedAffinity(new Length(2), 0f) },
-            new NavigatorOptions(Mode: TravelMode.Walk));
+            new[] { new SpaceOptions(ForkSpace(), 1f, Mode: TravelMode.Walk, Affinities: new[] { new WeightedAffinity(new Length(2), 0f) }) });
 
         var path = nav.Travel(Route.Between("start", "goal"));
 
@@ -111,9 +107,7 @@ public class AffinityTests
     public void Rarity_zero_picks_the_everyday_fork(TravelMode mode)
     {
         var nav = new Navigator(
-            new[] { new SpaceOptions(RegisterForkSpace(), 1f) },
-            new[] { new WeightedAffinity(EnglishRarity(0f), 1f) },
-            new NavigatorOptions(Mode: mode));
+            new[] { new SpaceOptions(RegisterForkSpace(), 1f, Mode: mode, Affinities: new[] { new WeightedAffinity(EnglishRarity(0f), 1f) }) });
 
         var path = nav.Travel(Route.Between("start", "goal"));
         Assert.Contains("get", path);
@@ -126,9 +120,7 @@ public class AffinityTests
     public void Rarity_one_picks_the_rare_fork(TravelMode mode)
     {
         var nav = new Navigator(
-            new[] { new SpaceOptions(RegisterForkSpace(), 1f) },
-            new[] { new WeightedAffinity(EnglishRarity(1f), 1f) },
-            new NavigatorOptions(Mode: mode));
+            new[] { new SpaceOptions(RegisterForkSpace(), 1f, Mode: mode, Affinities: new[] { new WeightedAffinity(EnglishRarity(1f), 1f) }) });
 
         var path = nav.Travel(Route.Between("start", "goal"));
         Assert.Contains("obtain", path);
@@ -214,9 +206,7 @@ public class AffinityTests
     public void Language_picks_the_fork_in_the_preferred_language(TravelMode mode, string language, string chosen, string avoided)
     {
         var nav = new Navigator(
-            new[] { new SpaceOptions(LanguageForkSpace(), 1f) },
-            new[] { new WeightedAffinity(new Language(new[] { language }), 1f) },
-            new NavigatorOptions(Mode: mode));
+            new[] { new SpaceOptions(LanguageForkSpace(), 1f, Mode: mode, Affinities: new[] { new WeightedAffinity(new Language(new[] { language }), 1f) }) });
 
         var path = nav.Travel(Route.Between("start", "goal"));
         Assert.Contains(chosen, path);
@@ -236,5 +226,34 @@ public class AffinityTests
         Assert.Equal(new[] { "es" }, nav.LanguagesOf("medio"));
         Assert.Empty(nav.LanguagesOf("zzyzx"));
         Assert.Empty(new Navigator(RealData.Orthographic("en")).LanguagesOf("medio")); // no language-aware space
+    }
+
+    [Fact]
+    public void A_preference_chooses_among_the_steps_and_never_cuts_a_walk_short()
+    {
+        // Charged in full, a preference for everyday words made each step dearer, and sound walks
+        // leapt instead of stepping. Choosing among the steps on offer, they keep their steps and
+        // take more everyday words. Real data: the English sound and rarity packs.
+        var sound = RealData.LoadPhonetic("en");
+        var everyday = EnglishRarity(0f);
+        var plain = new Navigator(sound);
+        var preferring = new Navigator(new[] { new SpaceOptions(sound, Affinities: new[] { new WeightedAffinity(everyday, 0.3f) }) });
+
+        int plainBetween = 0, preferringBetween = 0;
+        float plainRarity = 0f, preferringRarity = 0f;
+        foreach (var (from, to) in new[] { ("cat", "dog"), ("light", "dark"), ("rain", "snow"), ("sun", "moon"), ("hand", "foot"), ("night", "day") })
+        {
+            var a = plain.Travel(Route.Between(from, to)).Skip(1).SkipLast(1).ToList();
+            var b = preferring.Travel(Route.Between(from, to)).Skip(1).SkipLast(1).ToList();
+            plainBetween += a.Count;
+            preferringBetween += b.Count;
+            plainRarity += a.Sum(w => everyday.Penalty(w, NoLanguages));
+            preferringRarity += b.Sum(w => everyday.Penalty(w, NoLanguages));
+        }
+
+        Assert.True(preferringBetween * 3 >= plainBetween * 2,
+            $"preferring everyday words cut the walks short: {preferringBetween} words between, {plainBetween} without");
+        Assert.True(preferringRarity / Math.Max(1, preferringBetween) < plainRarity / Math.Max(1, plainBetween),
+            $"preferring everyday words took rarer ones: {preferringRarity / preferringBetween:F2} vs {plainRarity / plainBetween:F2}");
     }
 }

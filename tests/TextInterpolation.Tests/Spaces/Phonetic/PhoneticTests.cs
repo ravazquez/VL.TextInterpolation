@@ -93,11 +93,10 @@ public class PhoneticTests
 
         foreach (var mode in new[] { TravelMode.Gradient, TravelMode.Walk })
         {
-            var options = new NavigatorOptions(Mode: mode);
             foreach (var (from, to) in new[] { ("pain", "night"), ("nuit", "light") })
                 Assert.Equal(
-                    new Navigator(new[] { new SpaceOptions(forward, MinStep: 0.02f, MaxSteps: 6) }, null, options).Travel(Route.Between(from, to)),
-                    new Navigator(new[] { new SpaceOptions(reversed, MinStep: 0.02f, MaxSteps: 6) }, null, options).Travel(Route.Between(from, to)));
+                    new Navigator(new[] { new SpaceOptions(forward, Mode: mode, MinStep: 0.02f, MaxSteps: 6) }).Travel(Route.Between(from, to)),
+                    new Navigator(new[] { new SpaceOptions(reversed, Mode: mode, MinStep: 0.02f, MaxSteps: 6) }).Travel(Route.Between(from, to)));
         }
     }
 
@@ -140,7 +139,7 @@ public class PhoneticTests
     {
         // Sound alone is language-aware: night (en) → nuit (fr) carries both languages.
         var space = RealData.LoadPhonetic("en", "fr");
-        var lerp = new TextLerp("night", "nuit", new Navigator(new[] { new SpaceOptions(space, MinStep: 0.02f, MaxSteps: 6) }, null, new NavigatorOptions(Mode: TravelMode.Walk)));
+        var lerp = new TextLerp("night", "nuit", new Navigator(new[] { new SpaceOptions(space, MinStep: 0.02f, MaxSteps: 6, Mode: TravelMode.Walk) }));
 
         Assert.Equal(new[] { "en" }, Assert.Single(lerp.Sample(0f).Elements).Languages);
         Assert.Equal(new[] { "fr" }, Assert.Single(lerp.Sample(1f).Elements).Languages);

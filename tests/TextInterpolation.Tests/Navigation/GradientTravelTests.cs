@@ -11,7 +11,6 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class GradientTravelTests
 {
-    private static readonly NavigatorOptions Gradient = new(Mode: TravelMode.Gradient);
 
     // The arc's words sit closer together than meaning's default MinStep, so it allows any step.
     private static SpaceOptions[] Arc() => new[] { new SpaceOptions(ArcSpace(), MinStep: 0f) };
@@ -32,7 +31,7 @@ public class GradientTravelTests
     [Fact]
     public void Gradient_orders_waypoints_by_progress_and_spans_the_line()
     {
-        var nav = new Navigator(Arc(), null, Gradient);
+        var nav = new Navigator(Arc());
 
         var path = nav.Travel(Route.Between("start", "end")).ToList();
 
@@ -49,7 +48,7 @@ public class GradientTravelTests
     [Fact]
     public void Gradient_leg_falls_back_to_walk_for_words_without_coordinates()
     {
-        var nav = new Navigator(Arc(), null, Gradient);
+        var nav = new Navigator(Arc());
 
         var path = nav.Travel(Route.Between("start", "unknown"));
 
@@ -63,14 +62,14 @@ public class GradientTravelTests
         // Spelling has no coordinates: asking for a gradient there gives the walk.
         var spelling = RealData.Orthographic("en");
         Assert.Equal(
-            new Navigator(spelling, new NavigatorOptions(Mode: TravelMode.Walk)).Travel(Route.Between("cat", "dog")),
-            new Navigator(spelling, Gradient).Travel(Route.Between("cat", "dog")));
+            new Navigator(new[] { new SpaceOptions(spelling, Mode: TravelMode.Walk) }).Travel(Route.Between("cat", "dog")),
+            new Navigator(new[] { new SpaceOptions(spelling, Mode: TravelMode.Gradient) }).Travel(Route.Between("cat", "dog")));
     }
 
     [Fact]
     public void Gradient_respects_waypoints()
     {
-        var nav = new Navigator(Arc(), null, Gradient);
+        var nav = new Navigator(Arc());
 
         var path = nav.Travel(Route.Via("start", new[] { "middle" }, "end"));
 
@@ -83,7 +82,7 @@ public class GradientTravelTests
     public void Gradient_blend_still_completes_with_ordered_endpoints()
     {
         var semantic = ArcSpace();
-        var nav = new Navigator(new[] { new SpaceOptions(semantic, 0.7f), new SpaceOptions(RealData.Orthographic("en"), 0.3f) }, null, Gradient);
+        var nav = new Navigator(new[] { new SpaceOptions(semantic, 0.7f), new SpaceOptions(RealData.Orthographic("en"), 0.3f) });
 
         var path = nav.Travel(Route.Between("start", "end"));
 
@@ -96,7 +95,7 @@ public class GradientTravelTests
     public void MinStep_skips_waypoints_too_close_to_the_previous_one()
     {
         // "early" sits very near "start"; a large-enough MinStep should skip it.
-        var nav = new Navigator(new[] { new SpaceOptions(ArcSpace(), MinStep: 0.1f) }, null, Gradient);
+        var nav = new Navigator(new[] { new SpaceOptions(ArcSpace(), MinStep: 0.1f) });
 
         var path = nav.Travel(Route.Between("start", "end"));
 

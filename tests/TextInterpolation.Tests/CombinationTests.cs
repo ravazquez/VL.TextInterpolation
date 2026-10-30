@@ -33,7 +33,7 @@ public class CombinationTests
     [InlineData(TravelMode.Gradient)]
     public void Three_space_blend_completes_a_journey_in_both_modes(TravelMode mode)
     {
-        var nav = new Navigator(new[] { new SpaceOptions(RealData.LoadSemantic("en"), 0.5f), new SpaceOptions(RealData.Orthographic("en"), 0.3f), new SpaceOptions(RealData.Visual("en"), 0.2f) }, null, new NavigatorOptions(Mode: mode));
+        var nav = new Navigator(new[] { new SpaceOptions(RealData.LoadSemantic("en"), 0.5f, Mode: mode), new SpaceOptions(RealData.Orthographic("en"), 0.3f), new SpaceOptions(RealData.Visual("en"), 0.2f) });
 
         var path = nav.Travel(Route.Between("rain", "snow"));
 
@@ -80,7 +80,7 @@ public class CombinationTests
     {
         // Two languages in one space, a gradient navigator, and a typewriter behavior on a
         // two-word lerp.
-        var nav = new Navigator(RealData.LoadSemantic("en", "es"), new NavigatorOptions(Mode: TravelMode.Gradient));
+        var nav = new Navigator(new[] { new SpaceOptions(RealData.LoadSemantic("en", "es"), Mode: TravelMode.Gradient) });
         var lerp = new TextLerp("cold hot", "caliente cold", nav,
             behaviors: new IBehavior[] { new Typewriter() });
 

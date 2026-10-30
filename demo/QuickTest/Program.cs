@@ -61,7 +61,7 @@ var pairs = new (string From, string To, string Kind)[]
     ("birth", "death", "antonym"),
 };
 
-var options = new NavigatorOptions(Mode: TravelMode.Gradient, Drift: 0.1f);
+var options = new NavigatorOptions(Drift: 0.1f);
 var meaningSteps = (MinStep: 0.15f, MaxSteps: 8);
 
 foreach (var (from, to, kind) in pairs)
@@ -92,14 +92,14 @@ if (wordlist is not null)
         ("rarity 0.5", new[] { new WeightedAffinity(Rarity.Load(new[] { new VL.Lib.IO.Path(wordlist) }, value: 0.5f), 1f) }),
         ("rarity 1  ", new[] { new WeightedAffinity(Rarity.Load(new[] { new VL.Lib.IO.Path(wordlist) }, value: 1f), 1f) }),
     };
-    var registerOptions = new NavigatorOptions(Mode: TravelMode.Gradient, Drift: 1.0f);
+    var registerOptions = new NavigatorOptions(Drift: 1.0f);
 
     foreach (var (from, to) in new[] { ("pencil", "ocean"), ("winter", "music"), ("king", "queen") })
     {
         Console.WriteLine($"  {from} → {to}");
         foreach (var (label, affinities) in registers)
         {
-            var nav = new Navigator(new[] { new SpaceOptions(spaceRaw, MinStep: 0.15f) }, affinities, registerOptions);
+            var nav = new Navigator(new[] { new SpaceOptions(spaceRaw, MinStep: 0.15f, Affinities: affinities) }, registerOptions);
             Console.WriteLine($"    {label}: {string.Join(" → ", nav.Travel(Route.Between(from, to)))}");
         }
     }
@@ -108,11 +108,10 @@ if (wordlist is not null)
 // ── Waypoint routing: extra anchors the journey must pass through (DESIGN §8) ──
 Console.WriteLine();
 Console.WriteLine("waypoints (semantic gradient, cat → dog):");
-var wpOptions = new NavigatorOptions(Mode: TravelMode.Gradient);
 foreach (var via in new[] { Array.Empty<string>(), new[] { "night" }, new[] { "music", "ocean" } })
 {
     var lerp = new TextLerp("cat", "dog",
-        new Navigator(new[] { new SpaceOptions(spaceRaw, MinStep: 0.15f, MaxSteps: 6) }, null, wpOptions), waypoints: via);
+        new Navigator(new[] { new SpaceOptions(spaceRaw, MinStep: 0.15f, MaxSteps: 6) }), waypoints: via);
     var seen = new List<string>();
     for (int i = 0; i <= 400; i++)
     {
@@ -126,7 +125,7 @@ foreach (var via in new[] { Array.Empty<string>(), new[] { "night" }, new[] { "m
 Console.WriteLine();
 Console.WriteLine("a small poem, two blocks → one block (semantic gradient):");
 {
-    var poemNav = new Navigator(new[] { new SpaceOptions(spaceRaw, MinStep: 0.15f, MaxSteps: 6) }, null, new NavigatorOptions(Mode: TravelMode.Gradient));
+    var poemNav = new Navigator(new[] { new SpaceOptions(spaceRaw, MinStep: 0.15f, MaxSteps: 6) });
     var lerp = new TextLerp(
         "the cat, the moon\nthe silent house\n\nwinter comes",
         "a dog barks!\nthe loud street",
@@ -154,11 +153,11 @@ else
     var phonetic = Phonetic.Load(new[] { new VL.Lib.IO.Path(enIpa) });
     Console.WriteLine($"phonetic (en): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
 
-    // Walk is the sound-MORPH tool: the alignment-based phonetic distance makes each step a
-    // near-single-sound edit (night → nice → knife → … → love). Gradient through the coordinates is a
-    // different aesthetic — sound-texture DRIFT along the line.
-    var soundMorph = new NavigatorOptions(Mode: TravelMode.Walk, PathsExplored: 16, CandidatesPerStep: 32, Drift: 0.15f);
-    var soundDrift = new NavigatorOptions(Mode: TravelMode.Gradient, Drift: 0.5f);
+    // Sound walks by default — the sound MORPH: the alignment-based phonetic distance makes each step
+    // a near-single-sound edit (night → nice → knife → … → love). A gradient through the coordinates
+    // is a different aesthetic — sound-texture DRIFT along the line.
+    var soundMorph = new NavigatorOptions(PathsExplored: 16, CandidatesPerStep: 32, Drift: 0.15f);
+    var soundDrift = new NavigatorOptions(Drift: 0.5f);
 
     foreach (var (from, to) in new[]
     {
@@ -170,7 +169,7 @@ else
         var morph = Journey(new SpaceOptions(phonetic, MinStep: 0.02f, MaxSteps: 16), from, to, soundMorph);
         var morphMs = sw.ElapsedMilliseconds;
         sw.Restart();
-        var drift = Journey(new SpaceOptions(phonetic, MinStep: 0.05f, MaxSteps: 8), from, to, soundDrift);
+        var drift = Journey(new SpaceOptions(phonetic, Mode: TravelMode.Gradient, MinStep: 0.05f, MaxSteps: 8), from, to, soundDrift);
         Console.WriteLine($"  {from} → {to}");
         Console.WriteLine($"    morph (Walk, {morphMs}ms):     {morph}");
         Console.WriteLine($"    drift (Gradient, {sw.ElapsedMilliseconds}ms): {drift}");
@@ -196,7 +195,7 @@ static string Journey(SpaceOptions space, string from, string to, NavigatorOptio
     var coordinates = (ICoordinateSpace)space.Space;
     if (coordinates.CoordinatesOf(from).Count == 0 || coordinates.CoordinatesOf(to).Count == 0)
         return "(word has no coordinates)";
-    var navigator = new Navigator(new[] { space }, null, options);
+    var navigator = new Navigator(new[] { space }, options);
     return string.Join(" → ", navigator.Travel(Route.Between(from, to)));
 }
 

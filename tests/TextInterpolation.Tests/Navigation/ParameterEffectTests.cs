@@ -24,11 +24,11 @@ public class ParameterEffectTests
         return new Semantic(v, buildIndex: false);
     }
 
-    private static readonly NavigatorOptions Walk = new(Mode: TravelMode.Walk);
-    private static readonly NavigatorOptions Gradient = new(Mode: TravelMode.Gradient);
+    private const TravelMode Walk = TravelMode.Walk;
+    private const TravelMode Gradient = TravelMode.Gradient;
 
-    private static IReadOnlyList<string> Travel(SpaceOptions space, NavigatorOptions options, string from, string to)
-        => new Navigator(new[] { space }, null, options).Travel(Route.Between(from, to));
+    private static IReadOnlyList<string> Travel(SpaceOptions space, TravelMode mode, string from, string to, NavigatorOptions? options = null)
+        => new Navigator(new[] { space with { Mode = mode } }, options).Travel(Route.Between(from, to));
 
     // The arcs below are hand-made meaning spaces whose words sit closer together than meaning's
     // default MinStep, so their tests allow any step.
@@ -139,8 +139,8 @@ public class ParameterEffectTests
         v.Add("goal", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
-        var strict = Travel(new SpaceOptions(space), Walk with { Drift = 0.02f, CandidatesPerStep = 2 }, "start", "goal");
-        var loose = Travel(new SpaceOptions(space), Walk with { Drift = 0.30f, CandidatesPerStep = 2 }, "start", "goal");
+        var strict = Travel(new SpaceOptions(space), Walk, "start", "goal", new NavigatorOptions(Drift: 0.02f, CandidatesPerStep: 2));
+        var loose = Travel(new SpaceOptions(space), Walk, "start", "goal", new NavigatorOptions(Drift: 0.30f, CandidatesPerStep: 2));
 
         Assert.Equal(new[] { "start", "goal" }, strict);   // valley rejected → direct only
         Assert.Contains("valley", loose);                   // drift admits the smoother detour
@@ -163,8 +163,8 @@ public class ParameterEffectTests
         v.Add("b", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
-        var strict = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient with { Drift = 0f }, "a", "b");
-        var wide = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient with { Drift = 1.0f }, "a", "b");
+        var strict = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient, "a", "b", new NavigatorOptions(Drift: 0f));
+        var wide = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient, "a", "b", new NavigatorOptions(Drift: 1.0f));
 
         Assert.Equal(new[] { "a", "online", "b" }, strict);
         Assert.Equal(new[] { "a", "smooth", "b" }, wide);
@@ -186,8 +186,8 @@ public class ParameterEffectTests
         }
         var space = new Semantic(v, buildIndex: false);
 
-        var starved = Travel(new SpaceOptions(space, MinStep: 0f), Walk with { CandidatesPerStep = 1 }, "w0", "w8");
-        var connected = Travel(new SpaceOptions(space, MinStep: 0f), Walk with { CandidatesPerStep = 8 }, "w0", "w8");
+        var starved = Travel(new SpaceOptions(space, MinStep: 0f), Walk, "w0", "w8", new NavigatorOptions(CandidatesPerStep: 1));
+        var connected = Travel(new SpaceOptions(space, MinStep: 0f), Walk, "w0", "w8", new NavigatorOptions(CandidatesPerStep: 8));
 
         Assert.True(starved.Count <= 3, $"1 proposal should starve the walk, got {string.Join(" → ", starved)}");
         Assert.True(connected.Count >= 6, $"8 proposals should chain through, got {string.Join(" → ", connected)}");
@@ -202,7 +202,7 @@ public class ParameterEffectTests
     public void Any_number_of_paths_explored_keeps_the_journey_valid(int paths)
     {
         var space = EvenArc(out var w);
-        var path = Travel(new SpaceOptions(space, MinStep: 0f), Walk with { PathsExplored = paths }, w[0], w[^1]);
+        var path = Travel(new SpaceOptions(space, MinStep: 0f), Walk, w[0], w[^1], new NavigatorOptions(PathsExplored: paths));
 
         Assert.Equal(w[0], path[0]);
         Assert.Equal(w[^1], path[^1]);
@@ -214,8 +214,8 @@ public class ParameterEffectTests
     {
         var space = RealData.LoadSemantic("en");
 
-        var greedy = Travel(new SpaceOptions(space, MinStep: 0.15f), Walk with { PathsExplored = 1 }, "cat", "moon");
-        var wide = Travel(new SpaceOptions(space, MinStep: 0.15f), Walk with { PathsExplored = 32 }, "cat", "moon");
+        var greedy = Travel(new SpaceOptions(space, MinStep: 0.15f), Walk, "cat", "moon", new NavigatorOptions(PathsExplored: 1));
+        var wide = Travel(new SpaceOptions(space, MinStep: 0.15f), Walk, "cat", "moon", new NavigatorOptions(PathsExplored: 32));
 
         Assert.NotEqual(greedy, wide); // over a real vocabulary exploring more paths finds a different (better) route
     }
@@ -226,10 +226,8 @@ public class ParameterEffectTests
     public void Walk_only_dials_do_not_influence_gradient()
     {
         var space = EvenArc(out var w);
-        var a = Travel(new SpaceOptions(space, MinStep: 0f),
-            Gradient with { PathsExplored = 1, CandidatesPerStep = 2 }, w[0], w[^1]);
-        var b = Travel(new SpaceOptions(space, MinStep: 0f),
-            Gradient with { PathsExplored = 64, CandidatesPerStep = 50 }, w[0], w[^1]);
+        var a = Travel(new SpaceOptions(space, MinStep: 0f), Gradient, w[0], w[^1], new NavigatorOptions(PathsExplored: 1, CandidatesPerStep: 2));
+        var b = Travel(new SpaceOptions(space, MinStep: 0f), Gradient, w[0], w[^1], new NavigatorOptions(PathsExplored: 64, CandidatesPerStep: 50));
 
         Assert.Equal(a, b);
     }

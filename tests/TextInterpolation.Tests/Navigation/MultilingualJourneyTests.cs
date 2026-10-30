@@ -14,15 +14,13 @@ public class MultilingualJourneyTests
 {
     private static Semantic EnglishAndSpanish() => RealData.LoadSemantic("en", "es");
 
-    private static readonly NavigatorOptions Gradient = new(Mode: TravelMode.Gradient);
-
     [Fact]
     public void Gradient_journeys_cross_languages()
     {
         // Journeys between the two languages roam by meaning, not by language: the words in
         // between come from both, within a single journey too.
         var space = EnglishAndSpanish();
-        var navigator = new Navigator(space, Gradient);
+        var navigator = new Navigator(space);
         var interiors = new List<List<string>>();
         foreach (var (from, to) in new[] { ("cold", "caliente"), ("hot", "frío"), ("war", "paz"), ("perro", "cat"), ("noche", "day") })
         {
@@ -38,7 +36,7 @@ public class MultilingualJourneyTests
     [Fact]
     public void Lerp_reports_the_language_of_every_rendered_word_over_progress()
     {
-        var lerp = new TextLerp("cold", "caliente", new Navigator(EnglishAndSpanish(), Gradient));
+        var lerp = new TextLerp("cold", "caliente", new Navigator(EnglishAndSpanish()));
 
         var seen = new HashSet<string>();
         for (int s = 0; s <= 20; s++)
@@ -57,7 +55,7 @@ public class MultilingualJourneyTests
     [Fact]
     public void Each_element_with_its_languages_sits_exactly_in_the_text()
     {
-        var lerp = new TextLerp("cold hot", "caliente frío", new Navigator(EnglishAndSpanish(), Gradient));
+        var lerp = new TextLerp("cold hot", "caliente frío", new Navigator(EnglishAndSpanish()));
 
         for (int s = 0; s <= 10; s++)
         {

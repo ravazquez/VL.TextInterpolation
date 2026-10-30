@@ -41,7 +41,7 @@ public class SamePointTests
         // With every language loaded, the words nearest a morning → evening line are morning and
         // evening again (matin, mattina, Abend, soir…). They are no waypoints, so they must not
         // crowd out the words that are: the journey still passes the day.
-        var navigator = new Navigator(RealData.LoadSemantic(RealData.Languages), new NavigatorOptions(Mode: TravelMode.Gradient));
+        var navigator = new Navigator(new[] { new SpaceOptions(RealData.LoadSemantic(RealData.Languages), Mode: TravelMode.Gradient) });
         foreach (var (from, to) in new[] { ("morning", "evening"), ("день", "ночь"), ("grape", "wine") })
         {
             var path = navigator.Travel(Route.Between(from, to));
@@ -55,7 +55,7 @@ public class SamePointTests
     public void A_journey_across_languages_never_passes_the_same_point_twice(TravelMode mode)
     {
         var meaning = RealData.LoadSemantic(RealData.Languages);
-        var navigator = new Navigator(meaning, new NavigatorOptions(Mode: mode));
+        var navigator = new Navigator(new[] { new SpaceOptions(meaning, Mode: mode) });
         foreach (var (from, to) in new[] { ("war", "peace"), ("mouse", "horse"), ("cat", "dog"), ("red", "blue"), ("night", "día"), ("perro", "cat"), ("vide", "cheio") })
         {
             var path = navigator.Travel(Route.Between(from, to));
