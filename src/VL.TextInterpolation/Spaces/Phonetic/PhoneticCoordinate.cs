@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// The sound coordinates (docs/DESIGN.md §2): where a pronunciation sits in sound, so
-/// <see cref="Navigation.TravelMode.Gradient"/> can draw a straight line from one word to another
+/// <see cref="Navigation.Gradient"/> can draw a straight line from one word to another
 /// and find the words along it. A word is heard as a <b>feature track</b>: its phonemes laid out
 /// along the word, read at <see cref="Slots"/> evenly spaced points — each point blends the
 /// phonemes around it — and every point described by the articulatory features of

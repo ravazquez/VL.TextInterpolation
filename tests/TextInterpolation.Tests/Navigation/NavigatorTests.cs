@@ -11,8 +11,8 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class NavigatorTests
 {
-    private static Navigator Spelling(NavigatorOptions? options = null, int? maxSteps = null)
-        => new(new[] { new SpaceOptions(RealData.Orthographic("en"), MaxSteps: maxSteps) }, options);
+    private static Navigator Spelling(Walk? walk = null, int? maxSteps = null)
+        => new(new[] { new SpaceOptions(RealData.Orthographic("en"), Mode: walk, MaxSteps: maxSteps) });
 
     private static void AssertRealWordsInSingleLetterSteps(IReadOnlyList<string> path)
     {
@@ -39,7 +39,7 @@ public class NavigatorTests
     public void Wider_beam_still_travels_through_real_small_steps()
     {
         // Exploring more paths finds better bridges but must preserve the invariants.
-        var path = Spelling(new NavigatorOptions(PathsExplored: 8)).Travel(Route.Between("cat", "dog"));
+        var path = Spelling(new Walk(PathsExplored: 8)).Travel(Route.Between("cat", "dog"));
 
         Assert.Equal("cat", path[0]);
         Assert.Equal("dog", path[^1]);

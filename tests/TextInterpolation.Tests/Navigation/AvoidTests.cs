@@ -39,11 +39,10 @@ public class AvoidTests : IDisposable
     }
 
     private static Navigator Through(ISpace space, TravelMode mode, Profanity? avoid = null)
-        => new(new[] { new SpaceOptions(space, MinStep: 0f, Mode: mode) }, avoid: avoid);
+        => new(new[] { new SpaceOptions(space, MinGap: 0f, Mode: mode) }, avoid: avoid);
 
     [Theory]
-    [InlineData(TravelMode.Gradient)]
-    [InlineData(TravelMode.Walk)]
+    [MemberData(nameof(Modes.Both), MemberType = typeof(Modes))]
     public void A_word_to_avoid_is_never_passed(TravelMode mode)
     {
         var space = OneWordBetween("merde", "fr");
@@ -52,8 +51,7 @@ public class AvoidTests : IDisposable
     }
 
     [Theory]
-    [InlineData(TravelMode.Gradient)]
-    [InlineData(TravelMode.Walk)]
+    [MemberData(nameof(Modes.Both), MemberType = typeof(Modes))]
     public void A_journey_still_takes_the_other_word_where_there_is_one(TravelMode mode)
     {
         // lune and merde sit at the same spot: only Avoid tells them apart.
@@ -69,8 +67,7 @@ public class AvoidTests : IDisposable
     }
 
     [Theory]
-    [InlineData(TravelMode.Gradient)]
-    [InlineData(TravelMode.Walk)]
+    [MemberData(nameof(Modes.Both), MemberType = typeof(Modes))]
     public void A_journey_may_start_or_end_on_a_word_to_avoid(TravelMode mode)
     {
         var v = new WordVectors();
@@ -88,8 +85,8 @@ public class AvoidTests : IDisposable
     {
         // French con is profane; Spanish con ("with") is not.
         var french = Packs(("fr", new[] { "con" }));
-        Assert.Equal(new[] { "début", "con", "fin" }, Through(OneWordBetween("con", "es"), TravelMode.Gradient, french).Travel(Route.Between("début", "fin")));
-        Assert.Equal(new[] { "début", "fin" }, Through(OneWordBetween("con", "fr"), TravelMode.Gradient, french).Travel(Route.Between("début", "fin")));
+        Assert.Equal(new[] { "début", "con", "fin" }, Through(OneWordBetween("con", "es"), new Gradient(), french).Travel(Route.Between("début", "fin")));
+        Assert.Equal(new[] { "début", "fin" }, Through(OneWordBetween("con", "fr"), new Gradient(), french).Travel(Route.Between("début", "fin")));
     }
 
     [Fact]

@@ -13,7 +13,7 @@ namespace VL.TextInterpolation.Spaces;
 /// readings, so a proposed neighbor is always scored by the pronunciations that proposed it.
 /// A coordinate space (<see cref="ICoordinateSpace"/>): every reading has coordinates — its
 /// sounds' features along the word, scaled to agree with the distance — so
-/// <see cref="TravelMode.Gradient"/> follows the line through SOUND, a sound or two at a time. Words the
+/// <see cref="Navigation.Gradient"/> follows the line through SOUND, a sound or two at a time. Words the
 /// data lacks are scored and placed by a letter-to-sound fallback (every word has coordinates),
 /// but only loaded words are ever proposed. Siblings: <see cref="Orthographic"/> (spelling),
 /// <see cref="Visual"/> (look), <see cref="Semantic"/> (meaning).
@@ -69,7 +69,7 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
     /// <inheritdoc />
     public IReadOnlyList<string> LanguagesOf(string element) => _graph.LanguagesOf((element ?? string.Empty).Trim());
 
-    // ── ICoordinateSpace: the coordinates that enable TravelMode.Gradient through sound ──
+    // ── ICoordinateSpace: the coordinates that let a journey follow the line (Gradient) through sound ──
 
     /// <inheritdoc />
     public int Dimensions => PhoneticCoordinate.Dimensions;

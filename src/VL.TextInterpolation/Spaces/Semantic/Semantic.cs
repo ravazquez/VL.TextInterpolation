@@ -7,14 +7,14 @@ namespace VL.TextInterpolation.Spaces;
 /// Semantic: closeness by meaning — semantic similarity via cross-lingual word embeddings
 /// (docs/DESIGN.md §11). <see cref="Distance"/> is cosine distance between word vectors and
 /// <see cref="Propose"/> returns the nearest words by meaning. Every language's words are points
-/// in one shared space, so a journey crosses languages freely. A word and its translations sit at
-/// the same point (perro, chien and dog: distance 0, from the dictionary's translation tables), and
-/// so does the same word in another form or language (triste and tristeza, silence and silent,
-/// plantar and planta) — a journey never passes the same point twice. Loaded from
+/// in one shared space, so a journey crosses languages freely. A word and its translations are at
+/// distance 0 (perro, chien and dog, from the dictionary's translation tables), and so is the same
+/// word in another form or language (triste and tristeza, silence and silent, plantar and planta) —
+/// closer than any MinGap, so a journey never holds two of them. Loaded from
 /// semantic packs (<see cref="Load"/>; ConceptNet Numberbatch, one pack per language). Siblings:
 /// <see cref="Orthographic"/> (spelling), <see cref="Visual"/> (look), <see cref="Phonetic"/> (sound);
 /// mixable with all of them. A coordinate space (<see cref="ICoordinateSpace"/>): every word has a
-/// coordinate, which is what lets a navigator in <see cref="TravelMode.Gradient"/> follow the
+/// coordinate, which is what lets a navigator in <see cref="Navigation.Gradient"/> follow the
 /// straight meaning-line A → B.
 /// </summary>
 public sealed class Semantic : ICoordinateSpace, ILanguageAware
@@ -97,7 +97,7 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
     public Granularity Granularity => Granularity.Word;
 
     /// <inheritdoc />
-    /// <remarks>0 for words at the same point: translations of one another, and the same word in another form or language.</remarks>
+    /// <remarks>0 for translations of one another, and for the same word in another form or language.</remarks>
     public float Distance(string a, string b)
     {
         float distance = _vectors.Distance(a, b);
@@ -132,7 +132,7 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
         => (_index is not null ? _index.Nearest(element, count) : _vectors.Nearest(element, count))
             .Select(n => n.Word);
 
-    // ── ICoordinateSpace: the coordinates that enable TravelMode.Gradient ──
+    // ── ICoordinateSpace: the coordinates that let a journey follow the line (Gradient) ──
 
     /// <inheritdoc />
     public int Dimensions => _vectors.Dim;

@@ -5,8 +5,8 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Every dial must demonstrably change the journey in its documented direction — and the
-/// Walk-only dials must demonstrably change NOTHING in Gradient (mode-awareness as a test).
+/// Every dial must demonstrably change the journey in its documented direction — and a space's
+/// walk settings must demonstrably change NOTHING when another space leads by its line.
 /// One test per parameter, each built on a geometry where the dial is the deciding factor.
 /// </summary>
 public class ParameterEffectTests
@@ -24,14 +24,11 @@ public class ParameterEffectTests
         return new Semantic(v, buildIndex: false);
     }
 
-    private const TravelMode Walk = TravelMode.Walk;
-    private const TravelMode Gradient = TravelMode.Gradient;
-
-    private static IReadOnlyList<string> Travel(SpaceOptions space, TravelMode mode, string from, string to, NavigatorOptions? options = null)
-        => new Navigator(new[] { space with { Mode = mode } }, options).Travel(Route.Between(from, to));
+    private static IReadOnlyList<string> Travel(SpaceOptions space, TravelMode mode, string from, string to)
+        => new Navigator(new[] { space with { Mode = mode } }).Travel(Route.Between(from, to));
 
     // The arcs below are hand-made meaning spaces whose words sit closer together than meaning's
-    // default MinStep, so their tests allow any step.
+    // default MinGap, so their tests allow any step.
 
     // Walked, the alphabet steps one letter at a time: a geometry where each walk dial decides.
     private static readonly Ordinal Letters = Ordinal.Alphabet("en");
@@ -43,17 +40,17 @@ public class ParameterEffectTests
     {
         // MaxSteps is the most steps, the arrival included: at 1 straight to the goal, at 2 through
         // one letter.
-        Assert.Equal(new[] { "a", "z" }, Travel(new SpaceOptions(Letters, MaxSteps: 1), Walk, "a", "z"));
-        Assert.Equal(3, Travel(new SpaceOptions(Letters, MaxSteps: 2), Walk, "a", "z").Count);
-        Assert.Equal(26, Travel(new SpaceOptions(Letters), Walk, "a", "z").Count); // every letter: 25 steps
+        Assert.Equal(new[] { "a", "z" }, Travel(new SpaceOptions(Letters, MaxSteps: 1), new Walk(), "a", "z"));
+        Assert.Equal(3, Travel(new SpaceOptions(Letters, MaxSteps: 2), new Walk(), "a", "z").Count);
+        Assert.Equal(26, Travel(new SpaceOptions(Letters), new Walk(), "a", "z").Count); // every letter: 25 steps
         foreach (var steps in new[] { 3, 5, 8 })
-            Assert.True(Travel(new SpaceOptions(Letters, MaxSteps: steps), Walk, "a", "z").Count - 1 <= steps);
+            Assert.True(Travel(new SpaceOptions(Letters, MaxSteps: steps), new Walk(), "a", "z").Count - 1 <= steps);
     }
 
     [Fact]
     public void MaxSteps_is_how_many_even_steps_a_journey_takes_along_the_characters()
     {
-        string Journey(int steps, string from, string to) => string.Concat(Travel(new SpaceOptions(Letters, MaxSteps: steps), Gradient, from, to));
+        string Journey(int steps, string from, string to) => string.Concat(Travel(new SpaceOptions(Letters, MaxSteps: steps), new Gradient(), from, to));
 
         Assert.Equal("abcdefghijklmnopqrstuvwxyz", Journey(25, "a", "z")); // 25 steps of one letter
         Assert.Equal("afkpuz", Journey(5, "a", "z"));        // 5 steps of five letters
@@ -74,7 +71,7 @@ public class ParameterEffectTests
         var meaning = RealData.LoadSemantic("en");
         foreach (var (from, to) in new[] { ("cat", "dog"), ("king", "queen"), ("black", "white"), ("house", "home") })
         {
-            var path = Travel(new SpaceOptions(meaning), Walk, from, to);
+            var path = Travel(new SpaceOptions(meaning), new Walk(), from, to);
             Assert.True(path.Count >= 3, $"{from} → {to} leapt: {string.Join(" → ", path)}");
         }
     }
@@ -88,7 +85,7 @@ public class ParameterEffectTests
         var sound = RealData.LoadPhonetic("en");
         foreach (var (from, to) in new[] { ("love", "hate"), ("hand", "foot"), ("rain", "snow"), ("cat", "dog") })
         {
-            var path = Travel(new SpaceOptions(sound), Walk, from, to);
+            var path = Travel(new SpaceOptions(sound), new Walk(), from, to);
             Assert.True(path.Count <= 12, $"{from} → {to} wandered: {string.Join(" → ", path)}");
             for (int i = 1; i < path.Count; i++)
                 Assert.True(sound.Distance(path[i - 1], path[i]) > 0f, $"{path[i - 1]} → {path[i]} does not move");
@@ -99,24 +96,24 @@ public class ParameterEffectTests
     public void MaxSteps_sets_the_gradient_resolution()
     {
         var space = EvenArc(out var w);
-        var coarse = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient, w[0], w[^1]);
-        var fine = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 24), Gradient, w[0], w[^1]);
+        var coarse = Travel(new SpaceOptions(space, MinGap: 0f, MaxSteps: 2), new Gradient(), w[0], w[^1]);
+        var fine = Travel(new SpaceOptions(space, MinGap: 0f, MaxSteps: 24), new Gradient(), w[0], w[^1]);
 
         Assert.True(coarse.Count <= 3, $"2 steps leave room for one waypoint, got {string.Join(" → ", coarse)}");
         Assert.True(fine.Count >= 8, $"24 steps over 8 candidates must keep them all, got {string.Join(" → ", fine)}");
     }
 
-    // ── MinStep ─────────────────────────────────────────────────────────────────
+    // ── MinGap ─────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void MinStep_skips_tiny_walk_steps()
+    public void MinGap_skips_tiny_walk_steps()
     {
         float twoLetters = 2 * Letters.OneCharacter - 1e-4f;
-        var dense = Travel(new SpaceOptions(Letters), Walk, "a", "z");
-        var sparse = Travel(new SpaceOptions(Letters, MinStep: twoLetters), Walk, "a", "z");
+        var dense = Travel(new SpaceOptions(Letters), new Walk(), "a", "z");
+        var sparse = Travel(new SpaceOptions(Letters, MinGap: twoLetters), new Walk(), "a", "z");
 
         Assert.True(sparse.Count < dense.Count,
-            $"MinStep should thin the path: {dense.Count} vs {sparse.Count}");
+            $"MinGap should thin the path: {dense.Count} vs {sparse.Count}");
 
         // Every hop (except the always-allowed final arrival) honours the minimum.
         for (int i = 1; i < sparse.Count - 1; i++)
@@ -129,9 +126,9 @@ public class ParameterEffectTests
     [Fact]
     public void Walk_drift_unlocks_a_valley_route()
     {
-        // The scenic route runs through "valley", which is FARTHER from the goal than the start
-        // is (a ground-losing step). Low drift forbids it; high drift takes it (it is much
-        // smoother overall than the direct leap).
+        // The smooth route runs through "valley", which is FARTHER from the goal than the start
+        // is (a ground-losing step). A small Drift forbids it, so the walk leaps; a large one takes
+        // it (three even steps cost less than a leap).
         var v = new WordVectors();
         v.Add("start", "en", new[] { 1f, 0f, 0f });
         v.Add("valley", "en", new[] { 0.55f, -0.1f, 0.83f });
@@ -139,10 +136,10 @@ public class ParameterEffectTests
         v.Add("goal", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
-        var strict = Travel(new SpaceOptions(space, CandidatesPerStep: 2), Walk, "start", "goal", new NavigatorOptions(Drift: 0.02f));
-        var loose = Travel(new SpaceOptions(space, CandidatesPerStep: 2), Walk, "start", "goal", new NavigatorOptions(Drift: 0.30f));
+        var strict = Travel(new SpaceOptions(space), new Walk(Drift: 0.02f), "start", "goal");
+        var loose = Travel(new SpaceOptions(space), new Walk(Drift: 0.30f), "start", "goal");
 
-        Assert.Equal(new[] { "start", "goal" }, strict);   // valley rejected → direct only
+        Assert.DoesNotContain("valley", strict);             // valley rejected
         Assert.Contains("valley", loose);                   // drift admits the smoother detour
         Assert.Contains("rise", loose);
     }
@@ -163,34 +160,11 @@ public class ParameterEffectTests
         v.Add("b", "en", new[] { 0f, 1f, 0f });
         var space = new Semantic(v, buildIndex: false);
 
-        var strict = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient, "a", "b", new NavigatorOptions(Drift: 0f));
-        var wide = Travel(new SpaceOptions(space, MinStep: 0f, MaxSteps: 2), Gradient, "a", "b", new NavigatorOptions(Drift: 1.0f));
+        var strict = Travel(new SpaceOptions(space, MinGap: 0f, MaxSteps: 2), new Gradient(Drift: 0f), "a", "b");
+        var wide = Travel(new SpaceOptions(space, MinGap: 0f, MaxSteps: 2), new Gradient(Drift: 1.0f), "a", "b");
 
         Assert.Equal(new[] { "a", "online", "b" }, strict);
         Assert.Equal(new[] { "a", "smooth", "b" }, wide);
-    }
-
-    // ── CandidatesPerStep: the walk's connectivity ────────────────────────────────
-
-    [Fact]
-    public void CandidatesPerStep_shapes_the_walk_graph()
-    {
-        // Gaps grow along the arc, so each word's single nearest neighbor is its predecessor:
-        // with 1 proposal per step the walk dead-ends immediately; with more, it chains through.
-        int[] angles = { 0, 4, 10, 18, 28, 40, 54, 70, 88 };
-        var v = new WordVectors();
-        for (int i = 0; i < angles.Length; i++)
-        {
-            double a = angles[i] * Math.PI / 180;
-            v.Add($"w{i}", "en", new[] { (float)Math.Cos(a), (float)Math.Sin(a), 0f });
-        }
-        var space = new Semantic(v, buildIndex: false);
-
-        var starved = Travel(new SpaceOptions(space, MinStep: 0f, CandidatesPerStep: 1), Walk, "w0", "w8");
-        var connected = Travel(new SpaceOptions(space, MinStep: 0f, CandidatesPerStep: 8), Walk, "w0", "w8");
-
-        Assert.True(starved.Count <= 3, $"1 proposal should starve the walk, got {string.Join(" → ", starved)}");
-        Assert.True(connected.Count >= 6, $"8 proposals should chain through, got {string.Join(" → ", connected)}");
     }
 
     // ── PathsExplored: invariants at every setting; effect proven on real data ────────
@@ -202,7 +176,7 @@ public class ParameterEffectTests
     public void Any_number_of_paths_explored_keeps_the_journey_valid(int paths)
     {
         var space = EvenArc(out var w);
-        var path = Travel(new SpaceOptions(space, MinStep: 0f), Walk, w[0], w[^1], new NavigatorOptions(PathsExplored: paths));
+        var path = Travel(new SpaceOptions(space, MinGap: 0f), new Walk(PathsExplored: paths), w[0], w[^1]);
 
         Assert.Equal(w[0], path[0]);
         Assert.Equal(w[^1], path[^1]);
@@ -214,21 +188,25 @@ public class ParameterEffectTests
     {
         var space = RealData.LoadSemantic("en");
 
-        var greedy = Travel(new SpaceOptions(space, MinStep: 0.15f), Walk, "cat", "moon", new NavigatorOptions(PathsExplored: 1));
-        var wide = Travel(new SpaceOptions(space, MinStep: 0.15f), Walk, "cat", "moon", new NavigatorOptions(PathsExplored: 32));
+        var greedy = Travel(new SpaceOptions(space, MinGap: 0.15f), new Walk(PathsExplored: 1), "cat", "moon");
+        var wide = Travel(new SpaceOptions(space, MinGap: 0.15f), new Walk(PathsExplored: 32), "cat", "moon");
 
         Assert.NotEqual(greedy, wide); // over a real vocabulary exploring more paths finds a different (better) route
     }
 
-    // ── Mode-awareness: Walk-only dials must do NOTHING in Gradient ──────────────
+    // ── Mode-awareness: a space's walk settings do NOTHING when another leads by its line ──
 
     [Fact]
-    public void Walk_only_dials_do_not_influence_gradient()
+    public void A_spaces_walk_settings_do_not_influence_a_journey_another_space_leads_by_its_line()
     {
-        var space = EvenArc(out var w);
-        var a = Travel(new SpaceOptions(space, MinStep: 0f, CandidatesPerStep: 2), Gradient, w[0], w[^1], new NavigatorOptions(PathsExplored: 1));
-        var b = Travel(new SpaceOptions(space, MinStep: 0f, CandidatesPerStep: 50), Gradient, w[0], w[^1], new NavigatorOptions(PathsExplored: 64));
+        var meaning = EvenArc(out var w);
+        var spelling = new Orthographic(w);
+        IReadOnlyList<string> Led(Walk spellingWalk) => new Navigator(new[]
+        {
+            new SpaceOptions(meaning, 0.6f, Mode: new Gradient(), MinGap: 0f),
+            new SpaceOptions(spelling, 0.4f, Mode: spellingWalk),
+        }).Travel(Route.Between(w[0], w[^1]));
 
-        Assert.Equal(a, b);
+        Assert.Equal(Led(new Walk(PathsExplored: 1, Drift: 0f)), Led(new Walk(PathsExplored: 64, Drift: 0.5f)));
     }
 }

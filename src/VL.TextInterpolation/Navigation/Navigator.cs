@@ -17,9 +17,11 @@ public sealed class Navigator
 {
     private readonly IReadOnlyList<SpaceOptions> _spaces;
     private readonly float[] _scales;    // per space: the size of step a walk through it settles on, its own
-    private readonly float[] _minSteps;  // per space: the smallest step in force
+    private readonly float[] _minGaps;   // per space: the smallest gap in force
+    private readonly int[] _offered;     // per space: how many of its nearest neighbors it offers a walk at each step, its own
     private readonly (float Share, IAffinity Affinity, float Weight)[] _preferences; // every space's affinities, counting as much as their space
-    private readonly NavigatorOptions _options;
+    private readonly Walk _walk;         // how the journey walks: its leading space's walk, or a walk's own
+    private readonly Gradient? _gradient; // how it follows the line, when it does
     private readonly float _totalSpaceWeight;
     private readonly ICoordinateSpace? _coordinateSpace; // the space that draws the line when the journey follows one; null when it walks
     private readonly int _gradientSteps;                 // the most steps along that line: its space's MaxSteps
@@ -32,21 +34,20 @@ public sealed class Navigator
     /// (<see cref="SpaceOptions"/>: its weight, how it travels, its steps, its affinities).
     /// </summary>
     /// <param name="spaces">The spaces, each with its settings.</param>
-    /// <param name="options">The settings of the journey as a whole.</param>
     /// <param name="avoid">
     /// Words a journey never passes on the way, in any space or mix, line or walk: the profane
     /// ones, for instance (<see cref="Profanity"/>) — merci → mercredi may pass mer, never merde. A
     /// journey may still start or end on one. Empty: nothing is avoided.
     /// </param>
-    public Navigator(IReadOnlyList<SpaceOptions> spaces, NavigatorOptions? options = null, Profanity? avoid = null)
+    public Navigator(IReadOnlyList<SpaceOptions> spaces, Profanity? avoid = null)
     {
         if (spaces is null || spaces.Count == 0)
             throw new ArgumentException("At least one space is required.", nameof(spaces));
 
         _spaces = spaces;
         _scales = spaces.Select(s => s.StepScale).ToArray();
-        _minSteps = spaces.Select(s => s.MinStepInForce).ToArray();
-        _options = options ?? new NavigatorOptions();
+        _minGaps = spaces.Select(s => s.MinGapInForce).ToArray();
+        _offered = spaces.Select(s => s.CandidatesPerStep).ToArray();
         _avoid = avoid;
         _totalSpaceWeight = spaces.Sum(s => s.Weight);
 
@@ -66,21 +67,24 @@ public sealed class Navigator
 
         _languageAware = spaces.Select(s => s.Space).OfType<ILanguageAware>().ToArray();
 
-        // The journey travels the way of the space counting most: by the line it draws when that
-        // space follows one and has coordinates (meaning, characters), else by walking (sound,
-        // spelling, look). Among spaces counting equally, one that draws a line leads.
+        // The journey travels the way of the space counting most, with that way's settings: by the
+        // line it draws when that space follows one and has coordinates (meaning, characters), else
+        // by walking (sound, spelling, look). Among spaces counting equally, one that draws a line
+        // leads. A journey whose line cannot be drawn walks too: as its leading space walks, if
+        // one of the spaces counting most does, or with a walk's own settings.
         float heaviest = spaces.Max(s => s.Weight);
-        var drawsTheLine = spaces
-            .Where(s => s.Weight == heaviest && s.ModeInForce == TravelMode.Gradient && s.Space is ICoordinateSpace)
-            .FirstOrDefault();
+        var leading = spaces.Where(s => s.Weight == heaviest).ToArray();
+        var drawsTheLine = leading.FirstOrDefault(s => s.ModeInForce is Gradient && s.Space is ICoordinateSpace);
         _coordinateSpace = drawsTheLine?.Space as ICoordinateSpace;
+        _gradient = drawsTheLine?.ModeInForce as Gradient;
+        _walk = leading.Select(s => s.ModeInForce).OfType<Walk>().FirstOrDefault() ?? new Walk();
         _gradientSteps = drawsTheLine?.MaxStepsInForce ?? 0;
         _walkSteps = spaces.Max(s => s.MaxStepsInForce);
     }
 
     /// <summary>A navigator over a single space, with that space's own settings.</summary>
-    public Navigator(ISpace space, NavigatorOptions? options = null, Profanity? avoid = null)
-        : this(new[] { new SpaceOptions(space) }, options, avoid) { }
+    public Navigator(ISpace space, Profanity? avoid = null)
+        : this(new[] { new SpaceOptions(space) }, avoid) { }
 
     /// <summary>The granularity of the space(s) this navigator moves through.</summary>
     public Granularity Granularity { get; }
@@ -99,20 +103,20 @@ public sealed class Navigator
 
     // A step measured once for its three uses: the mixed distance; the step against each space's
     // own scale, mixed the same way (what the step costs); and whether it is smaller than some
-    // space's MinStep (then it is no step).
-    private (float Distance, float Scaled, bool TooSmall) Measure(string from, string to)
+    // space's MinGap (then it is no step).
+    private (float Distance, float Scaled, bool TooClose) Measure(string from, string to)
     {
         float distance = 0f, scaled = 0f;
-        bool tooSmall = false;
+        bool tooClose = false;
         for (int i = 0; i < _spaces.Count; i++)
         {
             var entry = _spaces[i];
             float d = entry.Space.Distance(from, to);
             distance += entry.Weight * d;
             scaled += entry.Weight * d / _scales[i];
-            if (entry.Weight > 0f && d < _minSteps[i]) tooSmall = true;
+            if (entry.Weight > 0f && d < _minGaps[i]) tooClose = true;
         }
-        return (distance / _totalSpaceWeight, scaled / _totalSpaceWeight, tooSmall);
+        return (distance / _totalSpaceWeight, scaled / _totalSpaceWeight, tooClose);
     }
 
     /// <summary>
@@ -144,7 +148,7 @@ public sealed class Navigator
     /// Travels a single leg from <paramref name="from"/> toward <paramref name="goal"/>, the way the
     /// space counting most travels (<see cref="SpaceOptions.Mode"/>). Gradient handles targeted legs whose endpoints have
     /// coordinates; everything else (endpoints without coordinates, an open-ended <see cref="Open"/>)
-    /// walks: it explores the <see cref="NavigatorOptions.PathsExplored"/> most promising
+    /// walks: it explores the <see cref="Walk.PathsExplored"/> most promising
     /// partial paths side by side, so it can back out of dead ends (docs/DESIGN.md §3, §8).
     /// </summary>
     public IReadOnlyList<string> TravelLeg(string from, IGoal goal) => TravelLeg(from, goal, exclude: null);
@@ -172,12 +176,12 @@ public sealed class Navigator
             return new[] { from };
 
         // What a candidate is to the goal, worked out once a leg: several paths propose the same words.
-        var known = new Dictionary<string, (bool Arrives, float Remaining, bool GoalsPoint, bool Avoided, float Penalty)>(StringComparer.Ordinal);
-        (bool Arrives, float Remaining, bool GoalsPoint, bool Avoided, float Penalty) About(string candidate)
+        var known = new Dictionary<string, (bool Arrives, float Remaining, bool NearTheGoal, bool Avoided, float Penalty)>(StringComparer.Ordinal);
+        (bool Arrives, float Remaining, bool NearTheGoal, bool Avoided, float Penalty) About(string candidate)
         {
             if (!known.TryGetValue(candidate, out var about))
                 known[candidate] = about = (goal.IsReached(candidate, Distance), goal.Remaining(candidate, Distance),
-                    goal.Target is { } goalWord && SamePoint(candidate, goalWord), Avoided(candidate), AffinityPenalty(candidate));
+                    goal.Target is { } goalWord && TooClose(candidate, goalWord), Avoided(candidate), AffinityPenalty(candidate));
             return about;
         }
 
@@ -200,16 +204,16 @@ public sealed class Navigator
                     if (OnPath(node, candidate))
                         continue;
 
-                    var (arrives, remaining, goalsPoint, avoided, penalty) = About(candidate);
+                    var (arrives, remaining, nearTheGoal, avoided, penalty) = About(candidate);
 
                     // A word to avoid is never passed on the way (the goal itself excepted).
                     if (avoided && !arrives)
                         continue;
 
-                    // A journey never passes the same point twice: a word closer than a space's
-                    // MinStep to a word it has passed, or to where it is going, is that point again —
-                    // whatever its language (pacifist … pacifista; caballo → horse).
-                    if (!arrives && (goalsPoint || PassedAlready(node, candidate)))
+                    // No two elements of a journey closer than a space's MinGap: not one it has
+                    // passed, nor where it is going — whatever their language (pacifist …
+                    // pacifista; caballo → horse).
+                    if (!arrives && (nearTheGoal || PassedTooClose(node, candidate)))
                         continue;
 
                     // A route never revisits earlier legs' words (the goal itself excepted).
@@ -217,15 +221,15 @@ public sealed class Navigator
                         continue;
 
                     // Drift gate: reject steps that move too far away from the goal (docs/DESIGN.md §3).
-                    if (remaining > node.Remaining + _options.Drift)
+                    if (remaining > node.Remaining + _walk.Drift)
                         continue;
 
-                    var (d, scaled, tooSmall) = Measure(node.Head, candidate);
+                    var (d, scaled, tooClose) = Measure(node.Head, candidate);
 
-                    // A step smaller than some space allows (a near-duplicate in meaning: cat → cats)
-                    // is no step, so each waypoint is distinct — unless the candidate is the goal
-                    // itself. A step that does not move at all (homophones: rain → reign) is never one.
-                    if ((tooSmall || d <= 0f) && !arrives)
+                    // A step smaller than some space's MinGap (a near-duplicate in meaning: cat →
+                    // cats) is no step, so each waypoint is distinct — unless the candidate is the
+                    // goal itself. A step that does not move at all (homophones: rain → reign) is never one.
+                    if ((tooClose || d <= 0f) && !arrives)
                         continue;
 
                     steps.Add((candidate, arrives, remaining, scaled, penalty));
@@ -242,7 +246,7 @@ public sealed class Navigator
                     float g = node.G + scaled * scaled + (penalty - bestPenalty);
 
                     // Reaching the goal's point is arriving: at the goal's own word, not at a
-                    // translation of it (lleno for cheio is the same point — the journey ends on cheio).
+                    // translation of it (lleno for cheio is at distance 0 — the journey ends on cheio).
                     var next = new Node(node, arrives && goal.Target is { } goalWordItself ? goalWordItself : candidate, g, remaining);
 
                     if (arrives)
@@ -277,8 +281,8 @@ public sealed class Navigator
 
             // Keep the most promising paths: lowest (cost so far + remaining distance to goal).
             successors.Sort((a, b) => (a.G + a.Remaining).CompareTo(b.G + b.Remaining));
-            explored = successors.Count > _options.PathsExplored
-                ? successors.GetRange(0, _options.PathsExplored)
+            explored = successors.Count > _walk.PathsExplored
+                ? successors.GetRange(0, _walk.PathsExplored)
                 : successors;
         }
 
@@ -298,21 +302,21 @@ public sealed class Navigator
     private bool Avoided(string word)
         => _avoid is not null && _avoid.Holds(word) && _avoid.IsProfane(word, LanguagesOf(word));
 
-    // Whether two words are the same point: closer than some space's MinStep — a word and its
-    // translation (perro, dog), whatever their languages. Only spaces with a MinStep can say so.
-    private bool SamePoint(string a, string b)
+    // Whether two elements are closer than some space's MinGap — a word and its translation
+    // (perro, dog), whatever their languages. Only spaces with a MinGap can say so.
+    private bool TooClose(string a, string b)
     {
         for (int i = 0; i < _spaces.Count; i++)
-            if (_spaces[i].Weight > 0f && _minSteps[i] > 0f && _spaces[i].Space.Distance(a, b) < _minSteps[i])
+            if (_spaces[i].Weight > 0f && _minGaps[i] > 0f && _spaces[i].Space.Distance(a, b) < _minGaps[i])
                 return true;
         return false;
     }
 
-    // Whether a candidate is a point the path has already passed.
-    private bool PassedAlready(Node node, string candidate)
+    // Whether a candidate is too close to an element the path has already passed.
+    private bool PassedTooClose(Node node, string candidate)
     {
         for (Node? n = node; n is not null; n = n.Parent)
-            if (SamePoint(n.Head, candidate)) return true;
+            if (TooClose(n.Head, candidate)) return true;
         return false;
     }
 
@@ -399,7 +403,7 @@ public sealed class Navigator
             // Words that cannot be waypoints never take a place in the pool: the start or the goal
             // again (matin, Abend on a morning → evening line, with all languages loaded, would
             // fill every segment), a word an earlier leg passed, or a word to avoid.
-            if ((exclude is not null && exclude.Contains(word)) || SamePoint(word, from) || SamePoint(word, to) || Avoided(word)) continue;
+            if ((exclude is not null && exclude.Contains(word)) || TooClose(word, from) || TooClose(word, to) || Avoided(word)) continue;
 
             pool ??= pools[bin] = new List<(string, float)>(PoolSize + 1);
             int at = pool.Count;
@@ -413,7 +417,7 @@ public sealed class Navigator
         // for the smoothness optimisation and the affinities to choose among). Affinity
         // penalties are made RELATIVE within each segment (minus the segment's best), so they
         // steer which candidate wins a segment without taxing the decision to include one.
-        float drift = Math.Max(0f, _options.Drift);
+        float drift = Math.Max(0f, _gradient!.Drift);
         var stages = new List<List<(string Word, float Affinity)>>(bins);
         foreach (var pool in pools)
         {
@@ -483,8 +487,8 @@ public sealed class Navigator
                 var (word, affinity) = stage[c];
 
                 // Enter directly from the start — leaving the start is free...
-                var (dFrom, _, startTooSmall) = Measure(from, word);
-                bool canStart = !startTooSmall;
+                var (dFrom, _, startTooClose) = Measure(from, word);
+                bool canStart = !startTooClose;
                 float best = canStart ? dFrom + affinity : float.PositiveInfinity;
                 int bestCount = canStart ? 1 : 0, bestS = -1, bestC = -1;
 
@@ -496,8 +500,8 @@ public sealed class Navigator
                     {
                         if (float.IsPositiveInfinity(pCost[pc])) continue;
                         if (remaining[s][c] >= remaining[ps][pc]) continue; // no ground given back
-                        var (d, _, tooSmall) = Measure(stages[ps][pc].Word, word);
-                        if (tooSmall) continue; // the same point — not a distinct waypoint
+                        var (d, _, tooClose) = Measure(stages[ps][pc].Word, word);
+                        if (tooClose) continue; // closer than the MinGap — not a distinct waypoint
                         float total = pCost[pc] + d + affinity;
                         int totalCount = count[ps][pc] + 1;
                         if (totalCount > bestCount ||
@@ -540,11 +544,11 @@ public sealed class Navigator
         }
         chain.Reverse();
 
-        // Never the same point twice: a waypoint at the point of an earlier one is dropped
+        // No two waypoints closer than the MinGap: one too close to an earlier one is dropped
         // (pacifist → nonviolent → pacifista keeps pacifist and nonviolent).
         var path = new List<string>(chain.Count + 2) { from };
         foreach (var word in chain)
-            if (!path.Skip(1).Any(earlier => SamePoint(earlier, word)))
+            if (!path.Skip(1).Any(earlier => TooClose(earlier, word)))
                 path.Add(word);
         path.Add(to);
         return path;
@@ -569,8 +573,8 @@ public sealed class Navigator
     {
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (target is not null) candidates.Add(target);
-        foreach (var entry in _spaces)
-            foreach (var candidate in entry.Space.Propose(head, entry.CandidatesPerStepInForce))
+        for (int i = 0; i < _spaces.Count; i++)
+            foreach (var candidate in _spaces[i].Space.Propose(head, _offered[i]))
                 candidates.Add(candidate);
         return candidates;
     }

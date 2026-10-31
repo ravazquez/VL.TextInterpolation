@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Spaces;
 /// A space whose elements also have coordinates — an actual position for every element, not just
 /// pairwise distances (docs/DESIGN.md §2). Semantic places words by their embedding vectors;
 /// Phonetic by its weight-scaled feature vectors. Coordinates are what enable
-/// <see cref="TravelMode.Gradient"/>: the navigator can draw the straight line from A to B
+/// <see cref="Navigation.Gradient"/>: the navigator can draw the straight line from A to B
 /// through the space and pick the elements that lie along it.
 /// </summary>
 public interface ICoordinateSpace : ISpace

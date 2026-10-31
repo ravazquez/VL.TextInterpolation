@@ -5,15 +5,15 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// TravelMode.Gradient (docs/DESIGN.md §6): the navigator draws the straight line between A and B
+/// A Gradient (docs/DESIGN.md §6): the navigator draws the straight line between A and B
 /// through an ICoordinateSpace's coordinates, projects every element onto it, and picks one
 /// element per segment — so waypoints are ordered by true progress and span the whole journey.
 /// </summary>
 public class GradientTravelTests
 {
 
-    // The arc's words sit closer together than meaning's default MinStep, so it allows any step.
-    private static SpaceOptions[] Arc() => new[] { new SpaceOptions(ArcSpace(), MinStep: 0f) };
+    // The arc's words sit closer together than meaning's default MinGap, so it allows any step.
+    private static SpaceOptions[] Arc() => new[] { new SpaceOptions(ArcSpace(), MinGap: 0f) };
 
     // Words on the unit arc from "start" (1,0) to "end" (0,1), plus an off-path distractor.
     private static Semantic ArcSpace()
@@ -62,8 +62,8 @@ public class GradientTravelTests
         // Spelling has no coordinates: asking for a gradient there gives the walk.
         var spelling = RealData.Orthographic("en");
         Assert.Equal(
-            new Navigator(new[] { new SpaceOptions(spelling, Mode: TravelMode.Walk) }).Travel(Route.Between("cat", "dog")),
-            new Navigator(new[] { new SpaceOptions(spelling, Mode: TravelMode.Gradient) }).Travel(Route.Between("cat", "dog")));
+            new Navigator(new[] { new SpaceOptions(spelling, Mode: new Walk()) }).Travel(Route.Between("cat", "dog")),
+            new Navigator(new[] { new SpaceOptions(spelling, Mode: new Gradient()) }).Travel(Route.Between("cat", "dog")));
     }
 
     [Fact]
@@ -92,10 +92,10 @@ public class GradientTravelTests
     }
 
     [Fact]
-    public void MinStep_skips_waypoints_too_close_to_the_previous_one()
+    public void MinGap_skips_waypoints_too_close_to_the_previous_one()
     {
-        // "early" sits very near "start"; a large-enough MinStep should skip it.
-        var nav = new Navigator(new[] { new SpaceOptions(ArcSpace(), MinStep: 0.1f) });
+        // "early" sits very near "start"; a large-enough MinGap should skip it.
+        var nav = new Navigator(new[] { new SpaceOptions(ArcSpace(), MinGap: 0.1f) });
 
         var path = nav.Travel(Route.Between("start", "end"));
 

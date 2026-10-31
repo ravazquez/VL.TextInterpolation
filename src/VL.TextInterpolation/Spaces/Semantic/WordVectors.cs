@@ -109,8 +109,8 @@ internal sealed class WordVectors
     public bool Contains(string word) => _index.ContainsKey(word);
 
     /// <summary>
-    /// Cosine distance: 0 = identical direction, 0.5 ≈ unrelated, 1 = opposite — and 0 for words
-    /// at the same point: translations of one another (perro, chien and dog). Returns 1 if either
+    /// Cosine distance: 0 = identical direction, 0.5 ≈ unrelated, 1 = opposite — and 0 for
+    /// translations of one another (perro, chien and dog share one point). Returns 1 if either
     /// word has no vector (a space is unavailable for words it lacks data on — docs/DESIGN.md §11).
     /// </summary>
     public float Distance(string a, string b)

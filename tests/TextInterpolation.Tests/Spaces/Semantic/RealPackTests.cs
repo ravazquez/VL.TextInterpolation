@@ -26,12 +26,12 @@ public class RealPackTests
         foreach (var probe in new[] { "gift", "casa", "come", "night" })
             Assert.Equal(forward.Propose(probe, 8), reversed.Propose(probe, 8));
 
-        foreach (var mode in new[] { TravelMode.Gradient, TravelMode.Walk })
+        foreach (var mode in new TravelMode[] { new Gradient(), new Walk() })
         {
             foreach (var (from, to) in new[] { ("gift", "poison"), ("casa", "house"), ("night", "love") })
                 Assert.Equal(
-                    new Navigator(new[] { new SpaceOptions(forward, Mode: mode, MinStep: 0.15f) }).Travel(Route.Between(from, to)),
-                    new Navigator(new[] { new SpaceOptions(reversed, Mode: mode, MinStep: 0.15f) }).Travel(Route.Between(from, to)));
+                    new Navigator(new[] { new SpaceOptions(forward, Mode: mode, MinGap: 0.15f) }).Travel(Route.Between(from, to)),
+                    new Navigator(new[] { new SpaceOptions(reversed, Mode: mode, MinGap: 0.15f) }).Travel(Route.Between(from, to)));
         }
     }
 
@@ -75,7 +75,7 @@ public class RealPackTests
         Assert.Equal(english.Distance("gift", "present"), englishAndGerman.Distance("gift", "present"));
 
         // A journey from gift to poison runs along the German reading, through German words.
-        var path = new Navigator(new[] { new SpaceOptions(englishAndGerman, Mode: TravelMode.Gradient) })
+        var path = new Navigator(new[] { new SpaceOptions(englishAndGerman, Mode: new Gradient()) })
             .Travel(Route.Between("gift", "poison"));
         Assert.Contains(path.Skip(1).SkipLast(1), w => englishAndGerman.LanguagesOf(w).Contains("de"));
     }
@@ -86,7 +86,7 @@ public class RealPackTests
     public void Close_pairs_journey_and_every_journey_approaches_monotonically()
     {
         var space = RealData.LoadSemantic("en");
-        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0.15f, MaxSteps: 8, Mode: TravelMode.Gradient) });
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinGap: 0.15f, MaxSteps: 8, Mode: new Gradient()) });
 
         // Close pairs (king~queen is 0.08 apart) must still be journeys, not a single jump.
         foreach (var (a, b) in new[] { ("king", "queen"), ("cat", "dog"), ("day", "night") })
@@ -128,7 +128,7 @@ public class RealPackTests
     public void English_gradient_journeys_are_structurally_sound()
     {
         var space = RealData.LoadSemantic("en");
-        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0.15f, Mode: TravelMode.Gradient) });
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinGap: 0.15f, Mode: new Gradient()) });
 
         foreach (var (a, b) in new[] { ("cat", "dog"), ("day", "night"), ("water", "fire") })
         {
@@ -142,7 +142,7 @@ public class RealPackTests
             // Every waypoint is a usable word (letters only, no compounds/junk)…
             Assert.All(path, w => Assert.True(w.Length > 1 && w.All(char.IsLetter), $"junk word '{w}' in {a}→{b}"));
 
-            // …and each step is a genuinely distinct concept (MinStep honoured).
+            // …and each step is a genuinely distinct concept (MinGap honoured).
             for (int i = 1; i < path.Count - 1; i++)
                 Assert.True(space.Distance(path[i - 1], path[i]) >= 0.15f - 1e-3f,
                     $"near-duplicate step {path[i - 1]} → {path[i]} in {a}→{b}");
@@ -153,7 +153,7 @@ public class RealPackTests
     public void Journeys_bridge_across_languages()
     {
         var space = RealData.LoadSemantic(RealData.Languages);
-        var nav = new Navigator(new[] { new SpaceOptions(space, MinStep: 0.15f, MaxSteps: 24, Mode: TravelMode.Gradient) });
+        var nav = new Navigator(new[] { new SpaceOptions(space, MinGap: 0.15f, MaxSteps: 24, Mode: new Gradient()) });
 
         // Journeys between different-language endpoints must produce real bridges…
         foreach (var (a, b) in new[] { ("hund", "gatto"), ("agua", "feuer"), ("собака", "cachorro") })

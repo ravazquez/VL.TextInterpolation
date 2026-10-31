@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// Each space in a mix carries its own settings (docs/DESIGN.md §3, §6): how a journey led by it
-/// travels (Mode), its smallest step (MinStep) and how many steps a journey through it takes, its
+/// travels (Mode), its smallest step (MinGap) and how many steps a journey through it takes, its
 /// pace (MaxSteps) — left empty, the
 /// space's own defaults apply, so every space behaves well without tuning. Real data.
 /// </summary>
@@ -26,8 +26,8 @@ public class SpaceOptionsTests
     {
         var meaning = RealData.LoadSemantic("en");
         var byDefault = new Navigator(meaning).Travel(Route.Between("light", "dark"));
-        var gradient = new Navigator(new[] { new SpaceOptions(meaning, Mode: TravelMode.Gradient) }).Travel(Route.Between("light", "dark"));
-        var walk = new Navigator(new[] { new SpaceOptions(meaning, Mode: TravelMode.Walk) }).Travel(Route.Between("light", "dark"));
+        var gradient = new Navigator(new[] { new SpaceOptions(meaning, Mode: new Gradient()) }).Travel(Route.Between("light", "dark"));
+        var walk = new Navigator(new[] { new SpaceOptions(meaning, Mode: new Walk()) }).Travel(Route.Between("light", "dark"));
 
         Assert.Equal(gradient, byDefault);
         Assert.True(byDefault.Count > walk.Count,
@@ -41,18 +41,12 @@ public class SpaceOptionsTests
         // 48 of them a step let it find ladders where 24 leave it to jump at the end
         // (laugh → raff → cry at 24; laugh → lass → class → crass → cry at 48).
         var sound = RealData.LoadPhonetic("en");
-        int differFrom24 = 0;
         foreach (var (from, to) in new[] { ("wet", "dry"), ("laugh", "cry"), ("seed", "tree") })
-        {
-            var byDefault = new Navigator(sound).Travel(Route.Between(from, to));
-            var spelledOut = new Navigator(new[] { new SpaceOptions(sound, Mode: TravelMode.Walk, CandidatesPerStep: 48) })
-                .Travel(Route.Between(from, to));
-            var at24 = new Navigator(new[] { new SpaceOptions(sound, Mode: TravelMode.Walk, CandidatesPerStep: 24) })
-                .Travel(Route.Between(from, to));
-            Assert.Equal(spelledOut, byDefault);
-            if (!at24.SequenceEqual(byDefault)) differFrom24++;
-        }
-        Assert.True(differFrom24 > 0, "the default should offer more neighbors than 24");
+            Assert.Equal(
+                new Navigator(new[] { new SpaceOptions(sound, Mode: new Walk()) }).Travel(Route.Between(from, to)),
+                new Navigator(sound).Travel(Route.Between(from, to)));
+        Assert.Equal(48, new SpaceOptions(sound).CandidatesPerStep);
+        Assert.Equal(24, new SpaceOptions(RealData.Orthographic("en")).CandidatesPerStep);
     }
 
     [Fact]
@@ -70,19 +64,19 @@ public class SpaceOptionsTests
         foreach (var (from, to) in new[] { ("war", "peace"), ("light", "dark") })
         {
             // Led by meaning, the mix follows meaning's way; led by sound, it walks whatever meaning's.
-            Assert.NotEqual(Mix(0.7f, TravelMode.Walk).Travel(Route.Between(from, to)), Mix(0.7f, TravelMode.Gradient).Travel(Route.Between(from, to)));
-            Assert.Equal(Mix(0.3f, TravelMode.Walk).Travel(Route.Between(from, to)), Mix(0.3f, TravelMode.Gradient).Travel(Route.Between(from, to)));
+            Assert.NotEqual(Mix(0.7f, new Walk()).Travel(Route.Between(from, to)), Mix(0.7f, new Gradient()).Travel(Route.Between(from, to)));
+            Assert.Equal(Mix(0.3f, new Walk()).Travel(Route.Between(from, to)), Mix(0.3f, new Gradient()).Travel(Route.Between(from, to)));
         }
     }
 
     [Fact]
     public void In_a_mix_no_step_is_smaller_than_meaning_allows()
     {
-        // Meaning's own MinStep (0.12) keeps near-duplicates (cat → cats) out of a mix with spelling,
-        // whose own MinStep allows any step: every step but the arrival moves at least 0.12 in meaning.
+        // Meaning's own MinGap (0.12) keeps near-duplicates (cat → cats) out of a mix with spelling,
+        // whose own MinGap allows any step: every step but the arrival moves at least 0.12 in meaning.
         var meaning = RealData.LoadSemantic("en");
         var spelling = RealData.Orthographic("en");
-        var mix = new Navigator(new[] { new SpaceOptions(meaning, 0.5f), new SpaceOptions(spelling, 0.5f, Mode: TravelMode.Walk) });
+        var mix = new Navigator(new[] { new SpaceOptions(meaning, 0.5f), new SpaceOptions(spelling, 0.5f, Mode: new Walk()) });
 
         foreach (var (from, to) in new[] { ("cat", "dog"), ("rain", "snow"), ("cold", "warm"), ("house", "home") })
         {
@@ -98,7 +92,7 @@ public class SpaceOptionsTests
     {
         var meaning = RealData.LoadSemantic("en");
         var leftEmpty = new Navigator(new[] { new SpaceOptions(meaning) }).Travel(Route.Between("war", "peace"));
-        var spelledOut = new Navigator(new[] { new SpaceOptions(meaning, 1f, MinStep: 0.12f, MaxSteps: 13) })
+        var spelledOut = new Navigator(new[] { new SpaceOptions(meaning, 1f, MinGap: 0.12f, MaxSteps: 13) })
             .Travel(Route.Between("war", "peace"));
         Assert.Equal(spelledOut, leftEmpty);
     }

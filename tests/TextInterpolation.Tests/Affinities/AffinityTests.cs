@@ -33,8 +33,7 @@ public class AffinityTests
         new[] { new SpaceOptions(ForkSpace(), 1f, Mode: mode, Affinities: new[] { new WeightedAffinity(new Length(value), 1f) }) });
 
     [Theory]
-    [InlineData(TravelMode.Walk)]
-    [InlineData(TravelMode.Gradient)]
+    [MemberData(nameof(Modes.Both), MemberType = typeof(Modes))]
     public void A_short_length_breaks_the_tie_toward_the_shorter_word(TravelMode mode)
     {
         var path = WithLength(2, mode).Travel(Route.Between("start", "goal"));
@@ -44,8 +43,7 @@ public class AffinityTests
     }
 
     [Theory]
-    [InlineData(TravelMode.Walk)]
-    [InlineData(TravelMode.Gradient)]
+    [MemberData(nameof(Modes.Both), MemberType = typeof(Modes))]
     public void A_long_length_breaks_the_tie_toward_the_longer_word(TravelMode mode)
     {
         var path = WithLength(10, mode).Travel(Route.Between("start", "goal"));
@@ -59,7 +57,7 @@ public class AffinityTests
     {
         // With weight 0 the penalty is multiplied away — the affinity must not influence scores.
         var nav = new Navigator(
-            new[] { new SpaceOptions(ForkSpace(), 1f, Mode: TravelMode.Walk, Affinities: new[] { new WeightedAffinity(new Length(2), 0f) }) });
+            new[] { new SpaceOptions(ForkSpace(), 1f, Mode: new Walk(), Affinities: new[] { new WeightedAffinity(new Length(2), 0f) }) });
 
         var path = nav.Travel(Route.Between("start", "goal"));
 
@@ -102,8 +100,7 @@ public class AffinityTests
     }
 
     [Theory]
-    [InlineData(TravelMode.Walk)]
-    [InlineData(TravelMode.Gradient)]
+    [MemberData(nameof(Modes.Both), MemberType = typeof(Modes))]
     public void Rarity_zero_picks_the_everyday_fork(TravelMode mode)
     {
         var nav = new Navigator(
@@ -115,8 +112,7 @@ public class AffinityTests
     }
 
     [Theory]
-    [InlineData(TravelMode.Walk)]
-    [InlineData(TravelMode.Gradient)]
+    [MemberData(nameof(Modes.Both), MemberType = typeof(Modes))]
     public void Rarity_one_picks_the_rare_fork(TravelMode mode)
     {
         var nav = new Navigator(
@@ -198,11 +194,16 @@ public class AffinityTests
         return new Semantic(v, buildIndex: false);
     }
 
+    public static TheoryData<TravelMode, string, string, string> LanguageForks => new()
+    {
+        { new Walk(), "es", "medio", "middle" },
+        { new Walk(), "en", "middle", "medio" },
+        { new Gradient(), "es", "medio", "middle" },
+        { new Gradient(), "en", "middle", "medio" },
+    };
+
     [Theory]
-    [InlineData(TravelMode.Walk, "es", "medio", "middle")]
-    [InlineData(TravelMode.Walk, "en", "middle", "medio")]
-    [InlineData(TravelMode.Gradient, "es", "medio", "middle")]
-    [InlineData(TravelMode.Gradient, "en", "middle", "medio")]
+    [MemberData(nameof(LanguageForks))]
     public void Language_picks_the_fork_in_the_preferred_language(TravelMode mode, string language, string chosen, string avoided)
     {
         var nav = new Navigator(
