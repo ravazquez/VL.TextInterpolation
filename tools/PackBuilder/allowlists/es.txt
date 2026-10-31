@@ -1,4 +1,11 @@
 # Spanish allowlist — words kept in the Spanish packs whatever the dictionary and
-# capitalization checks say (PackBuilder --allowlists). One word per line.
+# capitalization checks say, and never profane (PackBuilder --allowlists). One word per line.
 
-# (none yet)
+# everyday words whose first dictionary sense is tagged vulgar or offensive: finished, bags,
+# to give birth, silly, to put (to him), an asylum
+acabada
+bolsas
+parir
+tonto
+ponerle
+manicomio

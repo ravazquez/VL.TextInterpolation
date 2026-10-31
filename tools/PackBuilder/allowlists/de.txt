@@ -1,4 +1,5 @@
 # German allowlist — words kept in the German packs whatever the dictionary and
-# capitalization checks say (PackBuilder --allowlists). One word per line.
+# capitalization checks say, and never profane (PackBuilder --allowlists). One word per line.
 
-# (none yet)
+# an everyday word whose first dictionary sense is tagged offensive: indecent
+anstößig

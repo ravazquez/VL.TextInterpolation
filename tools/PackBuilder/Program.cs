@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using VL.TextInterpolation.Affinities;
+using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
 
 // PackBuilder — the preprocessing pipeline (docs/DESIGN.md §11, §13; docs/DATA.md). Builds, per
@@ -12,6 +13,8 @@ using VL.TextInterpolation.Spaces;
 //   • rarity: each language's whole frequency list as a ranking for the Rarity affinity, most
 //     common first (cleaned and blocklisted, but not cut or lemma-filtered) → {lang}.txt
 //     (word<TAB>lang)
+//   • profanity: the vocabulary's vulgar words and slurs, from the English Wiktionary edition's
+//     tags, for a navigator to avoid → {lang}.txt (word<TAB>lang)
 // Languages are an unordered selection: nothing about one language depends on another or on
 // the order given. Nothing is written unless every requested output has data for every language.
 //
@@ -28,7 +31,8 @@ using VL.TextInterpolation.Spaces;
 //     --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,es=src/Data/sources/ipa-dict/es_ES.txt,fr=src/Data/sources/ipa-dict/fr_FR.txt \
 //     --wikipron it=src/Data/sources/wikipron/ita_latn_broad.tsv,ru=src/Data/sources/wikipron/rus_cyrl_narrow.tsv,pt=src/Data/sources/wikipron/por_latn_bz_broad.tsv \
 //     --phonetic-out src/Data/processed/phonetic/{lang}.txt \
-//     --rarity-out src/Data/processed/rarity/{lang}.txt
+//     --rarity-out src/Data/processed/rarity/{lang}.txt \
+//     --profanity-out src/Data/processed/profanity/{lang}.txt
 //
 // The dictionary check (optional, recommended): --wiktionary <edition>=<file>,..., e.g.
 //   --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,de=src/Data/sources/wiktionary/de/raw-wiktextract-data.jsonl.gz,...
@@ -42,9 +46,9 @@ using VL.TextInterpolation.Spaces;
 //   wordlists/<lang>_50k.txt         frequency-ranked "word count" lines (hermitdave/FrequencyWords)
 //   lemmas/lemmatization-<lang>.txt  "lemma<TAB>form" lines (michmech/lemmatization-lists)
 //   blocklists/<lang>.txt            one vetoed word per line, # comments (ours, committed)
-//   allowlists/<lang>.txt            one word per line kept whatever the checks say, # comments (ours, committed)
+//   allowlists/<lang>.txt            one word per line kept whatever the checks say and never profane, # comments (ours, committed)
 
-string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "allowlists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out", "rarity-out", "wiktionary", "capitalization" };
+string[] knownFlags = { "langs", "wordlists", "lemmas", "blocklists", "allowlists", "top", "numberbatch", "semantic-out", "ipa-dict", "wikipron", "phonetic-out", "rarity-out", "profanity-out", "wiktionary", "capitalization" };
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
@@ -53,7 +57,7 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 }
 
 Dictionary<string, string> args_;
-string? numberbatch, semanticOut, phoneticOut, rarityOut;
+string? numberbatch, semanticOut, phoneticOut, rarityOut, profanityOut;
 string[] langs;
 string? wordlistDir, lemmaDir, blocklistDir, allowlistDir;
 var wiktionaryEditions = new List<(string Edition, string Path)>();
@@ -69,6 +73,7 @@ try
     semanticOut = Get("semantic-out");
     phoneticOut = Get("phonetic-out");
     rarityOut = Get("rarity-out");
+    profanityOut = Get("profanity-out");
     wordlistDir = Get("wordlists");
     lemmaDir = Get("lemmas");
     blocklistDir = Get("blocklists");
@@ -90,8 +95,10 @@ try
         throw new ArgumentException("--langs must name at least one language (e.g. --langs en,es)");
     if ((numberbatch is null) != (semanticOut is null))
         throw new ArgumentException("--numberbatch and --semantic-out go together: the semantic stage needs both");
-    if (semanticOut is null && phoneticOut is null && rarityOut is null)
-        throw new ArgumentException("nothing to build: give --numberbatch/--semantic-out (semantic packs), --phonetic-out (phonetic packs) and/or --rarity-out (rarity packs)");
+    if (semanticOut is null && phoneticOut is null && rarityOut is null && profanityOut is null)
+        throw new ArgumentException("nothing to build: give --numberbatch/--semantic-out (semantic packs), --phonetic-out (phonetic packs), --rarity-out (rarity packs) and/or --profanity-out (profanity packs)");
+    if (profanityOut is not null && langs.Length > 1 && !profanityOut.Contains("{lang}"))
+        throw new ArgumentException("--profanity-out must contain {lang} when building several languages — one pack per language (e.g. .../{lang}.txt)");
     if (rarityOut is not null && Get("wordlists") is null)
         throw new ArgumentException("--rarity-out ranks words from the frequency lists: give --wordlists too");
     if (rarityOut is not null && langs.Length > 1 && !rarityOut.Contains("{lang}"))
@@ -128,6 +135,8 @@ try
             throw new ArgumentException($"--capitalization file not found for '{lang}': {path}");
         capitalizationSources[lang] = path;
     }
+    if (profanityOut is not null && !wiktionaryEditions.Any(e => e.Edition == "en"))
+        throw new ArgumentException("--profanity-out reads the English Wiktionary edition's tags (vulgar, offensive, slur): give --wiktionary en=...");
     if (capitalizationSources.Count > 0 && wiktionaryEditions.Count == 0)
         throw new ArgumentException("--capitalization needs --wiktionary: the words Wiktionary lists capitalized (Christmas, English) are what keeps them from being taken for names");
     if (capitalizationSources.Count > 0 && wordlistDir is null)
@@ -187,11 +196,12 @@ Dictionary<string, HashSet<string>>? capitalizedWords = null;
 Dictionary<string, HashSet<string>>? ownMeaning = null; // words with a meaning of their own (rosa, souris), though also a form of another word
 Dictionary<string, HashSet<string>>? formsOnly = null;  // words the dictionary knows only as a form of another word (children, quererlo)
 IReadOnlyList<(string English, string Language, string Word)>? translations = null; // dog: perro, chien
+Dictionary<string, HashSet<string>>? profane = null;    // vulgar words and slurs (merde, cazzo)
 if (wiktionaryEditions.Count > 0)
 {
     Console.WriteLine($"reading the dictionary check from the Wiktionary editions [{string.Join(", ", wiktionaryEditions.Select(e => e.Edition))}] ...");
     var read = Wiktionary.ReadWords(wiktionaryEditions, langs, frequentWords);
-    (dictionary, capitalizedWords, ownMeaning, formsOnly, translations) = (read.Words, read.Capitalized, read.OwnMeaning, read.FormsOnly, read.Translations);
+    (dictionary, capitalizedWords, ownMeaning, formsOnly, translations, profane) = (read.Words, read.Capitalized, read.OwnMeaning, read.FormsOnly, read.Translations, read.Profane);
     Console.WriteLine($"  {string.Join(", ", langs.Select(l => $"{l}:{dictionary[l].Count:N0}"))} words in {sw.Elapsed.TotalSeconds:F0}s");
     var noWords = langs.Where(l => dictionary[l].Count == 0).ToArray();
     if (noWords.Length > 0)
@@ -444,6 +454,28 @@ if (rarityOut is not null)
     }
 }
 
+// 2c. Profanity: the vocabulary's vulgar words and slurs — those whose main sense, or every
+//     sense, the English edition tags vulgar, offensive or a slur — for a navigator to avoid. A
+//     word on the language's allowlist is never profane (Italian casino opens as "brothel", yet
+//     is an everyday word); a blocklisted word is in no pack anyway.
+Dictionary<string, List<string>>? profanity = null;
+if (profanityOut is not null)
+{
+    profanity = new(StringComparer.OrdinalIgnoreCase);
+    foreach (var lang in langs)
+    {
+        IEnumerable<string> words = vocabularies is not null && vocabularies.TryGetValue(lang, out var v) ? v : dictionary![lang];
+        var vetoed = blocklists.TryGetValue(lang, out var b) ? b : null;
+        var allowed = allowlists.TryGetValue(lang, out var a) ? a : null;
+        profanity[lang] = words.Select(w => w.ToLowerInvariant())
+            .Where(w => profane![lang].Contains(w) && (allowed is null || !allowed.Contains(w)) && (vetoed is null || !vetoed.Contains(w)))
+            .Distinct()
+            .OrderBy(w => w, StringComparer.Ordinal)
+            .ToList();
+        Console.WriteLine($"  [{lang}] profanity: {profanity[lang].Count:N0} words, e.g. {string.Join(", ", profanity[lang].Take(12))}");
+    }
+}
+
 // 3. Semantic: one pass over the Numberbatch source, every requested language's readings, each
 //    kept as a (spelling, language) pair — nothing resolves across languages.
 Dictionary<string, WordVectors>? perLanguage = null;
@@ -526,7 +558,7 @@ if (numberbatch is not null)
         Console.WriteLine("  translations: English is not among --langs, so no word can join the English word it translates");
 }
 
-// 4. Write: the requested packs (semantic, phonetic, rarity) for every language.
+// 4. Write: the requested packs (semantic, phonetic, rarity, profanity) for every language.
 foreach (var lang in langs)
 {
     if (perLanguage is not null)
@@ -542,6 +574,12 @@ foreach (var lang in langs)
         var path = rarityOut!.Replace("{lang}", lang);
         RarityPack.Save(path, lang, rankings[lang]);
         Console.WriteLine($"  [{lang}] saved {path} ({rankings[lang].Count:N0} words)");
+    }
+    if (profanity is not null)
+    {
+        var path = profanityOut!.Replace("{lang}", lang);
+        ProfanityPack.Save(path, lang, profanity[lang]);
+        Console.WriteLine($"  [{lang}] saved {path} ({profanity[lang].Count:N0} words)");
     }
     if (pronunciations is not null)
     {
@@ -596,8 +634,9 @@ static void PrintUsage()
 {
     Console.WriteLine("""
         PackBuilder — build each language's packs: a semantic pack (.sempack) from ConceptNet
-        Numberbatch, a phonetic pack (.txt) from ipa-dict / WikiPron and/or a rarity pack (.txt)
-        from the frequency lists, with one shared curation (docs/DATA.md).
+        Numberbatch, a phonetic pack (.txt) from ipa-dict / WikiPron, a rarity pack (.txt) from
+        the frequency lists and/or a profanity pack (.txt) from Wiktionary, with one shared
+        curation (docs/DATA.md).
 
         Usage:
           dotnet run --project tools/PackBuilder -c Release -- \
@@ -612,7 +651,8 @@ static void PrintUsage()
             --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,... \
             --wikipron it=...ita_latn_broad.tsv,ru=...rus_cyrl_narrow.tsv,pt=...por_latn_bz_broad.tsv \
             --phonetic-out src/Data/processed/phonetic/{lang}.txt \
-            --rarity-out src/Data/processed/rarity/{lang}.txt
+            --rarity-out src/Data/processed/rarity/{lang}.txt \
+            --profanity-out src/Data/processed/profanity/{lang}.txt
 
         Required:
           --langs <l1,l2,..>      languages to build (an unordered selection)
@@ -629,6 +669,12 @@ static void PrintUsage()
         Rarity packs (word rankings for the Rarity affinity, from --wordlists):
           --rarity-out <path>     pack path; must contain {lang} when building several languages
 
+        Profanity packs (vulgar words and slurs for a navigator to avoid; needs --wiktionary en=):
+          --profanity-out <path>  pack path; must contain {lang} when building several languages.
+                                A word is profane when the English edition tags its main sense,
+                                or every sense, vulgar, offensive or a slur; an allowlisted word
+                                never is
+
         Curation, shared by both outputs (per-language files; a missing one is reported):
           --wordlists <dir>     <lang>_50k.txt frequency lists (hermitdave/FrequencyWords);
                                 missing = keep ALL of that language's words
@@ -637,8 +683,8 @@ static void PrintUsage()
           --blocklists <dir>    <lang>.txt, one vetoed word per line (# comments) — vetoes
                                 apply to that language only
           --allowlists <dir>    <lang>.txt, one word per line (# comments) kept whatever the
-                                dictionary and capitalization checks say — for that language
-                                only; a word on both lists is an error
+                                dictionary and capitalization checks say, and never profane —
+                                for that language only; a word on both lists is an error
           --wiktionary <e=file,..>  Wiktionary extracts, edition=file (kaikki.org, .jsonl or
                                 .jsonl.gz): a word stays only if the English edition (en=) or
                                 the language's own edition lists it in that language as a real

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
 using Xunit;
 
@@ -6,7 +7,7 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// Tests run on the project's real data. Missing data is a FAILURE, never a skip — a green run
-/// must mean the real semantic, phonetic and rarity packs were actually exercised (docs/DATA.md).
+/// must mean the real semantic, phonetic, rarity and profanity packs were actually exercised (docs/DATA.md).
 /// </summary>
 internal static class RealData
 {
@@ -35,6 +36,16 @@ internal static class RealData
     public static string PhoneticPackPath(string lang) => Path.Combine(Processed, "phonetic", $"{lang}.txt");
 
     public static string RarityPackPath(string lang) => Path.Combine(Processed, "rarity", $"{lang}.txt");
+
+    public static string ProfanityPackPath(string lang) => Path.Combine(Processed, "profanity", $"{lang}.txt");
+
+    /// <summary>The profanity packs of exactly these languages, combined.</summary>
+    public static Profanity LoadProfanity(params string[] langs)
+    {
+        foreach (var lang in langs)
+            Require(File.Exists(ProfanityPackPath(lang)), $"{lang}.txt profanity pack not built");
+        return Profanity.Load(langs.Select(ProfanityPackPath).ToArray().Ps());
+    }
 
     private static readonly ConcurrentDictionary<string, Phonetic> SoundCache = new();
     private static readonly ConcurrentDictionary<string, Semantic> MeaningCache = new();

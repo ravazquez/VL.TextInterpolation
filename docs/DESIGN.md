@@ -60,6 +60,8 @@ path score = Σ step costs + remaining(head, goal)        // + per step, its aff
 - **Drift** — *permission to stray from the direct path.* Walk: how much a step may fail to progress toward the goal before rejection (0 = strict beeline, can dead-end; raise to escape valleys). Gradient: how far beyond the most on-line element a waypoint may sit (0 = strictest gradient; raise to let the mix pick near-the-line alternatives).
 - **PathsExplored** *(Walk)* — how many paths the walk explores side by side before committing (a beam search). 1 = greedy; 8 default; 32–64 for one important lerp.
 
+**Words to avoid** (the navigator's `Avoid`, a `Profanity` — each language's vulgar words and slurs, built from Wiktionary's tags; docs/DATA.md): a journey never passes one on the way, in any space or mix, line or walk — a walk never steps onto one, a line never takes one into a waypoint's pool — while it may still start or end on one. One list for the whole journey, not one per space: a word is profane whichever space proposes it (in a meaning + sound mix, sound could otherwise still bring *merda* in). A word is profane in its own language only (French *con*, not Spanish *con*, "with"), judged against the languages the mix knows the word in.
+
 **Each space's options** (`SpaceOptions` — one per space in the mix, so a space and its settings travel together and no list has to line up with another; a setting left empty is the space's own):
 
 - **Weight** — how much the space counts in the mix.

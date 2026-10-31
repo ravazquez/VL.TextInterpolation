@@ -1,6 +1,6 @@
 # External data
 
-The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
+The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`, `processed/profanity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
 
 ## The dictionary check (Wiktionary)
 
@@ -186,7 +186,7 @@ PackBuilder expects, per language (each optional — a missing one is reported);
 - `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*) **or its main Wiktionary entry gives it a meaning of its own** as a thing, quality or manner — Italian *rosa* (a rose; also a form of *rodere*, to gnaw), *triste*, *tardi*; French *souris* (a mouse; also "I smile"); Spanish *mojado* (wet). Not when the word's main entry is the form (*ran*, past of *run*, though a rare noun too), nor for a meaning that is only the act of doing what it inflects or one only its plural has (*dogs*, a greyhound race). With the dictionary check, words Wiktionary knows **only** as forms or other spellings of another word leave too, where the lemma list misses them: *children*, Spanish *quererlo* (*querer* with a pronoun attached).
 
 - `tools/PackBuilder/blocklists/<lang>.txt` — ours, committed: one vetoed word per line (`#` comments) — slurs, subtitle fragments, junk that real journeys surfaced. A veto applies **to that language only**: vetoing English *sotto* leaves Italian *sotto* ("under") alone.
-- `tools/PackBuilder/allowlists/<lang>.txt` — ours, committed: the opposite, one word per line (`#` comments) kept **whatever the dictionary and capitalization checks say** — real words the checks get wrong (Russian *рождество*, Christmas, is written capitalized in news, so it reads as a name). For that language only; a word on both lists is an error.
+- `tools/PackBuilder/allowlists/<lang>.txt` — ours, committed: the opposite, one word per line (`#` comments) kept **whatever the dictionary and capitalization checks say** — real words the checks get wrong (Russian *рождество*, Christmas, is written capitalized in news, so it reads as a name) — and never profane (Italian *casino* opens as "brothel"; see Profanity packs). For that language only; a word on both lists is an error.
 
 A missing wordlist keeps all of that language's words; a missing lemma list keeps inflected forms.
 
@@ -210,6 +210,37 @@ cut or lemma-filtered: a ranking has to rank inflected forms too, or *cats* woul
 rarest of words. At runtime, `Rarity.Load` takes a spread of rarity packs — one per language,
 combined symmetrically (a spelling ranked in several languages is judged by whichever rarity fits
 best) — and refuses raw frequency lists.
+
+## Profanity packs
+
+A navigator's **Avoid** keeps words off the way: a journey never passes one, though it may start
+or end on one. PackBuilder lists each language's vulgar words and slurs as a **profanity pack**,
+`processed/profanity/{lang}.txt` — one word per line, every line naming its language
+(`word<TAB>lang`). A vocabulary word is profane when the English Wiktionary edition tags its
+**main sense** (the main entry's first), or **every** sense, *vulgar*, *offensive* or *slur*:
+French *merde*, Italian *cazzo*, Spanish *follar*, German *scheiße* — but not English *cock* or
+*bitch*, whose main senses are a bird and a dog. *Derogatory* does not count: it also marks mere
+insults (*dummkopf*, *idiot*). Built with the same curation as every other pack, so the lists
+cover exactly the words the packs hold:
+
+    dotnet run --project tools/PackBuilder -c Release -- \
+      --langs en,es,de,fr,it,ru,pt \
+      --wordlists src/Data/sources/wordlists \
+      --lemmas src/Data/sources/lemmas \
+      --blocklists tools/PackBuilder/blocklists \
+      --allowlists tools/PackBuilder/allowlists \
+      --top 50000 \
+      --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=…,de=…,fr=…,it=…,ru=…,pt=… \
+      --capitalization en=…,es=…,fr=…,it=…,ru=…,pt=… \
+      --profanity-out src/Data/processed/profanity/{lang}.txt
+
+The tags are not perfect either way. A word the tags get wrong goes on that language's
+**allowlist**, which is never profane (Italian *casino* opens as "brothel", yet is an everyday
+word); one they miss (*slutty*, *drecksack*) goes on its **blocklist**, and is then in no pack at
+all. A word is profane in its own language only — French *con* is, Spanish *con* ("with") is
+not: at runtime, `Profanity.Load` takes a spread of profanity packs, one per language, and a
+navigator avoids a word profane in one of the languages it knows the word in (a word whose
+languages no space in the mix knows, as in spelling alone, is judged by every loaded pack).
 
 ## Adding a language, or your own data
 
@@ -235,7 +266,7 @@ Download into `src/Data/sources/` (gitignored; note the source, date and license
 `tools/PackBuilder/allowlists/<lang>.txt` (both may start empty). Then
 run PackBuilder with the language in `--langs` and its sources in every flag (`--ipa-dict` or
 `--wikipron`, `--wiktionary <lang>=…`, `--capitalization <lang>=…`), which builds its semantic,
-phonetic and rarity packs.
+phonetic, rarity and profanity packs.
 
 ### 2. What the code knows about each language
 

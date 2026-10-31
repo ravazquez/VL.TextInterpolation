@@ -25,12 +25,20 @@ public sealed class Navigator
     private readonly int _gradientSteps;                 // the most steps along that line: its space's MaxSteps
     private readonly int _walkSteps;                     // the most steps a walk takes, arrival included: the MaxSteps of the most generous space
     private readonly IReadOnlyList<ILanguageAware> _languageAware; // every language-aware space in the mix
+    private readonly Profanity? _avoid;                  // words a journey never passes on the way
 
     /// <summary>
     /// Creates a navigator over one or more spaces, each with its own settings
     /// (<see cref="SpaceOptions"/>: its weight, how it travels, its steps, its affinities).
     /// </summary>
-    public Navigator(IReadOnlyList<SpaceOptions> spaces, NavigatorOptions? options = null)
+    /// <param name="spaces">The spaces, each with its settings.</param>
+    /// <param name="options">The settings of the journey as a whole.</param>
+    /// <param name="avoid">
+    /// Words a journey never passes on the way, in any space or mix, line or walk: the profane
+    /// ones, for instance (<see cref="Profanity"/>) — merci → mercredi may pass mer, never merde. A
+    /// journey may still start or end on one. Empty: nothing is avoided.
+    /// </param>
+    public Navigator(IReadOnlyList<SpaceOptions> spaces, NavigatorOptions? options = null, Profanity? avoid = null)
     {
         if (spaces is null || spaces.Count == 0)
             throw new ArgumentException("At least one space is required.", nameof(spaces));
@@ -39,6 +47,7 @@ public sealed class Navigator
         _scales = spaces.Select(s => s.StepScale).ToArray();
         _minSteps = spaces.Select(s => s.MinStepInForce).ToArray();
         _options = options ?? new NavigatorOptions();
+        _avoid = avoid;
         _totalSpaceWeight = spaces.Sum(s => s.Weight);
 
         if (_totalSpaceWeight <= 0f)
@@ -70,8 +79,8 @@ public sealed class Navigator
     }
 
     /// <summary>A navigator over a single space, with that space's own settings.</summary>
-    public Navigator(ISpace space, NavigatorOptions? options = null)
-        : this(new[] { new SpaceOptions(space) }, options) { }
+    public Navigator(ISpace space, NavigatorOptions? options = null, Profanity? avoid = null)
+        : this(new[] { new SpaceOptions(space) }, options, avoid) { }
 
     /// <summary>The granularity of the space(s) this navigator moves through.</summary>
     public Granularity Granularity { get; }
@@ -163,12 +172,12 @@ public sealed class Navigator
             return new[] { from };
 
         // What a candidate is to the goal, worked out once a leg: several paths propose the same words.
-        var known = new Dictionary<string, (bool Arrives, float Remaining, bool GoalsPoint, float Penalty)>(StringComparer.Ordinal);
-        (bool Arrives, float Remaining, bool GoalsPoint, float Penalty) About(string candidate)
+        var known = new Dictionary<string, (bool Arrives, float Remaining, bool GoalsPoint, bool Avoided, float Penalty)>(StringComparer.Ordinal);
+        (bool Arrives, float Remaining, bool GoalsPoint, bool Avoided, float Penalty) About(string candidate)
         {
             if (!known.TryGetValue(candidate, out var about))
                 known[candidate] = about = (goal.IsReached(candidate, Distance), goal.Remaining(candidate, Distance),
-                    goal.Target is { } goalWord && SamePoint(candidate, goalWord), AffinityPenalty(candidate));
+                    goal.Target is { } goalWord && SamePoint(candidate, goalWord), Avoided(candidate), AffinityPenalty(candidate));
             return about;
         }
 
@@ -191,7 +200,11 @@ public sealed class Navigator
                     if (OnPath(node, candidate))
                         continue;
 
-                    var (arrives, remaining, goalsPoint, penalty) = About(candidate);
+                    var (arrives, remaining, goalsPoint, avoided, penalty) = About(candidate);
+
+                    // A word to avoid is never passed on the way (the goal itself excepted).
+                    if (avoided && !arrives)
+                        continue;
 
                     // A journey never passes the same point twice: a word closer than a space's
                     // MinStep to a word it has passed, or to where it is going, is that point again —
@@ -280,6 +293,10 @@ public sealed class Navigator
 
         return result;
     }
+
+    // Whether a word is one to avoid: profane in one of its languages.
+    private bool Avoided(string word)
+        => _avoid is not null && _avoid.Holds(word) && _avoid.IsProfane(word, LanguagesOf(word));
 
     // Whether two words are the same point: closer than some space's MinStep — a word and its
     // translation (perro, dog), whatever their languages. Only spaces with a MinStep can say so.
@@ -381,8 +398,8 @@ public sealed class Navigator
 
             // Words that cannot be waypoints never take a place in the pool: the start or the goal
             // again (matin, Abend on a morning → evening line, with all languages loaded, would
-            // fill every segment), or a word an earlier leg passed.
-            if ((exclude is not null && exclude.Contains(word)) || SamePoint(word, from) || SamePoint(word, to)) continue;
+            // fill every segment), a word an earlier leg passed, or a word to avoid.
+            if ((exclude is not null && exclude.Contains(word)) || SamePoint(word, from) || SamePoint(word, to) || Avoided(word)) continue;
 
             pool ??= pools[bin] = new List<(string, float)>(PoolSize + 1);
             int at = pool.Count;

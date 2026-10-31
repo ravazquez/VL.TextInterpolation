@@ -1,5 +1,5 @@
 # Russian allowlist — words kept in the Russian packs whatever the dictionary and
-# capitalization checks say (PackBuilder --allowlists). One word per line.
+# capitalization checks say, and never profane (PackBuilder --allowlists). One word per line.
 
 # written capitalized in news (Рождество, the holiday), so it reads as a name
 рождество

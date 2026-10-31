@@ -1,8 +1,14 @@
 # Portuguese allowlist — words kept in the Portuguese packs whatever the dictionary and
-# capitalization checks say (PackBuilder --allowlists). One word per line.
+# capitalization checks say, and never profane (PackBuilder --allowlists). One word per line.
 
 # names in news, words in the dictionary: a file or lime, a willow, the letter j, dark brown
 lima
 salgueiro
 jota
 bruno
+
+# everyday words whose first dictionary sense is tagged offensive: a dwarf, an old
+# bachelor, an asylum
+anão
+solteirão
+manicómio

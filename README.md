@@ -82,6 +82,13 @@ var mix = new Navigator(new[] {
     new SpaceOptions(sound, Weight: 0.2f) });
 var blended = new TextLerp("cat", "dog", mix);
 
+// Keep profane words off the way: the profanity packs list each language's vulgar words and
+// slurs, and a journey never passes one (it may still start or end on one)
+var profanity = Profanity.Load(new[] {
+    new Path(data + @"\profanity\en.txt"),
+    new Path(data + @"\profanity\es.txt") });
+var clean = new TextLerp("dream", "reality", new Navigator(sound, avoid: profanity));
+
 // Behaviors shape how the path performs over progress
 var typed = new TextLerp("hello", "world",
     new Navigator(Ordinal.Alphabet("en")),
@@ -107,7 +114,7 @@ blended   cat → ratón → hamster → ferret → vet → pet → poodle → c
 
 Reference `src/VL.TextInterpolation/VL.TextInterpolation.csproj` (or the NuGet package once published) and patch:
 
-`Load (Semantic)` (a spread of semantic-pack Paths) / `Load (Phonetic)` (a spread of phonetic-pack Paths) / `Alphabet (Ordinal)` → one `SpaceOptions` per space (its weight, and what it prefers; leave Mode, Min Step, Max Steps and Candidates Per Step empty for the space's own) → `Cons` them into one spread → `Navigator` (with `NavigatorOptions` for drift and how widely a walk searches) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Loading and planning take from a fraction of a second to a few seconds; so the patch never waits, use their background versions — `Load (Async)` (beside each space's `Load`) and `TextLerp (Async)` — which redo their work when an input changes, keep the last result until the new one is ready (TextLerp (Async) shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built for vvvv gamma 8 (.NET 10, VL.Core 2026.8.0-0230 — a preview, published on vvvv's own package feed, which the repository's `nuget.config` adds).
+`Load (Semantic)` (a spread of semantic-pack Paths) / `Load (Phonetic)` (a spread of phonetic-pack Paths) / `Alphabet (Ordinal)` → one `SpaceOptions` per space (its weight, and what it prefers; leave Mode, Min Step, Max Steps and Candidates Per Step empty for the space's own) → `Cons` them into one spread → `Navigator` (with `NavigatorOptions` for drift and how widely a walk searches, and `Avoid` for words a journey never passes — `Load (Profanity)` with a spread of profanity-pack Paths) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Loading and planning take from a fraction of a second to a few seconds; so the patch never waits, use their background versions — `Load (Async)` (beside each space's `Load`) and `TextLerp (Async)` — which redo their work when an input changes, keep the last result until the new one is ready (TextLerp (Async) shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built for vvvv gamma 8 (.NET 10, VL.Core 2026.8.0-0230 — a preview, published on vvvv's own package feed, which the repository's `nuget.config` adds).
 
 ## Data
 

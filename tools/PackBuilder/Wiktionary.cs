@@ -49,6 +49,10 @@ static class Wiktionary
     // (muy for mucho, buon for buono) or a clipping. Wiktionary tags all of these "abbreviation".
     private static readonly string[] ShortenedWords = { "contraction", "apocopic", "clipping", "ellipsis" };
 
+    // Sense tags that make a sense profane: a vulgar word or a slur. Not "derogatory": it also
+    // marks mere insults (dummkopf, idiot).
+    private static readonly string[] ProfaneSenses = { "vulgar", "offensive", "slur" };
+
     // Form tags that mark something other than an inflected form of the word: other spellings
     // and shortenings (Black Jack for Blackjack, OK for okay, Anne for Ann), scripts, and the
     // tables' own labels.
@@ -79,6 +83,8 @@ static class Wiktionary
         var meaningful = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
         var translations = new List<(string English, string Language, string Word)>();
         var firstEntry = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var mainSenseProfane = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var everySenseProfane = languages.ToDictionary(l => l, _ => new Dictionary<string, bool>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
 
         // Every spelling the English edition lists in these languages — as a word, a form, a name
         // or a misspelling. It decides those; another edition only adds what it does not know.
@@ -96,7 +102,7 @@ static class Wiktionary
             using (stream)
                 foreach (var line in Lines(stream))
                 {
-                    var (word, language, partOfSpeech, noWordSense, monthOrWeekday, ownSense, ownMeaningSense) = ReadEntry(line.Span);
+                    var (word, language, partOfSpeech, noWordSense, monthOrWeekday, ownSense, ownMeaningSense, firstSenseProfane, allSensesProfane) = ReadEntry(line.Span);
                     if (word is null || language is null || partOfSpeech is null) continue;
                     if (!words.TryGetValue(language, out var set)) continue;
                     // A native edition files names as plain nouns (the Russian edition's Джон, the
@@ -129,8 +135,13 @@ static class Wiktionary
                         if (ownSense) meaningful[language].Add(key);
                         // A page lists a word's main entry first: Italian rosa opens as a noun (a
                         // rose), English ran as the past of run — so the first entry decides.
-                        if (firstEntry[language].Add(key) && ownMeaningSense && partOfSpeech is "noun" or "adj" or "adv")
+                        bool main = firstEntry[language].Add(key);
+                        if (main && ownMeaningSense && partOfSpeech is "noun" or "adj" or "adv")
                             ownMeaning[language].Add(key);
+                        // Profane: its main sense (the main entry's first) or every sense is
+                        // vulgar, offensive or a slur — merde, cazzo; not cock, a bird first.
+                        if (main && firstSenseProfane) mainSenseProfane[language].Add(key);
+                        everySenseProfane[language][key] = everySenseProfane[language].GetValueOrDefault(key, true) && allSensesProfane;
                     }
                     // The English word's translations, which put a word and its translations on one point.
                     if (english && language == MultilingualEdition && !word.Contains(' ') && line.Span.IndexOf(TranslationsKey) >= 0)
@@ -148,7 +159,11 @@ static class Wiktionary
             l => capitalizedAsWords[l].Union(capitalizedOnly[l].Where(key => !lowercase[l].Contains(key))).ToHashSet(StringComparer.Ordinal),
             StringComparer.OrdinalIgnoreCase);
         var formsOnly = languages.ToDictionary(l => l, l => entries[l].Where(key => !meaningful[l].Contains(key)).ToHashSet(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
-        return new WiktionaryWords(words, capitalized, ownMeaning, formsOnly, translations.Distinct().ToList());
+        var profane = languages.ToDictionary(
+            l => l,
+            l => mainSenseProfane[l].Union(everySenseProfane[l].Where(kv => kv.Value).Select(kv => kv.Key)).ToHashSet(StringComparer.Ordinal),
+            StringComparer.OrdinalIgnoreCase);
+        return new WiktionaryWords(words, capitalized, ownMeaning, formsOnly, translations.Distinct().ToList(), profane);
     }
 
     private static readonly byte[] TranslationsKey = Encoding.UTF8.GetBytes("\"translations\"");
@@ -265,12 +280,14 @@ static class Wiktionary
     // form or another spelling of another word; a contraction is its own), and whether one of
     // those is a meaning of its own:
     // more than the act of doing what it inflects (whispering: "the act of one who whispers"), and
-    // not a meaning only its plural has (dogs, a greyhound race: a plural stays a plural).
+    // not a meaning only its plural has (dogs, a greyhound race: a plural stays a plural); and
+    // whether its first sense, and every sense, is profane (ProfaneSenses).
     // Everything else in the (sometimes very large) entry is skipped.
-    private static (string? Word, string? Language, string? PartOfSpeech, bool NoWordSense, bool MonthOrWeekday, bool OwnSense, bool OwnMeaning) ReadEntry(ReadOnlySpan<byte> json)
+    private static (string? Word, string? Language, string? PartOfSpeech, bool NoWordSense, bool MonthOrWeekday, bool OwnSense, bool OwnMeaning, bool FirstSenseProfane, bool EverySenseProfane) ReadEntry(ReadOnlySpan<byte> json)
     {
         string? word = null, language = null, partOfSpeech = null;
-        int senses = 0, notWords = 0;
+        int senses = 0, notWords = 0, profaneSenses = 0;
+        bool firstProfane = false;
         bool monthOrWeekday = false, ownSense = false, ownMeaning = false;
         var reader = new Utf8JsonReader(json);
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return default;
@@ -286,7 +303,7 @@ static class Wiktionary
                 while (reader.Read() && reader.TokenType == JsonTokenType.StartObject)
                 {
                     senses++;
-                    bool notWord = false, abbreviation = false, shortened = false, formOf = false, actOf = false, glossed = false, plural = false;
+                    bool notWord = false, abbreviation = false, shortened = false, formOf = false, actOf = false, glossed = false, plural = false, profane = false;
                     while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
                     {
                         if (reader.ValueTextEquals("tags"u8))
@@ -301,6 +318,8 @@ static class Wiktionary
                                 if (reader.ValueTextEquals("abbreviation"u8)) abbreviation = true;
                                 if (reader.ValueTextEquals("form-of"u8) || reader.ValueTextEquals("alt-of"u8)) formOf = true;
                                 if (reader.ValueTextEquals("plural"u8) || reader.ValueTextEquals("plural-only"u8)) plural = true;
+                                foreach (var tag in ProfaneSenses)
+                                    if (reader.ValueTextEquals(tag)) profane = true;
                             }
                         }
                         else if (reader.ValueTextEquals("form_of"u8) || reader.ValueTextEquals("alt_of"u8))
@@ -324,6 +343,8 @@ static class Wiktionary
                             reader.Skip();
                         }
                     }
+                    if (profane) profaneSenses++;
+                    if (senses == 1) firstProfane = profane;
                     bool noWord = notWord || (abbreviation && !shortened);
                     if (noWord) notWords++;
                     else if (glossed && (!formOf || shortened)) // a contraction is a word of its own (im = in dem), though filed as a form
@@ -350,7 +371,7 @@ static class Wiktionary
                 reader.Skip();
             }
         }
-        return (word, language, partOfSpeech, senses > 0 && notWords == senses, monthOrWeekday, ownSense, ownMeaning);
+        return (word, language, partOfSpeech, senses > 0 && notWords == senses, monthOrWeekday, ownSense, ownMeaning, firstProfane, senses > 0 && profaneSenses == senses);
     }
 
     // A gloss that only names the doing of what the word inflects: whispering, "the act of one who
@@ -420,9 +441,15 @@ static class Wiktionary
 /// From the English edition: each English word's translations under its first sense, per language
 /// (dog: Spanish perro, French chien) — lowercase, without stress marks.
 /// </param>
+/// <param name="Profane">
+/// From the English edition, per language: the words whose main sense (the main entry's first),
+/// or every sense, is tagged vulgar, offensive or a slur (merde, cazzo, follar — not cock or
+/// bitch, whose main senses are a bird and a dog).
+/// </param>
 sealed record WiktionaryWords(
     Dictionary<string, HashSet<string>> Words,
     Dictionary<string, HashSet<string>> Capitalized,
     Dictionary<string, HashSet<string>> OwnMeaning,
     Dictionary<string, HashSet<string>> FormsOnly,
-    IReadOnlyList<(string English, string Language, string Word)> Translations);
+    IReadOnlyList<(string English, string Language, string Word)> Translations,
+    Dictionary<string, HashSet<string>> Profane);
