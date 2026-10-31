@@ -4,9 +4,8 @@ using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
 using VL.TextInterpolation;
 
-// A/B: raw pack vs all-but-the-top (Mu & Viswanath 2018) on real semantic journeys.
-// Loads the local en-common pack, clones + centers it in memory, and prints Gradient
-// journeys side by side for close pairs, distant pairs, and antonym traps.
+// A quick look at the library on the real data: meaning journeys for close pairs, distant pairs
+// and antonym traps, the register dial, waypoints, a poem, and sound walked and along its line.
 // Falls back to the alphabet smoke test when no pack is present.
 
 var packPath = FindPack();
@@ -21,28 +20,10 @@ if (packPath is null)
 
 Console.WriteLine($"pack: {packPath}");
 var sw = Stopwatch.StartNew();
-var raw = SemanticPack.Load(packPath);
-Console.WriteLine($"loaded {raw.Vectors.Count:N0} words in {sw.Elapsed.TotalSeconds:F1}s");
+var pack = SemanticPack.Load(packPath);
+Console.WriteLine($"loaded {pack.Vectors.Count:N0} words in {sw.Elapsed.TotalSeconds:F1}s");
 
-// Clone the store, center the clone, index it.
-sw.Restart();
-var rowView = new Semantic(raw.Vectors, buildIndex: false); // coordinate view over the raw rows
-var centeredVectors = new WordVectors();
-for (int i = 0; i < raw.Vectors.Words.Count; i++)
-{
-    string word = raw.Vectors.Words[i];
-    centeredVectors.Add(word, raw.Vectors.LanguagesOf(word).FirstOrDefault(string.Empty), (float[])rowView.CoordinateAt(i).Clone());
-}
-EmbeddingPostProcess.AllButTheTop(centeredVectors, components: 3);
-var centeredIndex = new IvfIndex(centeredVectors);
-Console.WriteLine($"cloned + centered (3 components) + indexed in {sw.Elapsed.TotalSeconds:F1}s");
-Console.WriteLine();
-
-var spaceRaw = new Semantic(raw.Vectors, raw.Index);
-var spaceCentered = new Semantic(centeredVectors, centeredIndex);
-
-// Isotropy diagnostic: mean cosine of random pairs (near 0 = spread out, near 1 = cone).
-Console.WriteLine($"mean random-pair cosine   raw: {MeanCos(raw.Vectors):F3}   centered: {MeanCos(centeredVectors):F3}");
+var meaning = new Semantic(pack.Vectors, pack.Index);
 Console.WriteLine();
 
 var pairs = new (string From, string To, string Kind)[]
@@ -66,16 +47,14 @@ var meaningSteps = (MinGap: 0.15f, MaxSteps: 8);
 foreach (var (from, to, kind) in pairs)
 {
     Console.WriteLine($"── {from} → {to}   [{kind}]");
-    Console.WriteLine($"   raw:      {Journey(new SpaceOptions(spaceRaw, MinGap: meaningSteps.MinGap, MaxSteps: meaningSteps.MaxSteps), from, to)}");
-    Console.WriteLine($"   centered: {Journey(new SpaceOptions(spaceCentered, MinGap: meaningSteps.MinGap, MaxSteps: meaningSteps.MaxSteps), from, to)}");
+    Console.WriteLine($"   {Journey(new SpaceOptions(meaning, MinGap: meaningSteps.MinGap, MaxSteps: meaningSteps.MaxSteps), from, to)}");
 }
 
 Console.WriteLine();
 Console.WriteLine("nearest-neighbor spot check (top 6):");
 foreach (var probe in new[] { "night", "music", "king", "ocean" })
 {
-    Console.WriteLine($"  {probe,-8} raw:      {string.Join(", ", spaceRaw.Propose(probe, 6))}");
-    Console.WriteLine($"  {probe,-8} centered: {string.Join(", ", spaceCentered.Propose(probe, 6))}");
+    Console.WriteLine($"  {probe,-8} {string.Join(", ", meaning.Propose(probe, 6))}");
 }
 
 // ── The register dial: Rarity's Value slides journeys between everyday and rare words ──
@@ -98,7 +77,7 @@ if (wordlist is not null)
         Console.WriteLine($"  {from} → {to}");
         foreach (var (label, affinities) in registers)
         {
-            var nav = new Navigator(new[] { new SpaceOptions(spaceRaw, Mode: wideLine, MinGap: 0.15f, Affinities: affinities) });
+            var nav = new Navigator(new[] { new SpaceOptions(meaning, Mode: wideLine, MinGap: 0.15f, Affinities: affinities) });
             Console.WriteLine($"    {label}: {string.Join(" → ", nav.Travel(Route.Between(from, to)))}");
         }
     }
@@ -110,7 +89,7 @@ Console.WriteLine("waypoints (semantic gradient, cat → dog):");
 foreach (var via in new[] { Array.Empty<string>(), new[] { "night" }, new[] { "music", "ocean" } })
 {
     var lerp = new TextLerp("cat", "dog",
-        new Navigator(new[] { new SpaceOptions(spaceRaw, MinGap: 0.15f, MaxSteps: 6) }), waypoints: via);
+        new Navigator(new[] { new SpaceOptions(meaning, MinGap: 0.15f, MaxSteps: 6) }), waypoints: via);
     var seen = new List<string>();
     for (int i = 0; i <= 400; i++)
     {
@@ -124,7 +103,7 @@ foreach (var via in new[] { Array.Empty<string>(), new[] { "night" }, new[] { "m
 Console.WriteLine();
 Console.WriteLine("a small poem, two blocks → one block (semantic gradient):");
 {
-    var poemNav = new Navigator(new[] { new SpaceOptions(spaceRaw, MinGap: 0.15f, MaxSteps: 6) });
+    var poemNav = new Navigator(new[] { new SpaceOptions(meaning, MinGap: 0.15f, MaxSteps: 6) });
     var lerp = new TextLerp(
         "the cat, the moon\nthe silent house\n\nwinter comes",
         "a dog barks!\nthe loud street",
@@ -196,20 +175,6 @@ static string Journey(SpaceOptions space, string from, string to)
         return "(word has no coordinates)";
     var navigator = new Navigator(new[] { space });
     return string.Join(" → ", navigator.Travel(Route.Between(from, to)));
-}
-
-static float MeanCos(WordVectors store)
-{
-    var rng = new Random(42);
-    float sum = 0;
-    const int Pairs = 2000;
-    for (int t = 0; t < Pairs; t++)
-    {
-        int a = rng.Next(store.Count), b = rng.Next(store.Count);
-        if (a == b) { t--; continue; }
-        sum += 1f - 2f * store.Distance(store.Words[a], store.Words[b]);
-    }
-    return sum / Pairs;
 }
 
 static string? FindPack()

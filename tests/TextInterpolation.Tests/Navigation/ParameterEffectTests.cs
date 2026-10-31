@@ -115,7 +115,7 @@ public class ParameterEffectTests
         Assert.True(sparse.Count < dense.Count,
             $"MinGap should thin the path: {dense.Count} vs {sparse.Count}");
 
-        // Every hop (except the always-allowed final arrival) honours the minimum.
+        // Every hop (except the always-allowed final arrival) honors the minimum.
         for (int i = 1; i < sparse.Count - 1; i++)
             Assert.True(Letters.Distance(sparse[i - 1], sparse[i]) >= twoLetters,
                 $"undersized hop {sparse[i - 1]} → {sparse[i]}");

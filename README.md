@@ -128,7 +128,7 @@ The linguistic spaces are data-backed and the data is **not** in this repo (larg
 
 ## Status
 
-Pre-release (`0.1.0-alpha`, not yet on NuGet). The test suite runs against the real data and **fails** if it is missing — a green run means the real semantic, phonetic and rarity packs were exercised. Journeys in the tests step only through real vocabularies; made-up coordinates appear only where a test needs exact geometry (two words at the same point, an evenly spaced line). The design document [docs/DESIGN.md](docs/DESIGN.md) is the source of truth for the model and what's still open.
+Pre-release (`0.1.0-alpha`, not yet on NuGet). The test suite runs against the real data and **fails** if it is missing — a green run means the real semantic, phonetic, rarity and profanity packs were exercised. Journeys in the tests step only through real vocabularies; made-up coordinates appear only where a test needs exact geometry (two words at the same spot, an evenly spaced line). The tests check rules; how good the journeys are is measured on 844 word pairs in seven languages with the tools in [tools/Evaluation](tools/Evaluation/README.md) — a fingerprint of every journey, measures, and blind ratings. The design document [docs/DESIGN.md](docs/DESIGN.md) is the source of truth for the model and what's still open.
 
 ## License
 

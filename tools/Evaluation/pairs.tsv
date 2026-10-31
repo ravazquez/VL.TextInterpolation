@@ -1,0 +1,844 @@
+opposites	en	en	hot	cold
+opposites	es	es	caliente	frío
+opposites	de	de	heiß	kalt
+opposites	fr	fr	chaud	froid
+opposites	it	it	caldo	freddo
+opposites	ru	ru	горячий	холодный
+opposites	pt	pt	quente	frio
+opposites	fr	de	chaud	kalt
+opposites	es	it	caliente	freddo
+opposites	it	es	caldo	frío
+opposites	en	en	day	night
+opposites	es	es	día	noche
+opposites	de	de	tag	nacht
+opposites	fr	fr	jour	nuit
+opposites	it	it	giorno	notte
+opposites	ru	ru	день	ночь
+opposites	pt	pt	dia	noite
+opposites	pt	ru	dia	ночь
+opposites	en	it	day	notte
+opposites	en	ru	day	ночь
+opposites	en	en	light	dark
+opposites	es	es	luz	oscuro
+opposites	de	de	licht	dunkel
+opposites	fr	fr	lumière	sombre
+opposites	it	it	luce	buio
+opposites	ru	ru	свет	тёмный
+opposites	pt	pt	luz	escuro
+opposites	ru	it	свет	buio
+opposites	es	en	luz	dark
+opposites	fr	pt	lumière	escuro
+opposites	en	en	war	peace
+opposites	es	es	guerra	paz
+opposites	de	de	krieg	frieden
+opposites	fr	fr	guerre	paix
+opposites	it	it	guerra	pace
+opposites	ru	ru	война	мир
+opposites	pt	pt	guerra	paz
+opposites	pt	es	guerra	paz
+opposites	en	it	war	pace
+opposites	ru	de	война	frieden
+opposites	en	en	love	hate
+opposites	es	es	amor	odio
+opposites	de	de	liebe	hass
+opposites	fr	fr	amour	haine
+opposites	it	it	amore	odio
+opposites	ru	ru	любовь	ненависть
+opposites	pt	pt	amor	ódio
+opposites	de	es	liebe	odio
+opposites	en	fr	love	haine
+opposites	en	pt	love	ódio
+opposites	en	en	happy	sad
+opposites	es	es	feliz	triste
+opposites	de	de	glücklich	traurig
+opposites	fr	fr	heureux	triste
+opposites	it	it	felice	triste
+opposites	ru	ru	счастливый	грустный
+opposites	pt	pt	feliz	triste
+opposites	it	fr	felice	triste
+opposites	it	de	felice	traurig
+opposites	en	ru	happy	грустный
+opposites	en	en	young	old
+opposites	es	es	joven	viejo
+opposites	de	de	jung	alt
+opposites	fr	fr	jeune	vieux
+opposites	it	it	giovane	vecchio
+opposites	ru	ru	молодой	старый
+opposites	pt	pt	jovem	velho
+opposites	de	it	jung	vecchio
+opposites	en	pt	young	velho
+opposites	ru	pt	молодой	velho
+opposites	en	en	big	small
+opposites	es	es	grande	pequeño
+opposites	de	de	groß	klein
+opposites	fr	fr	grand	petit
+opposites	it	it	grande	piccolo
+opposites	ru	ru	большой	маленький
+opposites	pt	pt	grande	pequeno
+opposites	it	fr	grande	petit
+opposites	en	it	big	piccolo
+opposites	pt	en	grande	small
+opposites	en	en	fast	slow
+opposites	es	es	rápido	lento
+opposites	de	de	schnell	langsam
+opposites	fr	fr	rapide	lent
+opposites	it	it	veloce	lento
+opposites	ru	ru	быстрый	медленный
+opposites	pt	pt	rápido	lento
+opposites	es	de	rápido	langsam
+opposites	de	fr	schnell	lent
+opposites	pt	it	rápido	lento
+opposites	en	en	rich	poor
+opposites	es	es	rico	pobre
+opposites	de	de	reich	arm
+opposites	fr	fr	riche	pauvre
+opposites	it	it	ricco	povero
+opposites	ru	ru	богатый	бедный
+opposites	pt	pt	rico	pobre
+opposites	pt	it	rico	povero
+opposites	pt	es	rico	pobre
+opposites	en	it	rich	povero
+opposites	en	en	birth	death
+opposites	es	es	nacimiento	muerte
+opposites	de	de	geburt	tod
+opposites	fr	fr	naissance	mort
+opposites	it	it	nascita	morte
+opposites	ru	ru	рождение	смерть
+opposites	pt	pt	nascimento	morte
+opposites	pt	en	nascimento	death
+opposites	pt	es	nascimento	muerte
+opposites	it	es	nascita	muerte
+opposites	en	en	summer	winter
+opposites	es	es	verano	invierno
+opposites	de	de	sommer	winter
+opposites	fr	fr	été	hiver
+opposites	it	it	estate	inverno
+opposites	ru	ru	лето	зима
+opposites	pt	pt	verão	inverno
+opposites	en	it	summer	inverno
+opposites	de	fr	sommer	hiver
+opposites	en	fr	summer	hiver
+opposites	en	en	morning	evening
+opposites	es	es	mañana	tarde
+opposites	de	de	morgen	abend
+opposites	fr	fr	matin	soir
+opposites	it	it	mattina	sera
+opposites	ru	ru	утро	вечер
+opposites	pt	pt	manhã	tarde
+opposites	ru	pt	утро	tarde
+opposites	es	fr	mañana	soir
+opposites	fr	en	matin	evening
+opposites	en	en	black	white
+opposites	es	es	negro	blanco
+opposites	de	de	schwarz	weiß
+opposites	fr	fr	noir	blanc
+opposites	it	it	nero	bianco
+opposites	ru	ru	чёрный	белый
+opposites	pt	pt	preto	branco
+opposites	it	de	nero	weiß
+opposites	es	it	negro	bianco
+opposites	ru	it	чёрный	bianco
+opposites	en	en	silence	noise
+opposites	es	es	silencio	ruido
+opposites	de	de	stille	lärm
+opposites	fr	fr	silence	bruit
+opposites	it	it	silenzio	rumore
+opposites	ru	ru	тишина	шум
+opposites	pt	pt	silêncio	barulho
+opposites	es	de	silencio	lärm
+opposites	pt	en	silêncio	noise
+opposites	fr	es	silence	ruido
+opposites	en	en	heaven	hell
+opposites	es	es	cielo	infierno
+opposites	de	de	himmel	hölle
+opposites	fr	fr	paradis	enfer
+opposites	it	it	paradiso	inferno
+opposites	ru	ru	рай	ад
+opposites	pt	pt	céu	inferno
+opposites	ru	pt	рай	inferno
+opposites	es	pt	cielo	inferno
+opposites	es	en	cielo	hell
+opposites	en	en	friend	enemy
+opposites	es	es	amigo	enemigo
+opposites	de	de	freund	feind
+opposites	fr	fr	ami	ennemi
+opposites	it	it	amico	nemico
+opposites	ru	ru	друг	враг
+opposites	pt	pt	amigo	inimigo
+opposites	pt	es	amigo	enemigo
+opposites	pt	en	amigo	enemy
+opposites	pt	it	amigo	nemico
+opposites	en	en	truth	lie
+opposites	es	es	verdad	mentira
+opposites	de	de	wahrheit	lüge
+opposites	fr	fr	vérité	mensonge
+opposites	it	it	verità	bugia
+opposites	ru	ru	правда	ложь
+opposites	pt	pt	verdade	mentira
+opposites	de	en	wahrheit	lie
+opposites	fr	pt	vérité	mentira
+opposites	es	en	verdad	lie
+opposites	en	en	sweet	bitter
+opposites	es	es	dulce	amargo
+opposites	de	de	süß	bitter
+opposites	fr	fr	sucré	amer
+opposites	it	it	dolce	amaro
+opposites	ru	ru	сладкий	горький
+opposites	pt	pt	doce	amargo
+opposites	ru	pt	сладкий	amargo
+opposites	en	ru	sweet	горький
+opposites	pt	en	doce	bitter
+opposites	en	en	wet	dry
+opposites	es	es	mojado	seco
+opposites	de	de	nass	trocken
+opposites	fr	fr	mouillé	sec
+opposites	it	it	bagnato	secco
+opposites	ru	ru	мокрый	сухой
+opposites	pt	pt	molhado	seco
+opposites	en	it	wet	secco
+opposites	pt	fr	molhado	sec
+opposites	de	es	nass	seco
+opposites	en	en	high	low
+opposites	es	es	alto	bajo
+opposites	de	de	hoch	niedrig
+opposites	fr	fr	haut	bas
+opposites	it	it	alto	basso
+opposites	ru	ru	высокий	низкий
+opposites	pt	pt	alto	baixo
+opposites	ru	es	высокий	bajo
+opposites	ru	it	высокий	basso
+opposites	it	fr	alto	bas
+opposites	en	en	strong	weak
+opposites	es	es	fuerte	débil
+opposites	de	de	stark	schwach
+opposites	fr	fr	fort	faible
+opposites	it	it	forte	debole
+opposites	ru	ru	сильный	слабый
+opposites	pt	pt	forte	fraco
+opposites	fr	de	fort	schwach
+opposites	it	pt	forte	fraco
+opposites	pt	es	forte	débil
+opposites	en	en	early	late
+opposites	es	es	temprano	tarde
+opposites	de	de	früh	spät
+opposites	fr	fr	tôt	tard
+opposites	it	it	presto	tardi
+opposites	ru	ru	рано	поздно
+opposites	pt	pt	cedo	tarde
+opposites	it	pt	presto	tarde
+opposites	fr	pt	tôt	tarde
+opposites	fr	es	tôt	tarde
+opposites	en	en	hard	soft
+opposites	es	es	duro	blando
+opposites	de	de	hart	weich
+opposites	fr	fr	dur	mou
+opposites	it	it	duro	morbido
+opposites	ru	ru	твёрдый	мягкий
+opposites	pt	pt	duro	macio
+opposites	de	it	hart	morbido
+opposites	es	pt	duro	macio
+opposites	en	pt	hard	macio
+opposites	en	en	empty	full
+opposites	es	es	vacío	lleno
+opposites	de	de	leer	voll
+opposites	fr	fr	vide	plein
+opposites	it	it	vuoto	pieno
+opposites	ru	ru	пустой	полный
+opposites	pt	pt	vazio	cheio
+opposites	pt	en	vazio	full
+opposites	fr	es	vide	lleno
+opposites	ru	fr	пустой	plein
+opposites	en	en	beginning	end
+opposites	es	es	comienzo	fin
+opposites	de	de	anfang	ende
+opposites	fr	fr	début	fin
+opposites	it	it	inizio	fine
+opposites	ru	ru	начало	конец
+opposites	pt	pt	começo	fim
+opposites	ru	es	начало	fin
+opposites	fr	it	début	fine
+opposites	it	ru	inizio	конец
+opposites	en	en	win	lose
+opposites	es	es	ganar	perder
+opposites	de	de	gewinnen	verlieren
+opposites	fr	fr	gagner	perdre
+opposites	it	it	vincere	perdere
+opposites	ru	ru	выиграть	проиграть
+opposites	pt	pt	ganhar	perder
+opposites	fr	en	gagner	lose
+opposites	pt	de	ganhar	verlieren
+opposites	en	ru	win	проиграть
+opposites	en	en	laugh	cry
+opposites	es	es	reír	llorar
+opposites	de	de	lachen	weinen
+opposites	fr	fr	rire	pleurer
+opposites	it	it	ridere	piangere
+opposites	ru	ru	смеяться	плакать
+opposites	pt	pt	rir	chorar
+opposites	es	de	reír	weinen
+opposites	ru	de	смеяться	weinen
+opposites	it	de	ridere	weinen
+opposites	en	en	sleep	dream
+opposites	es	es	dormir	sueño
+opposites	de	de	schlaf	traum
+opposites	fr	fr	sommeil	rêve
+opposites	it	it	sonno	sogno
+opposites	ru	ru	спать	мечта
+opposites	pt	pt	sono	sonho
+opposites	es	ru	dormir	мечта
+opposites	fr	it	sommeil	sogno
+opposites	es	it	dormir	sogno
+opposites	en	en	light	shadow
+opposites	es	es	luz	sombra
+opposites	de	de	licht	schatten
+opposites	fr	fr	lumière	ombre
+opposites	it	it	luce	ombra
+opposites	ru	ru	свет	тень
+opposites	pt	pt	luz	sombra
+opposites	ru	es	свет	sombra
+opposites	it	de	luce	schatten
+opposites	en	fr	light	ombre
+same kind	en	en	mouse	horse
+same kind	es	es	ratón	caballo
+same kind	de	de	maus	pferd
+same kind	fr	fr	souris	cheval
+same kind	it	it	topo	cavallo
+same kind	ru	ru	мышь	лошадь
+same kind	pt	pt	rato	cavalo
+same kind	en	ru	mouse	лошадь
+same kind	ru	pt	мышь	cavalo
+same kind	pt	en	rato	horse
+same kind	en	en	cat	dog
+same kind	es	es	gato	perro
+same kind	de	de	katze	hund
+same kind	fr	fr	chat	chien
+same kind	it	it	gatto	cane
+same kind	ru	ru	кошка	собака
+same kind	pt	pt	gato	cão
+same kind	fr	de	chat	hund
+same kind	fr	it	chat	cane
+same kind	fr	ru	chat	собака
+same kind	en	en	apple	banana
+same kind	es	es	manzana	plátano
+same kind	de	de	apfel	banane
+same kind	fr	fr	pomme	banane
+same kind	it	it	mela	banana
+same kind	ru	ru	яблоко	банан
+same kind	pt	pt	maçã	banana
+same kind	pt	de	maçã	banane
+same kind	ru	es	яблоко	plátano
+same kind	pt	es	maçã	plátano
+same kind	en	en	car	bicycle
+same kind	es	es	coche	bicicleta
+same kind	de	de	auto	fahrrad
+same kind	fr	fr	voiture	vélo
+same kind	it	it	macchina	bicicletta
+same kind	ru	ru	машина	велосипед
+same kind	pt	pt	carro	bicicleta
+same kind	it	pt	macchina	bicicleta
+same kind	en	ru	car	велосипед
+same kind	en	pt	car	bicicleta
+same kind	en	en	river	ocean
+same kind	es	es	río	océano
+same kind	de	de	fluss	ozean
+same kind	fr	fr	rivière	océan
+same kind	it	it	fiume	oceano
+same kind	ru	ru	река	океан
+same kind	pt	pt	rio	oceano
+same kind	de	pt	fluss	oceano
+same kind	ru	en	река	ocean
+same kind	en	ru	river	океан
+same kind	en	en	tree	flower
+same kind	es	es	árbol	flor
+same kind	de	de	baum	blume
+same kind	fr	fr	arbre	fleur
+same kind	it	it	albero	fiore
+same kind	ru	ru	дерево	цветок
+same kind	pt	pt	árvore	flor
+same kind	en	it	tree	fiore
+same kind	fr	es	arbre	flor
+same kind	pt	ru	árvore	цветок
+same kind	en	en	king	queen
+same kind	es	es	rey	reina
+same kind	de	de	könig	königin
+same kind	fr	fr	roi	reine
+same kind	it	it	re	regina
+same kind	ru	ru	король	королева
+same kind	pt	pt	rei	rainha
+same kind	pt	en	rei	queen
+same kind	it	ru	re	королева
+same kind	fr	en	roi	queen
+same kind	en	en	boy	girl
+same kind	es	es	niño	niña
+same kind	de	de	junge	mädchen
+same kind	fr	fr	garçon	fille
+same kind	it	it	ragazzo	ragazza
+same kind	ru	ru	мальчик	девочка
+same kind	pt	pt	menino	menina
+same kind	it	en	ragazzo	girl
+same kind	fr	ru	garçon	девочка
+same kind	en	de	boy	mädchen
+same kind	en	en	doctor	nurse
+same kind	de	de	arzt	krankenschwester
+same kind	it	it	medico	infermiera
+same kind	ru	ru	врач	медсестра
+same kind	it	en	medico	nurse
+same kind	fr	de	médecin	krankenschwester
+same kind	es	it	médico	infermiera
+same kind	en	en	bread	wine
+same kind	es	es	pan	vino
+same kind	de	de	brot	wein
+same kind	fr	fr	pain	vin
+same kind	it	it	pane	vino
+same kind	ru	ru	хлеб	вино
+same kind	pt	pt	pão	vinho
+same kind	pt	fr	pão	vin
+same kind	es	de	pan	wein
+same kind	ru	es	хлеб	vino
+same kind	en	en	chair	table
+same kind	es	es	silla	mesa
+same kind	de	de	stuhl	tisch
+same kind	fr	fr	chaise	table
+same kind	it	it	sedia	tavolo
+same kind	ru	ru	стул	стол
+same kind	pt	pt	cadeira	mesa
+same kind	en	it	chair	tavolo
+same kind	de	es	stuhl	mesa
+same kind	fr	en	chaise	table
+same kind	en	en	violin	drum
+same kind	es	es	violín	tambor
+same kind	de	de	geige	trommel
+same kind	fr	fr	violon	tambour
+same kind	it	it	violino	tamburo
+same kind	ru	ru	скрипка	барабан
+same kind	pt	pt	violino	tambor
+same kind	es	fr	violín	tambour
+same kind	de	it	geige	tamburo
+same kind	it	es	violino	tambor
+same kind	en	en	red	blue
+same kind	es	es	rojo	azul
+same kind	de	de	rot	blau
+same kind	fr	fr	rouge	bleu
+same kind	it	it	rosso	blu
+same kind	ru	ru	красный	синий
+same kind	pt	pt	vermelho	azul
+same kind	it	es	rosso	azul
+same kind	ru	es	красный	azul
+same kind	en	pt	red	azul
+same kind	en	en	lion	eagle
+same kind	es	es	león	águila
+same kind	de	de	löwe	adler
+same kind	fr	fr	lion	aigle
+same kind	it	it	leone	aquila
+same kind	ru	ru	лев	орёл
+same kind	pt	pt	leão	águia
+same kind	es	ru	león	орёл
+same kind	it	ru	leone	орёл
+same kind	it	es	leone	águila
+same kind	en	en	city	village
+same kind	es	es	ciudad	pueblo
+same kind	de	de	stadt	dorf
+same kind	fr	fr	ville	village
+same kind	it	it	città	villaggio
+same kind	ru	ru	город	деревня
+same kind	pt	pt	cidade	aldeia
+same kind	ru	pt	город	aldeia
+same kind	de	pt	stadt	aldeia
+same kind	es	fr	ciudad	village
+same kind	en	en	sun	moon
+same kind	es	es	sol	luna
+same kind	de	de	sonne	mond
+same kind	fr	fr	soleil	lune
+same kind	it	it	sole	luna
+same kind	ru	ru	солнце	луна
+same kind	pt	pt	sol	lua
+same kind	it	fr	sole	lune
+same kind	ru	pt	солнце	lua
+same kind	de	pt	sonne	lua
+same kind	en	en	mountain	valley
+same kind	es	es	montaña	valle
+same kind	de	de	berg	tal
+same kind	fr	fr	montagne	vallée
+same kind	it	it	montagna	valle
+same kind	ru	ru	гора	долина
+same kind	pt	pt	montanha	vale
+same kind	it	de	montagna	tal
+same kind	fr	ru	montagne	долина
+same kind	it	en	montagna	valley
+same kind	en	en	shoe	hat
+same kind	es	es	zapato	sombrero
+same kind	de	de	schuh	hut
+same kind	fr	fr	chaussure	chapeau
+same kind	it	it	scarpa	cappello
+same kind	ru	ru	ботинок	шляпа
+same kind	pt	pt	sapato	chapéu
+same kind	de	fr	schuh	chapeau
+same kind	es	it	zapato	cappello
+same kind	en	pt	shoe	chapéu
+same kind	en	en	milk	coffee
+same kind	es	es	leche	café
+same kind	de	de	milch	kaffee
+same kind	fr	fr	lait	café
+same kind	it	it	latte	caffè
+same kind	ru	ru	молоко	кофе
+same kind	pt	pt	leite	café
+same kind	es	pt	leche	café
+same kind	es	it	leche	caffè
+same kind	de	fr	milch	café
+same kind	en	en	train	airplane
+same kind	es	es	tren	avión
+same kind	de	de	zug	flugzeug
+same kind	fr	fr	train	avion
+same kind	it	it	treno	aereo
+same kind	ru	ru	поезд	самолёт
+same kind	pt	pt	trem	avião
+same kind	de	fr	zug	avion
+same kind	en	es	train	avión
+same kind	ru	es	поезд	avión
+same kind	en	en	wolf	sheep
+same kind	es	es	lobo	oveja
+same kind	de	de	wolf	schaf
+same kind	fr	fr	loup	mouton
+same kind	it	it	lupo	pecora
+same kind	ru	ru	волк	овца
+same kind	pt	pt	lobo	ovelha
+same kind	pt	es	lobo	oveja
+same kind	es	pt	lobo	ovelha
+same kind	de	ru	wolf	овца
+same kind	en	en	rose	tulip
+same kind	es	es	rosa	tulipán
+same kind	de	de	rose	tulpe
+same kind	fr	fr	rose	tulipe
+same kind	it	it	rosa	tulipano
+same kind	pt	pt	rosa	tulipa
+same kind	fr	it	rose	tulipano
+same kind	en	es	rose	tulipán
+same kind	es	pt	rosa	tulipa
+same kind	en	en	knife	spoon
+same kind	es	es	cuchillo	cuchara
+same kind	de	de	messer	löffel
+same kind	fr	fr	couteau	cuillère
+same kind	it	it	coltello	cucchiaio
+same kind	ru	ru	нож	ложка
+same kind	pt	pt	faca	colher
+same kind	it	de	coltello	löffel
+same kind	ru	it	нож	cucchiaio
+same kind	fr	pt	couteau	colher
+same kind	en	en	church	school
+same kind	es	es	iglesia	escuela
+same kind	de	de	kirche	schule
+same kind	fr	fr	église	école
+same kind	it	it	chiesa	scuola
+same kind	ru	ru	церковь	школа
+same kind	pt	pt	igreja	escola
+same kind	pt	fr	igreja	école
+same kind	pt	en	igreja	school
+same kind	fr	de	église	schule
+same kind	en	en	gold	silver
+same kind	es	es	oro	plata
+same kind	de	de	gold	silber
+same kind	fr	fr	or	argent
+same kind	it	it	oro	argento
+same kind	ru	ru	золото	серебро
+same kind	pt	pt	ouro	prata
+same kind	es	fr	oro	argent
+same kind	ru	de	золото	silber
+same kind	pt	fr	ouro	argent
+abstract	en	en	hope	fear
+abstract	es	es	esperanza	miedo
+abstract	de	de	hoffnung	angst
+abstract	fr	fr	espoir	peur
+abstract	it	it	speranza	paura
+abstract	ru	ru	надежда	страх
+abstract	pt	pt	esperança	medo
+abstract	pt	ru	esperança	страх
+abstract	en	it	hope	paura
+abstract	it	pt	speranza	medo
+abstract	en	en	dream	reality
+abstract	es	es	sueño	realidad
+abstract	de	de	traum	wirklichkeit
+abstract	fr	fr	rêve	réalité
+abstract	it	it	sogno	realtà
+abstract	ru	ru	мечта	реальность
+abstract	pt	pt	sonho	realidade
+abstract	ru	pt	мечта	realidade
+abstract	it	es	sogno	realidad
+abstract	es	en	sueño	reality
+abstract	en	en	freedom	prison
+abstract	es	es	libertad	cárcel
+abstract	de	de	freiheit	gefängnis
+abstract	fr	fr	liberté	prison
+abstract	it	it	libertà	prigione
+abstract	ru	ru	свобода	тюрьма
+abstract	pt	pt	liberdade	prisão
+abstract	ru	en	свобода	prison
+abstract	pt	it	liberdade	prigione
+abstract	it	es	libertà	cárcel
+abstract	en	en	joy	grief
+abstract	es	es	alegría	pena
+abstract	de	de	freude	trauer
+abstract	fr	fr	joie	chagrin
+abstract	it	it	gioia	dolore
+abstract	ru	ru	радость	горе
+abstract	pt	pt	alegria	luto
+abstract	en	it	joy	dolore
+abstract	de	en	freude	grief
+abstract	en	ru	joy	горе
+abstract	en	en	faith	doubt
+abstract	es	es	fe	duda
+abstract	de	de	glaube	zweifel
+abstract	fr	fr	foi	doute
+abstract	it	it	fede	dubbio
+abstract	ru	ru	вера	сомнение
+abstract	pt	pt	fé	dúvida
+abstract	de	es	glaube	duda
+abstract	it	ru	fede	сомнение
+abstract	es	ru	fe	сомнение
+abstract	en	en	anger	calm
+abstract	es	es	ira	calma
+abstract	de	de	wut	ruhe
+abstract	fr	fr	colère	calme
+abstract	it	it	rabbia	calma
+abstract	ru	ru	гнев	спокойствие
+abstract	pt	pt	raiva	calma
+abstract	es	de	ira	ruhe
+abstract	fr	it	colère	calma
+abstract	pt	de	raiva	ruhe
+abstract	en	en	art	science
+abstract	es	es	arte	ciencia
+abstract	de	de	kunst	wissenschaft
+abstract	fr	fr	art	science
+abstract	it	it	arte	scienza
+abstract	ru	ru	искусство	наука
+abstract	pt	pt	arte	ciência
+abstract	en	it	art	scienza
+abstract	es	en	arte	science
+abstract	en	es	art	ciencia
+abstract	en	en	money	love
+abstract	es	es	dinero	amor
+abstract	de	de	geld	liebe
+abstract	fr	fr	argent	amour
+abstract	it	it	soldi	amore
+abstract	ru	ru	деньги	любовь
+abstract	pt	pt	dinheiro	amor
+abstract	pt	en	dinheiro	love
+abstract	es	it	dinero	amore
+abstract	ru	it	деньги	amore
+abstract	en	en	life	death
+abstract	es	es	vida	muerte
+abstract	de	de	leben	tod
+abstract	fr	fr	vie	mort
+abstract	it	it	vita	morte
+abstract	ru	ru	жизнь	смерть
+abstract	pt	pt	vida	morte
+abstract	es	en	vida	death
+abstract	fr	pt	vie	morte
+abstract	pt	fr	vida	mort
+abstract	en	en	home	journey
+abstract	es	es	hogar	viaje
+abstract	de	de	zuhause	reise
+abstract	fr	fr	foyer	voyage
+abstract	it	it	casa	viaggio
+abstract	ru	ru	дом	путешествие
+abstract	pt	pt	lar	viagem
+abstract	en	de	home	reise
+abstract	en	ru	home	путешествие
+abstract	de	es	zuhause	viaje
+abstract	en	en	wisdom	madness
+abstract	es	es	sabiduría	locura
+abstract	de	de	weisheit	wahnsinn
+abstract	fr	fr	sagesse	folie
+abstract	it	it	saggezza	follia
+abstract	ru	ru	мудрость	безумие
+abstract	pt	pt	sabedoria	loucura
+abstract	pt	fr	sabedoria	folie
+abstract	it	en	saggezza	madness
+abstract	es	it	sabiduría	follia
+abstract	en	en	courage	fear
+abstract	es	es	valor	miedo
+abstract	de	de	mut	angst
+abstract	fr	fr	courage	peur
+abstract	it	it	coraggio	paura
+abstract	ru	ru	мужество	страх
+abstract	pt	pt	coragem	medo
+abstract	pt	it	coragem	paura
+abstract	de	ru	mut	страх
+abstract	fr	ru	courage	страх
+abstract	en	en	peace	chaos
+abstract	es	es	paz	caos
+abstract	de	de	frieden	chaos
+abstract	fr	fr	paix	chaos
+abstract	it	it	pace	caos
+abstract	ru	ru	мир	хаос
+abstract	pt	pt	paz	caos
+abstract	pt	de	paz	chaos
+abstract	fr	pt	paix	caos
+abstract	ru	en	мир	chaos
+abstract	en	en	beauty	ugliness
+abstract	es	es	belleza	fealdad
+abstract	de	de	schönheit	hässlichkeit
+abstract	fr	fr	beauté	laideur
+abstract	it	it	bellezza	bruttezza
+abstract	ru	ru	красота	уродство
+abstract	es	fr	belleza	laideur
+abstract	pt	es	beleza	fealdad
+abstract	ru	it	красота	bruttezza
+abstract	en	en	order	chaos
+abstract	es	es	orden	caos
+abstract	de	de	ordnung	chaos
+abstract	fr	fr	ordre	chaos
+abstract	it	it	ordine	caos
+abstract	ru	ru	порядок	хаос
+abstract	pt	pt	ordem	caos
+abstract	ru	en	порядок	chaos
+abstract	fr	es	ordre	caos
+abstract	en	pt	order	caos
+process	en	en	seed	tree
+process	es	es	semilla	árbol
+process	de	de	samen	baum
+process	fr	fr	graine	arbre
+process	it	it	seme	albero
+process	ru	ru	семя	дерево
+process	pt	pt	semente	árvore
+process	es	it	semilla	albero
+process	es	en	semilla	tree
+process	fr	it	graine	albero
+process	en	en	egg	chicken
+process	es	es	huevo	gallina
+process	de	de	ei	huhn
+process	fr	fr	œuf	poule
+process	it	it	uovo	gallina
+process	ru	ru	яйцо	курица
+process	pt	pt	ovo	galinha
+process	de	ru	ei	курица
+process	ru	en	яйцо	chicken
+process	es	ru	huevo	курица
+process	en	en	child	adult
+process	es	es	niño	adulto
+process	de	de	kind	erwachsener
+process	fr	fr	enfant	adulte
+process	it	it	bambino	adulto
+process	ru	ru	ребёнок	взрослый
+process	pt	pt	criança	adulto
+process	ru	fr	ребёнок	adulte
+process	en	de	child	erwachsener
+process	de	es	kind	adulto
+process	en	en	rain	snow
+process	es	es	lluvia	nieve
+process	de	de	regen	schnee
+process	fr	fr	pluie	neige
+process	it	it	pioggia	neve
+process	ru	ru	дождь	снег
+process	pt	pt	chuva	neve
+process	ru	fr	дождь	neige
+process	fr	pt	pluie	neve
+process	es	it	lluvia	neve
+process	en	en	ice	water
+process	es	es	hielo	agua
+process	de	de	eis	wasser
+process	fr	fr	glace	eau
+process	it	it	ghiaccio	acqua
+process	ru	ru	лёд	вода
+process	pt	pt	gelo	água
+process	ru	it	лёд	acqua
+process	en	de	ice	wasser
+process	ru	fr	лёд	eau
+process	en	en	dawn	dusk
+process	es	es	amanecer	anochecer
+process	de	de	morgendämmerung	abenddämmerung
+process	fr	fr	aube	crépuscule
+process	it	it	alba	crepuscolo
+process	ru	ru	рассвет	сумерки
+process	pt	pt	amanhecer	crepúsculo
+process	fr	es	aube	anochecer
+process	pt	ru	amanhecer	сумерки
+process	en	pt	dawn	crepúsculo
+process	en	en	flour	bread
+process	es	es	harina	pan
+process	de	de	mehl	brot
+process	fr	fr	farine	pain
+process	it	it	farina	pane
+process	ru	ru	мука	хлеб
+process	pt	pt	farinha	pão
+process	de	ru	mehl	хлеб
+process	ru	fr	мука	pain
+process	fr	pt	farine	pão
+process	en	en	spark	fire
+process	es	es	chispa	fuego
+process	de	de	funke	feuer
+process	fr	fr	étincelle	feu
+process	it	it	scintilla	fuoco
+process	ru	ru	искра	огонь
+process	pt	pt	faísca	fogo
+process	es	ru	chispa	огонь
+process	fr	ru	étincelle	огонь
+process	de	fr	funke	feu
+process	en	en	whisper	scream
+process	es	es	susurro	grito
+process	de	de	flüstern	schrei
+process	fr	fr	murmure	cri
+process	it	it	sussurro	urlo
+process	ru	ru	шёпот	крик
+process	pt	pt	sussurro	grito
+process	ru	it	шёпот	urlo
+process	ru	de	шёпот	schrei
+process	fr	it	murmure	urlo
+process	en	en	walk	run
+process	es	es	caminar	correr
+process	de	de	gehen	laufen
+process	fr	fr	marcher	courir
+process	it	it	camminare	correre
+process	ru	ru	идти	бежать
+process	pt	pt	andar	correr
+process	pt	it	andar	correre
+process	de	fr	gehen	courir
+process	pt	fr	andar	courir
+process	en	en	caterpillar	butterfly
+process	es	es	oruga	mariposa
+process	de	de	raupe	schmetterling
+process	fr	fr	chenille	papillon
+process	it	it	bruco	farfalla
+process	pt	pt	lagarta	borboleta
+process	de	en	raupe	butterfly
+process	de	it	raupe	farfalla
+process	it	es	bruco	mariposa
+process	en	en	grape	wine
+process	es	es	uva	vino
+process	de	de	traube	wein
+process	fr	fr	raisin	vin
+process	it	it	uva	vino
+process	ru	ru	виноград	вино
+process	pt	pt	uva	vinho
+process	de	fr	traube	vin
+process	de	en	traube	wine
+process	ru	fr	виноград	vin
+process	en	en	cloud	rain
+process	es	es	nube	lluvia
+process	de	de	wolke	regen
+process	fr	fr	nuage	pluie
+process	it	it	nuvola	pioggia
+process	ru	ru	облако	дождь
+process	pt	pt	nuvem	chuva
+process	ru	es	облако	lluvia
+process	fr	ru	nuage	дождь
+process	en	de	cloud	regen
+process	en	en	question	answer
+process	es	es	pregunta	respuesta
+process	de	de	frage	antwort
+process	fr	fr	question	réponse
+process	it	it	domanda	risposta
+process	ru	ru	вопрос	ответ
+process	pt	pt	pergunta	resposta
+process	en	de	question	antwort
+process	de	pt	frage	resposta
+process	ru	en	вопрос	answer
+process	en	en	word	book
+process	es	es	palabra	libro
+process	de	de	wort	buch
+process	fr	fr	mot	livre
+process	it	it	parola	libro
+process	ru	ru	слово	книга
+process	pt	pt	palavra	livro
+process	de	ru	wort	книга
+process	de	en	wort	book
+process	pt	de	palavra	buch

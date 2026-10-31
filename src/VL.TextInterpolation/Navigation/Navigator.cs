@@ -321,7 +321,7 @@ public sealed class Navigator
     }
 
     // The explored paths share their prefixes through parent links instead of copying a list and a
-    // visited set per successor; a path is materialised only once, for the chosen node.
+    // visited set per successor; a path is materialized only once, for the chosen node.
     private static bool OnPath(Node node, string candidate)
     {
         for (Node? n = node; n is not null; n = n.Parent)
@@ -346,7 +346,7 @@ public sealed class Navigator
     /// way (so at most MaxSteps steps, even ones), and keep a small near-the-line candidate pool
     /// around each place (Drift widens it). The path is then the
     /// ADVANCING CHAIN through that corridor: a dynamic program picks at most one word per
-    /// segment such that, once the journey has left its start, every waypoint sits strictly
+    /// place such that, once the journey has left its start, every waypoint sits strictly
     /// closer to the goal than the one before (no in-and-out wobble, no stepping away and back),
     /// keeping as many waypoints as can advance (a journey covers its span), with mixed path
     /// length + affinities breaking ties.
@@ -402,7 +402,7 @@ public sealed class Navigator
 
             // Words that cannot be waypoints never take a place in the pool: the start or the goal
             // again (matin, Abend on a morning → evening line, with all languages loaded, would
-            // fill every segment), a word an earlier leg passed, or a word to avoid.
+            // fill every place), a word an earlier leg passed, or a word to avoid.
             if ((exclude is not null && exclude.Contains(word)) || TooClose(word, from) || TooClose(word, to) || Avoided(word)) continue;
 
             pool ??= pools[bin] = new List<(string, float)>(PoolSize + 1);
@@ -412,11 +412,11 @@ public sealed class Navigator
             if (pool.Count > PoolSize) pool.RemoveAt(PoolSize);
         }
 
-        // Flatten the corridor: per segment, the candidates within the Drift-widened band
+        // Flatten the corridor: per place, the candidates within the Drift-widened band
         // (Drift 0 = only the most on-line word; raising it admits near-the-line alternatives
-        // for the smoothness optimisation and the affinities to choose among). Affinity
-        // penalties are made RELATIVE within each segment (minus the segment's best), so they
-        // steer which candidate wins a segment without taxing the decision to include one.
+        // for the smoothness optimization and the affinities to choose among). Affinity
+        // penalties are made RELATIVE within each place (minus the place's best), so they
+        // steer which candidate wins a place without taxing the decision to include one.
         float drift = Math.Max(0f, _gradient!.Drift);
         var stages = new List<List<(string Word, float Affinity)>>(bins);
         foreach (var pool in pools)
@@ -442,7 +442,7 @@ public sealed class Navigator
     }
 
     /// <summary>
-    /// The advancing chain through the corridor: dynamic programming over the per-segment
+    /// The advancing chain through the corridor: dynamic programming over the per-place
     /// candidate stages, at most one word per stage. The journey LEAVES its start freely — the
     /// start anchors the line, it is not a waypoint (requiring the first waypoint to be closer
     /// to the goal than the start would collapse every close pair, e.g. king → queen, into one

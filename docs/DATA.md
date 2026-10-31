@@ -2,6 +2,33 @@
 
 The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`, `processed/profanity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
 
+## Building every pack at once
+
+With every source downloaded (each section below says what and from where), one run builds every
+pack for all seven languages with every check — about 20 minutes, most of it reading the
+Wiktionary editions and Numberbatch:
+
+    dotnet run --project tools/PackBuilder -c Release -- \
+      --langs en,es,de,fr,it,ru,pt \
+      --wordlists src/Data/sources/wordlists \
+      --lemmas src/Data/sources/lemmas \
+      --blocklists tools/PackBuilder/blocklists \
+      --allowlists tools/PackBuilder/allowlists \
+      --top 50000 \
+      --numberbatch src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
+      --semantic-out src/Data/processed/semantic/{lang}.sempack \
+      --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,es=src/Data/sources/ipa-dict/es_ES.txt,fr=src/Data/sources/ipa-dict/fr_FR.txt \
+      --wikipron it=src/Data/sources/wikipron/ita_latn_broad.tsv,ru=src/Data/sources/wikipron/rus_cyrl_narrow.tsv,pt=src/Data/sources/wikipron/por_latn_bz_broad.tsv \
+      --phonetic-out src/Data/processed/phonetic/{lang}.txt \
+      --rarity-out src/Data/processed/rarity/{lang}.txt \
+      --profanity-out src/Data/processed/profanity/{lang}.txt \
+      --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=src/Data/sources/wiktionary/es/raw-wiktextract-data.jsonl.gz,de=src/Data/sources/wiktionary/de/raw-wiktextract-data.jsonl.gz,fr=src/Data/sources/wiktionary/fr/raw-wiktextract-data.jsonl.gz,it=src/Data/sources/wiktionary/it/raw-wiktextract-data.jsonl.gz,ru=src/Data/sources/wiktionary/ru/raw-wiktextract-data.jsonl.gz,pt=src/Data/sources/wiktionary/pt/raw-wiktextract-data.jsonl.gz \
+      --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=src/Data/sources/leipzig/spa_news_2023_1M.tar.gz,fr=src/Data/sources/leipzig/fra_news_2023_1M.tar.gz,it=src/Data/sources/leipzig/ita_news_2023_1M.tar.gz,ru=src/Data/sources/leipzig/rus_news_2023_1M.tar.gz,pt=src/Data/sources/leipzig/por_news_2023_1M.tar.gz
+
+Leave an output out and that kind of pack is not built; the curation flags are the same for every
+pack, so the packs always agree on the vocabulary. The sections below show each kind of pack's own
+flags.
+
 ## The dictionary check (Wiktionary)
 
 The frequency lists come from film and TV subtitles: good at telling how common a word is in
