@@ -1,2 +1,5 @@
 # fr blocklist — words vetoed from the fr pack only (PackBuilder --blocklists).
-# One word per line. Empty for now; add entries as real journey runs surface them.
+# One word per line; add entries as real journey runs surface them.
+
+# English slang that subtitles put in French lines (aube → pussy → … → crépuscule)
+pussy
