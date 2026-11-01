@@ -24,3 +24,24 @@ hotties
 # no rule can tell them from Christmas, which stays a word — a decision, recorded here
 jesus
 santa
+
+# entries the dictionary check counts as words, yet nobody reads as one: des ("Desflurane";
+# in subtitles mostly French or Spanish), co (a clipping of "company"), ne (an archaic "not"),
+# and fifi (vulgar slang, untagged)
+des
+co
+ne
+fifi
+
+# no words, yet listed in an ordinary word's table of forms, which the check takes as words:
+# dialect and nonstandard spellings (et for ate, yous, gots, fleed), amis (archaic plural of ami),
+# abbreviations (hr, kc) and names (fred, adams)
+et
+yous
+gots
+fleed
+amis
+hr
+kc
+fred
+adams

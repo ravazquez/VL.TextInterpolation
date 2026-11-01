@@ -49,6 +49,20 @@ static class Wiktionary
     // (muy for mucho, buon for buono) or a clipping. Wiktionary tags all of these "abbreviation".
     private static readonly string[] ShortenedWords = { "contraction", "apocopic", "clipping", "ellipsis" };
 
+    // An English sense that is no ordinary word of the language: a nonstandard spelling (ze for
+    // "the"), or a dialect word (lait, to seek; hud, a husk) — unless it is also archaic, literary
+    // or poetic (thy). Only for English: the English edition's tags on other languages' words are
+    // unreliable (Portuguese mapa, "map", is tagged obsolete there; Spanish presidente nonstandard).
+    private static readonly string[] Literary = { "archaic", "literary", "poetic" };
+
+    // A capitalized noun is a name (Chicago, George, Yao) unless it names a person by where they
+    // are from or what they belong to (Dane, Irishman).
+    private static readonly string[] PersonGlosses =
+    {
+        "A person from", "A man from", "A woman from", "A native or inhabitant of", "A native of",
+        "An inhabitant of", "A national of", "A member of", "A citizen of",
+    };
+
     // Sense tags that make a sense profane: a vulgar word or a slur. Not "derogatory": it also
     // marks mere insults (dummkopf, idiot).
     private static readonly string[] ProfaneSenses = { "vulgar", "offensive", "slur" };
@@ -102,7 +116,9 @@ static class Wiktionary
             using (stream)
                 foreach (var line in Lines(stream))
                 {
-                    var (word, language, partOfSpeech, noWordSense, monthOrWeekday, ownSense, ownMeaningSense, firstSenseProfane, allSensesProfane) = ReadEntry(line.Span);
+                    var entry = ReadEntry(line.Span);
+                    var (word, language, partOfSpeech, noWordSense, monthOrWeekday, ownSense, ownMeaningSense, firstSenseProfane, allSensesProfane) =
+                        (entry.Word, entry.Language, entry.PartOfSpeech, entry.NoWordSense, entry.MonthOrWeekday, entry.OwnSense, entry.OwnMeaning, entry.FirstSenseProfane, entry.EverySenseProfane);
                     if (word is null || language is null || partOfSpeech is null) continue;
                     if (!words.TryGetValue(language, out var set)) continue;
                     // A native edition files names as plain nouns (the Russian edition's Джон, the
@@ -120,10 +136,15 @@ static class Wiktionary
 
                     bool isWord = WordPartsOfSpeech.Contains(partOfSpeech) || (partOfSpeech == "name" && monthOrWeekday);
                     if (!isWord || noWordSense || IsCapitals(word)) continue;
-                    foreach (var spelling in forms.Prepend(word))
-                        foreach (var key in Keys(spelling, language))
-                            if ((wanted is null || wanted.Contains(key)) && (english || !knownToEnglish.Contains(key)))
-                                set.Add(key);
+                    // The English edition knows names, brands and letters as words too: only an
+                    // ordinary entry makes one (see Ordinary). The others still tell what follows —
+                    // that Chardonnay is a grape and a wine gives chardonnay, filed only as its
+                    // lowercase spelling, a meaning of its own.
+                    if (!english || Ordinary(entry))
+                        foreach (var spelling in forms.Prepend(word))
+                            foreach (var key in Keys(spelling, language))
+                                if ((wanted is null || wanted.Contains(key)) && (english || !knownToEnglish.Contains(key)))
+                                    set.Add(key);
                     foreach (var key in Keys(word, language))
                     {
                         if (wanted is not null && !wanted.Contains(key)) continue;
@@ -281,16 +302,17 @@ static class Wiktionary
     // those is a meaning of its own:
     // more than the act of doing what it inflects (whispering: "the act of one who whispers"), and
     // not a meaning only its plural has (dogs, a greyhound race: a plural stays a plural); and
-    // whether its first sense, and every sense, is profane (ProfaneSenses).
+    // whether its first sense, and every sense, is profane (ProfaneSenses); its first gloss; and
+    // whether every sense is no ordinary word (see Ordinary).
     // Everything else in the (sometimes very large) entry is skipped.
-    private static (string? Word, string? Language, string? PartOfSpeech, bool NoWordSense, bool MonthOrWeekday, bool OwnSense, bool OwnMeaning, bool FirstSenseProfane, bool EverySenseProfane) ReadEntry(ReadOnlySpan<byte> json)
+    private static Entry ReadEntry(ReadOnlySpan<byte> json)
     {
-        string? word = null, language = null, partOfSpeech = null;
-        int senses = 0, notWords = 0, profaneSenses = 0;
+        string? word = null, language = null, partOfSpeech = null, firstGloss = null;
+        int senses = 0, notWords = 0, profaneSenses = 0, oddSenses = 0, oddEnglishSenses = 0;
         bool firstProfane = false;
         bool monthOrWeekday = false, ownSense = false, ownMeaning = false;
         var reader = new Utf8JsonReader(json);
-        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return default;
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return new Entry();
 
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
@@ -304,6 +326,7 @@ static class Wiktionary
                 {
                     senses++;
                     bool notWord = false, abbreviation = false, shortened = false, formOf = false, actOf = false, glossed = false, plural = false, profane = false;
+                    bool nonstandard = false, dialectal = false, literary = false, letter = false;
                     while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
                     {
                         if (reader.ValueTextEquals("tags"u8))
@@ -320,6 +343,10 @@ static class Wiktionary
                                 if (reader.ValueTextEquals("plural"u8) || reader.ValueTextEquals("plural-only"u8)) plural = true;
                                 foreach (var tag in ProfaneSenses)
                                     if (reader.ValueTextEquals(tag)) profane = true;
+                                if (reader.ValueTextEquals("nonstandard"u8)) nonstandard = true;
+                                if (reader.ValueTextEquals("dialectal"u8)) dialectal = true;
+                                foreach (var tag in Literary)
+                                    if (reader.ValueTextEquals(tag)) literary = true;
                             }
                         }
                         else if (reader.ValueTextEquals("form_of"u8) || reader.ValueTextEquals("alt_of"u8))
@@ -333,7 +360,14 @@ static class Wiktionary
                             reader.Read(); // [
                             while (reader.Read() && reader.TokenType == JsonTokenType.String)
                             {
-                                if (!glossed) actOf = ActOf(reader.GetString()!);
+                                if (!glossed)
+                                {
+                                    var gloss = reader.GetString()!;
+                                    actOf = ActOf(gloss);
+                                    // The name of a letter (Spanish ele, Italian bi, Cyrillic ze) is no word.
+                                    letter = gloss.StartsWith("The name of the", StringComparison.Ordinal) && gloss.Contains("letter", StringComparison.Ordinal);
+                                    if (senses == 1) firstGloss = gloss;
+                                }
                                 glossed = true;
                             }
                         }
@@ -352,6 +386,8 @@ static class Wiktionary
                         ownSense = true;
                         ownMeaning |= !actOf && !plural;
                     }
+                    if (noWord || letter) oddSenses++;
+                    if (noWord || letter || nonstandard || (dialectal && !literary)) oddEnglishSenses++;
                 }
             }
             else if (reader.ValueTextEquals("categories"u8))
@@ -371,8 +407,34 @@ static class Wiktionary
                 reader.Skip();
             }
         }
-        return (word, language, partOfSpeech, senses > 0 && notWords == senses, monthOrWeekday, ownSense, ownMeaning, firstProfane, senses > 0 && profaneSenses == senses);
+        return new Entry(word, language, partOfSpeech, senses > 0 && notWords == senses, monthOrWeekday, ownSense, ownMeaning,
+            firstProfane, senses > 0 && profaneSenses == senses, firstGloss,
+            senses > 0 && oddSenses == senses, senses > 0 && oddEnglishSenses == senses);
     }
+
+    // An ordinary entry, of the English edition, makes a word of its language: written in lowercase —
+    // or a capitalized adjective, verb or adverb (English, Christmas), a month or weekday, a person
+    // from somewhere (Dane), or any noun of a language that capitalizes nouns — and not every sense
+    // no ordinary word: an abbreviation, initialism or acronym, a misspelling or pronunciation
+    // spelling, the name of a letter, and for English a nonstandard spelling or a dialect word. So
+    // names, brands and letters (Chicago, Toyota, Yao, ze) are not words, though the edition has
+    // entries for them.
+    private static bool Ordinary(Entry entry)
+    {
+        var word = entry.Word!;
+        if (char.IsUpper(word[0])
+            && !Writing.CapitalizesNouns(entry.Language!)
+            && entry.PartOfSpeech is not ("adj" or "verb" or "adv")
+            && !entry.MonthOrWeekday
+            && !(entry.FirstGloss is { } gloss && PersonGlosses.Any(p => gloss.StartsWith(p, StringComparison.Ordinal))))
+            return false;
+        return entry.Language == MultilingualEdition ? !entry.EveryEnglishSenseOdd : !entry.EverySenseOdd;
+    }
+
+    // What ReadEntry reads of one entry.
+    private readonly record struct Entry(
+        string? Word, string? Language, string? PartOfSpeech, bool NoWordSense, bool MonthOrWeekday, bool OwnSense, bool OwnMeaning,
+        bool FirstSenseProfane, bool EverySenseProfane, string? FirstGloss, bool EverySenseOdd, bool EveryEnglishSenseOdd);
 
     // A gloss that only names the doing of what the word inflects: whispering, "the act of one who
     // whispers"; colliding, "the action of …".

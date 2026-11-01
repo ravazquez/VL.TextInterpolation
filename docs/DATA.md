@@ -47,6 +47,22 @@ as proper nouns, but they are everyday words (Spanish *abril* and *lunes* are pl
 proper noun Wiktionary files under a language's Months or Days of the week counts as a word. The
 frequency lists then only rank words.
 
+The English edition also has entries for things nobody reads as a word, and a word needs an
+**ordinary** one (2026-11-01): **written in lowercase** — or a capitalized adjective, verb or
+adverb (*English*, *Christmas*), a month or weekday, a person by where they are from or what they
+belong to (*Dane*, *Irishman*), or any noun in a language that capitalizes nouns — so a capitalized
+noun is a name, brand or place (*Chicago*, *George*, *Toyota*, the *Yao* people) however the entry
+files it; and **not every sense the name of a letter** (Spanish *ele*, Italian *bi*, Cyrillic *ze*)
+or, for English words, a nonstandard spelling (*ze* for *the*, *im*, *oughta*) or a dialect word
+(*lait*, "to seek"; *hud*, a husk) — unless also archaic, literary or poetic (*thy* stays). The
+English edition's tags on other languages' words are not reliable enough for this (it tags
+Portuguese *mapa*, "map", obsolete and Spanish *presidente* nonstandard), so only names and letters
+go there. The other entries still count for everything else: *chardonnay*, filed only as a
+lowercase spelling of *Chardonnay*, has the grape's meaning. It took 604 English words out of the
+vocabulary, 0–21 per other language. A few entries pass and still read as no word (*des*,
+"Desflurane"; *co*), and an ordinary word's table of forms lists a few more (*et* for *ate*,
+*yous*): the blocklists take those.
+
 Sources: kaikki.org's machine-readable extracts of **seven Wiktionary editions** — English,
 Spanish, German, French, Italian, Russian and Portuguese — one folder each
 (`sources/wiktionary/<edition>/raw-wiktextract-data.jsonl.gz`, ~4.5 GB together, read without

@@ -1,2 +1,5 @@
 # es blocklist — words vetoed from the es pack only (PackBuilder --blocklists).
-# One word per line. Empty for now; add entries as real journey runs surface them.
+# One word per line; add entries as real journey runs surface them.
+
+# the name of the letter V, which the dictionary check misses
+uve

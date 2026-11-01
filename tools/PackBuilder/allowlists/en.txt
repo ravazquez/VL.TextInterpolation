@@ -4,3 +4,6 @@
 # written capitalized in news as names (China, the country), yet words: well done, porcelain
 bravo
 china
+
+# trigonometry, which the dictionary's extract tags dialectal along with every other sense of trig
+trig

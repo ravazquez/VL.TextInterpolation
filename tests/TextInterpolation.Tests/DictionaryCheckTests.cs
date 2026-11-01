@@ -140,6 +140,34 @@ public class DictionaryCheckTests
         Assert.Contains("talento", italian);
     }
 
+    [Fact]
+    public void Only_an_ordinary_entry_makes_a_word()
+    {
+        // The English edition has entries for names, brands and places (Chicago, George, Toyota,
+        // the Yao people), letters (ze, the Cyrillic З), nonstandard spellings (ze for "the") and
+        // dialect words (lait, hud): none is a word, in meaning or in sound. Nationalities (Dane),
+        // literary words (thy), clippings (sis) and rare real words (gauss, fief) are, and so is
+        // chardonnay, filed only as a lowercase spelling of Chardonnay, the grape; what still reads
+        // as no word goes by the blocklist (des, co, ne, fifi; et and yous, from tables of forms),
+        // and trig, which the extract tags dialectal, stays by the allowlist.
+        var meaning = new HashSet<string>(RealData.LoadSemantic("en").Elements);
+        var sound = new HashSet<string>(RealData.LoadPhonetic("en").Elements);
+        foreach (var notWord in new[] { "chicago", "george", "toyota", "yao", "ze", "lait", "hud", "oughta", "des", "co", "ne", "fifi", "et", "yous" })
+        {
+            Assert.DoesNotContain(notWord, meaning);
+            Assert.DoesNotContain(notWord, sound);
+        }
+        foreach (var word in new[] { "dane", "thy", "sis", "gauss", "fief", "christmas", "english", "monday", "hey", "chardonnay", "trig" })
+            Assert.Contains(word, meaning);
+
+        // In other languages only names and letters go (the English edition's tags on them are
+        // not reliable enough for more): Spanish ele (the letter L) and Valium; mapa stays.
+        var spanish = new HashSet<string>(RealData.LoadSemantic("es").Elements);
+        Assert.DoesNotContain("ele", spanish);
+        Assert.DoesNotContain("valium", spanish);
+        Assert.Contains("mapa", new HashSet<string>(RealData.LoadSemantic("pt").Elements));
+    }
+
     public static IEnumerable<object[]> WordsThatAreAlsoForms => new[]
     {
         // Each is also an inflected form of another word — Italian rosa of rodere (to gnaw),
