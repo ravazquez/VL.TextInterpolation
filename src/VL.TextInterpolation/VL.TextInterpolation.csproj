@@ -1,16 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    
     <!-- Assembly name must match the package id / namespace (VL.*), or vvvv can load this
          project under two identities (TextInterpolation.Core vs VL.TextInterpolation) and see
          two distinct ISpace types — which breaks cross-package interface connections. -->
     <AssemblyName>VL.TextInterpolation</AssemblyName>
-
     <!-- NuGet Package Metadata -->
     <PackageId>VL.TextInterpolation</PackageId>
     <Version>0.1.0-alpha</Version>
@@ -22,25 +19,20 @@
     <RepositoryUrl>https://github.com/ravazquez/VL.TextInterpolation</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/ravazquez/VL.TextInterpolation</PackageProjectUrl>
-    
     <!-- Generate XML docs for VL tooltips -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Don't nag about undocumented engine internals -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
-    
     <!-- Root namespace following VL conventions -->
     <RootNamespace>VL.TextInterpolation</RootNamespace>
   </PropertyGroup>
-
   <ItemGroup>
-    <PackageReference Include="VL.Core" Version="2026.8.0-0230-gfb9f4f8349" />
+    <PackageReference Include="VL.Core" Version="2026.8.0-0282-gae355685da" />
   </ItemGroup>
-
   <ItemGroup>
     <InternalsVisibleTo Include="TextInterpolation.Tests" />
     <InternalsVisibleTo Include="PackBuilder" />
     <InternalsVisibleTo Include="QuickTest" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
-
 </Project>
