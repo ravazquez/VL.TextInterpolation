@@ -14,7 +14,7 @@ namespace VL.TextInterpolation;
 /// On Completed for the one frame a plan finishes. A plan that fails shows its error on the
 /// node, as TextLerp does.
 /// </summary>
-[ProcessNode]
+[ProcessNode(Name = "TextLerp (Async)", Category = "TextInterpolation")]
 public sealed class TextLerpAsync : IDisposable
 {
     private readonly BackgroundWork<TextLerp> _work = new();

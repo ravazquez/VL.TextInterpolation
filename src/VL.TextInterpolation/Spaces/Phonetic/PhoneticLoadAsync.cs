@@ -10,7 +10,7 @@ namespace VL.TextInterpolation.Spaces;
 /// Completed for the one frame a load finishes. A load that fails shows its error on the node,
 /// as Load does.
 /// </summary>
-[ProcessNode]
+[ProcessNode(Name = "Load (Async)", Category = "TextInterpolation.Spaces.Phonetic")]
 public sealed class PhoneticLoadAsync : IDisposable
 {
     private readonly BackgroundWork<Phonetic> _work = new();

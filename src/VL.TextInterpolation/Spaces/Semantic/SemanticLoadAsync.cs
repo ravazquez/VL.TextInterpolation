@@ -10,7 +10,7 @@ namespace VL.TextInterpolation.Spaces;
 /// Completed for the one frame a load finishes. A load that fails shows its error on the node,
 /// as Load does.
 /// </summary>
-[ProcessNode]
+[ProcessNode(Name = "Load (Async)", Category = "TextInterpolation.Spaces.Semantic")]
 public sealed class SemanticLoadAsync : IDisposable
 {
     private readonly BackgroundWork<Semantic> _work = new();
