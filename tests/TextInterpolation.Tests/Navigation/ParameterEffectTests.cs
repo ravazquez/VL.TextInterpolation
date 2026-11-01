@@ -194,6 +194,59 @@ public class ParameterEffectTests
         Assert.NotEqual(greedy, wide); // over a real vocabulary exploring more paths finds a different (better) route
     }
 
+    // ── Surprise, Variation, Seed: the walk's own preferences, on real sound ─────
+
+    // The English pairs of the evaluation (tools/Evaluation/pairs.tsv): on a dozen pairs, a walk
+    // cutting some journeys short and padding others still comes out even.
+    private static readonly (string From, string To)[] SoundPairs = File.ReadLines(Path.GetFullPath(Path.Combine(
+            RealData.Processed, "..", "..", "..", "tools", "Evaluation", "pairs.tsv")))
+        .Select(line => line.Split('\t')).Where(p => p[1] == "en" && p[2] == "en").Select(p => (p[3], p[4])).ToArray();
+
+    private static List<IReadOnlyList<string>> SoundJourneys(Walk walk)
+    {
+        var sound = RealData.LoadPhonetic("en");
+        return SoundPairs.Where(p => sound.LanguagesOf(p.From).Count > 0 && sound.LanguagesOf(p.To).Count > 0)
+            .Select(p => Travel(new SpaceOptions(sound), walk, p.From, p.To)).ToList();
+    }
+
+    private static int Between(IEnumerable<IReadOnlyList<string>> journeys) => journeys.Sum(j => j.Count - 2);
+
+    private static readonly EditDistance Look = new((a, b) => a == b ? 0f : 1f);
+
+    // How different consecutive words look, on average over the steps before the arrival.
+    private static float LookChange(IEnumerable<IReadOnlyList<string>> journeys)
+    {
+        var changes = journeys.SelectMany(j => Enumerable.Range(0, Math.Max(0, j.Count - 2)).Select(i => Look.Between(j[i], j[i + 1]))).ToList();
+        return changes.Count == 0 ? 0f : changes.Average();
+    }
+
+    [Fact]
+    public void Surprise_steps_to_words_that_look_different_and_keeps_the_journeys_length()
+    {
+        // In sound, words that sound alike and are written otherwise: shoe → sue → shoo → chute.
+        // Surprise makes a look-alike step dearer in proportion to its size, so journeys keep
+        // their length; a fixed amount per step cut wet → dry from 7 words to 3.
+        var plain = SoundJourneys(new Walk());
+        var surprised = SoundJourneys(new Walk(Surprise: 1f));
+
+        Assert.True(LookChange(surprised) > LookChange(plain), $"look change {LookChange(plain):F2} → {LookChange(surprised):F2}");
+        Assert.True(Between(surprised) >= 0.9 * Between(plain), $"words between {Between(plain)} → {Between(surprised)}");
+    }
+
+    [Fact]
+    public void Each_seed_gives_its_own_journey_the_same_every_time_and_only_with_variation()
+    {
+        var best = SoundJourneys(new Walk());
+        Assert.Equal(best, SoundJourneys(new Walk(Seed: 7))); // no Variation: the seed does nothing
+
+        var seeds = Enumerable.Range(1, 4).Select(seed => SoundJourneys(new Walk(Variation: 0.5f, Seed: seed))).ToList();
+        Assert.Equal(seeds[0], SoundJourneys(new Walk(Variation: 0.5f, Seed: 1))); // the same every time
+        int varied = Enumerable.Range(0, best.Count).Count(i => seeds.Select(s => string.Join(" ", s[i])).Distinct().Count() > 1);
+        Assert.True(varied >= best.Count * 2 / 3, $"seeds gave other journeys for {varied} of {best.Count} pairs");
+        foreach (var journeys in seeds)
+            Assert.True(Between(journeys) >= 0.9 * Between(best), $"words between {Between(best)} → {Between(journeys)}");
+    }
+
     // ── Mode-awareness: a space's walk settings do NOTHING when another leads by its line ──
 
     [Fact]
@@ -207,6 +260,6 @@ public class ParameterEffectTests
             new SpaceOptions(spelling, 0.4f, Mode: spellingWalk),
         }).Travel(Route.Between(w[0], w[^1]));
 
-        Assert.Equal(Led(new Walk(PathsExplored: 1, Drift: 0f)), Led(new Walk(PathsExplored: 64, Drift: 0.5f)));
+        Assert.Equal(Led(new Walk(PathsExplored: 1, Drift: 0f)), Led(new Walk(PathsExplored: 64, Drift: 0.5f, Surprise: 2f, Variation: 1f, Seed: 7)));
     }
 }

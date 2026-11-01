@@ -198,7 +198,7 @@ public sealed class Navigator
                 // Besides the neighbors the spaces propose, the goal itself is always a candidate: a
                 // walk arrives whenever stepping onto it is worth the step, not only when the goal
                 // happens to be among the proposals (the walk would wander, then jump).
-                var steps = new List<(string Candidate, bool Arrives, float Remaining, float Scaled, float Penalty)>();
+                var steps = new List<(string Candidate, bool Arrives, float Remaining, float Scaled, float Penalty, float Preference)>();
                 foreach (var candidate in Candidates(node.Head, node.Parent is null ? null : goal.Target))
                 {
                     if (OnPath(node, candidate))
@@ -232,18 +232,26 @@ public sealed class Navigator
                     if ((tooClose || d <= 0f) && !arrives)
                         continue;
 
-                    steps.Add((candidate, arrives, remaining, scaled, penalty));
+                    steps.Add((candidate, arrives, remaining, scaled, penalty, arrives ? 0f : WalkPreference(node.Head, candidate)));
                 }
 
                 // Affinities choose among the steps on offer — each pays only what it costs beyond the
                 // best of them — so a preference never makes taking a step itself dearer (it would cut
                 // the journey short: a walk preferring everyday words leapt instead of stepping).
+                // The walk's own preferences (Surprise, Variation) make a step dearer in proportion
+                // to its size, beyond the best step on offer: a fixed amount would weigh on every
+                // small step and cut journeys short (wet → dry in 3 words, not 7). Arriving pays as
+                // much as an average step on offer, so they draw the walk neither to the goal early
+                // nor away from it.
                 float bestPenalty = steps.Count == 0 ? 0f : steps.Min(s => s.Penalty);
-                foreach (var (candidate, arrives, remaining, scaled, penalty) in steps)
+                float bestPreference = steps.Where(s => !s.Arrives).Select(s => s.Preference).DefaultIfEmpty(0f).Min();
+                float arrivalPreference = steps.Where(s => !s.Arrives).Select(s => s.Preference).DefaultIfEmpty(0f).Average();
+                foreach (var (candidate, arrives, remaining, scaled, penalty, preference) in steps)
                 {
                     // A step costs the square of its size against each space's own scale, so a walk
                     // keeps each space's pace: many small steps beat one big jump.
-                    float g = node.G + scaled * scaled + (penalty - bestPenalty);
+                    float dearer = (arrives ? arrivalPreference : preference) - bestPreference;
+                    float g = node.G + scaled * scaled * (1f + dearer) + (penalty - bestPenalty);
 
                     // Reaching the goal's point is arriving: at the goal's own word, not at a
                     // translation of it (lleno for cheio is at distance 0 — the journey ends on cheio).
@@ -296,6 +304,33 @@ public sealed class Navigator
             result.Add(target);
 
         return result;
+    }
+
+    // What the walk's own preferences hold against a step, as a share of its cost: looking like the
+    // element it steps from (Surprise), and the seed's preference for or against it (Variation).
+    private float WalkPreference(string from, string to)
+    {
+        float preference = 0f;
+        if (_walk.Surprise != 0f)
+            preference += _walk.Surprise * (1f - Look.Between(from, to));
+        if (_walk.Variation != 0f)
+            preference += _walk.Variation * Chance(_walk.Seed, from, to);
+        return preference;
+    }
+
+    // How alike two elements look: letters changed, against the longer one (0 = same, 1 = all different).
+    private static readonly EditDistance Look = new((a, b) => char.ToLowerInvariant(a) == char.ToLowerInvariant(b) ? 0f : 1f);
+
+    // A number from 0 to 1 fixed by the seed and the step: the same every run (FNV-1a).
+    private static float Chance(int seed, string from, string to)
+    {
+        uint hash = 2166136261u;
+        void Add(int value) { hash ^= (uint)value; hash *= 16777619u; }
+        Add(seed);
+        foreach (char c in from) Add(c);
+        Add(0);
+        foreach (char c in to) Add(c);
+        return hash / (float)uint.MaxValue;
     }
 
     // Whether a word is one to avoid: profane in one of its languages.
