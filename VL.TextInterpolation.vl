@@ -1,0 +1,28 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Document xmlns:p="property" xmlns:r="reflection" Id="Ke9yOPkhAcW1PmX7zHNDmY" LanguageVersion="2026.8.0-0282-gae355685da" Version="0.128">
+  <NugetDependency Id="95MlTJAKZCLuZmIQGdOfg4" Location="VL.CoreLib" Version="2026.8.0-0282-gae355685da" />
+  <Patch Id="OeHXRIabDw7KIeB2OUWMhQ">
+    <Canvas Id="oRG6YMgs4KHIBYhsPOK5k7" DefaultCategory="TextInterpolation" CanvasType="FullCategory" />
+    <!--
+
+    ************************ Application ************************
+
+-->
+    <Node Name="Application" Bounds="100,100" Id="Uru1hET4b7FkRTwvH06Biz">
+      <p:NodeReference>
+        <Choice Kind="ContainerDefinition" Name="Process" />
+        <CategoryReference Kind="Category" Name="Primitive" />
+      </p:NodeReference>
+      <Patch Id="foCA5rqartfkqT0jX7qDFG">
+        <Canvas Id="4FeX9fgMi1ollvYXTlkUCy" CanvasType="Group" />
+        <Patch Id="RBGXtSnm7LSz9HZrxSO4tt" Name="Create" />
+        <Patch Id="Wgs0jOv1oUQQmgDld8CVOw" Name="Update" />
+        <ProcessDefinition Id="cxvRisIUAHsENQBwS5B0JF">
+          <Fragment Id="CD4cUGdqz4eeKb0X0EUmtv" Patch="RBGXtSnm7LSz9HZrxSO4tt" Enabled="true" />
+          <Fragment Id="LQyhy8O7ySobf4lXT8aKu0" Patch="Wgs0jOv1oUQQmgDld8CVOw" Enabled="true" />
+        </ProcessDefinition>
+      </Patch>
+    </Node>
+  </Patch>
+  <PlatformDependency Id="NZwLTPCw06ryGn7S05PvFg" Location="./lib/net10.0/VL.TextInterpolation.dll" IsForward="true" />
+</Document>

@@ -8,31 +8,34 @@
          project under two identities (TextInterpolation.Core vs VL.TextInterpolation) and see
          two distinct ISpace types — which breaks cross-package interface connections. -->
     <AssemblyName>VL.TextInterpolation</AssemblyName>
-    <!-- NuGet Package Metadata -->
-    <PackageId>VL.TextInterpolation</PackageId>
-    <Version>0.1.0-alpha</Version>
-    <Authors>ravazquez</Authors>
-    <Description>Text interpolation for vvvv gamma — lerp between texts the way you lerp colors through color spaces: journeys of real intermediate words through spelling, sound, meaning, and appearance, performed per-character in real time. The linguistic spaces need external data (IPA dictionaries, ConceptNet Numberbatch packs) that is NOT included — see the project's docs/DATA.md.</Description>
-    <PackageTags>vvvv;vl;text;interpolation;lerp;animation;generative;kinetic-typography;semantic</PackageTags>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
-    <RepositoryUrl>https://github.com/ravazquez/VL.TextInterpolation</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://github.com/ravazquez/VL.TextInterpolation</PackageProjectUrl>
+    <!-- Root namespace following VL conventions -->
+    <RootNamespace>VL.TextInterpolation</RootNamespace>
     <!-- Generate XML docs for VL tooltips -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Don't nag about undocumented engine internals -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
-    <!-- Root namespace following VL conventions -->
-    <RootNamespace>VL.TextInterpolation</RootNamespace>
+    <!-- The package is the repository root, as vvvv expects of a package (the Gray Book's "Creating
+         a new Library"): VL.TextInterpolation.nuspec and VL.TextInterpolation.vl side by side, the
+         library in lib/, help patches in help/. The nuspec holds the version and every package
+         detail; dotnet pack packs it. -->
+    <NuspecFile>..\..\VL.TextInterpolation.nuspec</NuspecFile>
+    <NuspecBasePath>..\..</NuspecBasePath>
   </PropertyGroup>
   <ItemGroup>
+    <!-- vvvv supplies VL.Core: the package does not depend on it (the nuspec lists no dependencies;
+         this preview build is only on vvvv's own feed), while the tests and tools that reference
+         this project get it from here. -->
     <PackageReference Include="VL.Core" Version="2026.8.0-0282-gae355685da" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TextInterpolation.Tests" />
     <InternalsVisibleTo Include="PackBuilder" />
     <InternalsVisibleTo Include="QuickTest" />
-    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
+  <!-- Every build puts the library where the package's VL.TextInterpolation.vl looks for it, so the
+       repository works as a package in vvvv (started with its package-repositories argument naming
+       the folder that holds it). A vvvv holding the library open only makes this a warning. -->
+  <Target Name="CopyToPackage" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).xml" DestinationFolder="$(MSBuildThisFileDirectory)..\..\lib\$(TargetFramework)" SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue" />
+  </Target>
 </Project>

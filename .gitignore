@@ -18,3 +18,6 @@ packages/
 # OS
 .DS_Store
 Thumbs.db
+
+# The library, built where the package (the repository root) keeps it
+lib/
