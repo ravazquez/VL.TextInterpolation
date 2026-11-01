@@ -1,2 +1,5 @@
 # de blocklist — words vetoed from the de pack only (PackBuilder --blocklists).
-# One word per line. Empty for now; add entries as real journey runs surface them.
+# One word per line; add entries as real journey runs surface them.
+
+# vulgar, though Wiktionary tags no sense of it so (docs/DATA.md, Profanity packs)
+drecksack
