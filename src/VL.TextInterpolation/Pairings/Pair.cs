@@ -5,8 +5,8 @@ namespace VL.TextInterpolation.Pairings;
 /// either of which may be absent — so traveling, appearing and disappearing are one shape, not
 /// three special cases. A pair with both travels; an appearing unit has no source; a
 /// disappearing unit has no target. Positions are the unit's index in its own sequence (-1 when
-/// absent) and interpolate for reorder / collapse. Pairing runs at every granularity: the units
-/// are just strings (characters, words, lines).
+/// absent). The units are just strings: elements (words or characters), and the lines and blocks
+/// the lerp pairs itself.
 /// </summary>
 /// <param name="Source">The source unit, or null if this unit is appearing.</param>
 /// <param name="Target">The target unit, or null if this unit is disappearing.</param>

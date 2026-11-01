@@ -1,12 +1,12 @@
 # External data
 
-The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally (or fetched). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (each has a `SOURCES.txt` with links and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`, `processed/profanity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
+The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally — the NuGet package holds none of it, and a tool to download the packs is planned (see [Getting the packs](#getting-the-packs)). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (note in each folder's `SOURCES.txt` the links, dates and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`, `processed/profanity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
 
 ## Building every pack at once
 
 With every source downloaded (each section below says what and from where), one run builds every
-pack for all seven languages with every check — about 20 minutes, most of it reading the
-Wiktionary editions and Numberbatch:
+pack for all seven languages with every check — about 7 minutes (2026-11-02), most of it reading
+the Wiktionary editions and Numberbatch:
 
     dotnet run --project tools/PackBuilder -c Release -- \
       --langs en,es,de,fr,it,ru,pt \
@@ -25,9 +25,9 @@ Wiktionary editions and Numberbatch:
       --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=src/Data/sources/wiktionary/es/raw-wiktextract-data.jsonl.gz,de=src/Data/sources/wiktionary/de/raw-wiktextract-data.jsonl.gz,fr=src/Data/sources/wiktionary/fr/raw-wiktextract-data.jsonl.gz,it=src/Data/sources/wiktionary/it/raw-wiktextract-data.jsonl.gz,ru=src/Data/sources/wiktionary/ru/raw-wiktextract-data.jsonl.gz,pt=src/Data/sources/wiktionary/pt/raw-wiktextract-data.jsonl.gz \
       --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=src/Data/sources/leipzig/spa_news_2023_1M.tar.gz,fr=src/Data/sources/leipzig/fra_news_2023_1M.tar.gz,it=src/Data/sources/leipzig/ita_news_2023_1M.tar.gz,ru=src/Data/sources/leipzig/rus_news_2023_1M.tar.gz,pt=src/Data/sources/leipzig/por_news_2023_1M.tar.gz
 
-Leave an output out and that kind of pack is not built; the curation flags are the same for every
-pack, so the packs always agree on the vocabulary. The sections below show each kind of pack's own
-flags.
+Leave an output out and that kind of pack is not built. Give every run the same curation flags as
+above — `--wiktionary` and `--capitalization` included — or its packs will not agree on the
+vocabulary with the others. The sections below show each kind of pack's own flags.
 
 ## The dictionary check (Wiktionary)
 
@@ -53,8 +53,8 @@ adverb (*English*, *Christmas*), a month or weekday, a person by where they are 
 belong to (*Dane*, *Irishman*), or any noun in a language that capitalizes nouns — so a capitalized
 noun is a name, brand or place (*Chicago*, *George*, *Toyota*, the *Yao* people) however the entry
 files it; and **not every sense the name of a letter** (Spanish *ele*, Italian *bi*, Cyrillic *ze*)
-or, for English words, a nonstandard spelling (*ze* for *the*, *im*, *oughta*) or a dialect word
-(*lait*, "to seek"; *hud*, a husk) — unless also archaic, literary or poetic (*thy* stays). The
+or, for English words, a nonstandard spelling (*ze* for *the*, *im*, *oughta*), or a dialect word
+(*lait*, "to seek"; *hud*, a husk) that is not also archaic, literary or poetic (*thy* stays). The
 English edition's tags on other languages' words are not reliable enough for this (it tags
 Portuguese *mapa*, "map", obsolete and Spanish *presidente* nonstandard), so only names and letters
 go there. The other entries still count for everything else: *chardonnay*, filed only as a
@@ -69,8 +69,8 @@ Spanish, German, French, Italian, Russian and Portuguese — one folder each
 unpacking), all in one shared part-of-speech scheme. **Every language is checked against the
 English edition and against its own edition**, so the check is the same for every language. The
 English edition, which describes every language with the same care, decides every spelling it
-knows — word, inflected form, name or misspelling. A language's own edition adds only the words
-the English one does not know at all — German compounds like *Krankenakte*, Portuguese
+knows in the run's languages — word, inflected form, name or misspelling. A language's own
+edition adds only the words the English one lists in none of them — German compounds like *Krankenakte*, Portuguese
 derivations like *clandestinidade* — and only for its own language: the native editions file
 names as plain nouns (the Russian edition's *Джон*, *Москва*; so a capitalized headword counts
 there only in German, which capitalizes every noun), keep oddities (the French edition's *the*, a
@@ -79,11 +79,12 @@ count as forms — forms tagged with what they inflect for (case, number, tense,
 alternative spellings and abbreviations the tables also list (*Black Jack* for *Blackjack*, *OK*). Inflected forms
 come from the editions' inflection tables (*хорошего*, *liberi*, *lisons*), so the rarity packs
 keep ranking inflected words (an expression's table — *John Doe*, *London Eye* — adds nothing).
-License: CC BY-SA 4.0. Give all seven to any PackBuilder run, each as edition=file:
+License: CC BY-SA 4.0 (see [Licenses](#licenses)). Give all seven to any PackBuilder run, each as
+edition=file:
 
     --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=src/Data/sources/wiktionary/es/raw-wiktextract-data.jsonl.gz,de=src/Data/sources/wiktionary/de/raw-wiktextract-data.jsonl.gz,fr=src/Data/sources/wiktionary/fr/raw-wiktextract-data.jsonl.gz,it=src/Data/sources/wiktionary/it/raw-wiktextract-data.jsonl.gz,ru=src/Data/sources/wiktionary/ru/raw-wiktextract-data.jsonl.gz,pt=src/Data/sources/wiktionary/pt/raw-wiktextract-data.jsonl.gz
 
-It applies to every pack the run builds (semantic, phonetic, rarity). Words are matched lowercased
+It applies to every pack the run builds (semantic, phonetic, rarity, profanity). Words are matched lowercased
 (Wiktionary keeps German nouns capitalized) and without stress marks (Russian tables mark stress:
 *хоро́шего*), Russian with ё read as е too. A spelling the subtitles mean in another language can
 still pass when it is also a word here: *hora* and *gato* stay English (Wiktionary lists both as
@@ -107,7 +108,7 @@ code word; *Tom*, a two-dollar bill) next to their lowercase dictionary twin (*c
 Source: the [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download)'s news
 corpora (1M sentences of 2023 per language, `sources/leipzig/<code>_news_2023_1M.tar.gz`, read
 as published; only each archive's case-keeping word list is used). License: CC BY — credit the
-Leipzig Corpora Collection. Give one per language, with the dictionary check:
+Leipzig Corpora Collection (see [Licenses](#licenses)). Give one per language, with the dictionary check:
 
     --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=src/Data/sources/leipzig/spa_news_2023_1M.tar.gz,fr=src/Data/sources/leipzig/fra_news_2023_1M.tar.gz,it=src/Data/sources/leipzig/ita_news_2023_1M.tar.gz,ru=src/Data/sources/leipzig/rus_news_2023_1M.tar.gz,pt=src/Data/sources/leipzig/por_news_2023_1M.tar.gz
 
@@ -130,9 +131,9 @@ One pronunciation source per language, all equal:
 | Russian    | `wikipron/rus_cyrl_narrow.tsv`                     | `ru.txt` |
 | Portuguese | `wikipron/por_latn_bz_broad.tsv` (Brazil)          | `pt.txt` |
 
-[open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) has no Italian or Russian, and its Brazilian Portuguese list lacks basic words (*noite*, *dia*, *tempo*), so those three come from [WikiPron](https://github.com/CUNY-CL/wikipron)'s Wiktionary scrape (`data/scrape/tsv/`, CC BY-SA).
+[open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) has no Italian or Russian, and its Brazilian Portuguese list lacks basic words (*noite*, *dia*, *tempo*), so those three come from [WikiPron](https://github.com/CUNY-CL/wikipron)'s Wiktionary scrape (`data/scrape/tsv/`, Wiktionary's CC BY-SA; see [Licenses](#licenses)).
 
-PackBuilder builds one phonetic pack per language with **the same curation as the semantic packs** (frequency cut + lemma filter + that language's blocklist — see below), so sound and meaning speak the same vocabulary:
+PackBuilder builds one phonetic pack per language with **the same curation as the semantic packs** (the dictionary and capitalization checks, frequency cut, lemma filter, that language's blocklist and allowlist — see below), so sound and meaning speak the same vocabulary:
 
     dotnet run --project tools/PackBuilder -c Release -- \
       --langs en,es,de,fr,it,ru,pt \
@@ -143,6 +144,8 @@ PackBuilder builds one phonetic pack per language with **the same curation as th
       --top 50000 \
       --ipa-dict en=src/Data/sources/ipa-dict/en_US.txt,de=src/Data/sources/ipa-dict/de.txt,es=src/Data/sources/ipa-dict/es_ES.txt,fr=src/Data/sources/ipa-dict/fr_FR.txt \
       --wikipron it=src/Data/sources/wikipron/ita_latn_broad.tsv,ru=src/Data/sources/wikipron/rus_cyrl_narrow.tsv,pt=src/Data/sources/wikipron/por_latn_bz_broad.tsv \
+      --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=…,de=…,fr=…,it=…,ru=…,pt=… \
+      --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=…,fr=…,it=…,ru=…,pt=… \
       --phonetic-out src/Data/processed/phonetic/{lang}.txt
 
 (Add `--numberbatch`/`--semantic-out` from the semantic workflow below to build both kinds of pack in one run.) Every source is cleaned the same way — WikiPron phones joined, tie bars and optional-sound parentheses dropped, so German /t͡s/ and Russian /ts/ are the same affricate. Each word keeps **one** pronunciation: of a source's variants, the one closest to all the others (WikiPron lists variants alphabetically, so "first" would often pick a regional one). Russian *ё* is optional in writing, so a pronunciation listed under *ребёнок* also serves the vocabulary's *ребенок*. `--phonetic-out` needs a source for every language in `--langs`; a language with no surviving words is an error and **nothing is written**.
@@ -167,15 +170,16 @@ Unselected languages cannot leak into a journey — their words are simply not i
 `Semantic` needs cross-lingual word embeddings — **ConceptNet Numberbatch**. Not committed; download once, then preprocess into a pack.
 
 - Source: [commonsense/conceptnet-numberbatch](https://github.com/commonsense/conceptnet-numberbatch) — the multilingual `numberbatch-<version>.txt` puts ~78 languages in one shared vector space.
-- **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it — a `.sempack` counts), keep CC BY-SA and credit Luminoso Technologies. The data ships as a separately-licensed asset; the code stays MIT.
+- **License: CC BY-SA 4.0.** If you redistribute it (or a subset/index derived from it — a `.sempack` counts), keep CC BY-SA and credit Luminoso Technologies (see [Licenses](#licenses)); the code stays MIT.
 - Unlike the phonetic space, `Semantic` has **no fallback**: a word outside the loaded packs has no meaning to it (no proposals, max distance).
 
 ### Building them: one pack per language, in one pass
 
 Never load raw Numberbatch text at runtime. **PackBuilder** reads the published archive
 directly (`sources/numberbatch/numberbatch-19.08.txt.gz` — no unpacking) and writes **one
-`.sempack` per language** in a single pass: per-language curation (frequency cut + lemma filter +
-that language's blocklist, so inflected forms and junk never enter the data), every (spelling,
+`.sempack` per language** in a single pass: per-language curation (the dictionary and
+capitalization checks, frequency cut, lemma filter, that language's blocklist and allowlist, so
+names, inflected forms and junk never enter the data), every (spelling,
 language) reading kept, a nearest-neighbor index per pack:
 
     dotnet run --project tools/PackBuilder -c Release -- \
@@ -186,6 +190,8 @@ language) reading kept, a nearest-neighbor index per pack:
       --blocklists tools/PackBuilder/blocklists \
       --allowlists tools/PackBuilder/allowlists \
       --top 50000 \
+      --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=…,de=…,fr=…,it=…,ru=…,pt=… \
+      --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=…,fr=…,it=…,ru=…,pt=… \
       --semantic-out src/Data/processed/semantic/{lang}.sempack
 
 Numberbatch writes German *ß* as *ss* (*heiss* for *heiß*); the pack spells each word as the
@@ -202,8 +208,11 @@ own), and meaning measures words at one point at distance 0 — so a journey nev
 its translation, whatever languages are loaded, and languages without English share points too
 (*perro* and *chien*). Building the points needs English among `--langs`.
 
-`--langs` is an unordered selection; apart from the translation points, which read English,
-nothing about one language depends on another or on the order given. A language with no vectors
+`--langs` is an unordered selection: the order given changes nothing. Which languages it holds
+matters in two places: the translation points read English, and a language's own edition adds only
+the words the English edition lists in none of the run's languages — so a language built alone
+keeps words the full build leaves out (French alone keeps *the*, *you*, *yeah*: 36,183 ranked words
+instead of 34,750). The packs are built with all seven. A language with no vectors
 in the source is an error and **no packs are written** —
 a build never silently produces an empty pack. Adding a language: see
 [Adding a language, or your own data](#adding-a-language-or-your-own-data).
@@ -223,22 +232,23 @@ seven languages: ~2 s).
 
 ### Curation data (frequency lists + lemma lists)
 
-PackBuilder expects, per language (each optional — a missing one is reported); the same curation feeds both the semantic and the phonetic packs:
+PackBuilder expects, per language (each optional — a missing one is reported); the same curation feeds every pack:
 
 - `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`. The same lists also become the rarity packs (below).
-- `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODC-BY). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*) **or its main Wiktionary entry gives it a meaning of its own** as a thing, quality or manner — Italian *rosa* (a rose; also a form of *rodere*, to gnaw), *triste*, *tardi*; French *souris* (a mouse; also "I smile"); Spanish *mojado* (wet). Not when the word's main entry is the form (*ran*, past of *run*, though a rare noun too), nor for a meaning that is only the act of doing what it inflects or one only its plural has (*dogs*, a greyhound race). With the dictionary check, words Wiktionary knows **only** as forms or other spellings of another word leave too, where the lemma list misses them: *children*, Spanish *quererlo* (*querer* with a pronoun attached).
+- `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODbL 1.0 — see [Licenses](#licenses)). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*) **or its main Wiktionary entry gives it a meaning of its own** as a thing, quality or manner — Italian *rosa* (a rose; also a form of *rodere*, to gnaw), *triste*, *tardi*; French *souris* (a mouse; also "I smile"); Spanish *mojado* (wet). Not when the word's main entry is the form (*ran*, past of *run*, though a rare noun too), nor for a meaning that is only the act of doing what it inflects or one only its plural has (*dogs*, a greyhound race). With the dictionary check, words Wiktionary knows **only** as forms or other spellings of another word leave too, where the lemma list misses them: *children*, Spanish *quererlo* (*querer* with a pronoun attached).
 
 - `tools/PackBuilder/blocklists/<lang>.txt` — ours, committed: one vetoed word per line (`#` comments) — slurs, subtitle fragments, junk that real journeys surfaced. A veto applies **to that language only**: vetoing English *sotto* leaves Italian *sotto* ("under") alone.
 - `tools/PackBuilder/allowlists/<lang>.txt` — ours, committed: the opposite, one word per line (`#` comments) kept **whatever the dictionary and capitalization checks say** — real words the checks get wrong (Russian *рождество*, Christmas, is written capitalized in news, so it reads as a name) — and never profane (Italian *casino* opens as "brothel"; see Profanity packs). For that language only; a word on both lists is an error.
 
-A missing wordlist keeps all of that language's words; a missing lemma list keeps inflected forms.
+A missing wordlist keeps all of that language's words (an error with `--rarity-out`); a missing
+lemma list keeps inflected forms.
 
-Note: `--top` is effectively capped by the wordlist's own length — with a `<lang>_50k.txt` list, `--top 100000` still yields at most ~50k words (PackBuilder prints a note when this happens). For a bigger cut, use a longer frequency list (hermitdave also publishes `_full` lists).
+Note: `--top` is capped by how many of the wordlist's words pass the checks — of a `<lang>_50k.txt` list about 33,000–43,000 (2026-11-02), so `--top 50000` already keeps them all, and PackBuilder prints a note for every language. For a bigger cut, use a longer frequency list (hermitdave also publishes `_full` lists).
 
 ## Rarity packs
 
 The `Rarity` affinity (the register dial) ranks words by how common they are. PackBuilder turns
-each language's whole frequency list into a **rarity pack**, `processed/rarity/{lang}.txt` — one
+each language's whole frequency list, checked like every word, into a **rarity pack**, `processed/rarity/{lang}.txt` — one
 word per line, most common first, every line naming its language (`word<TAB>lang`):
 
     dotnet run --project tools/PackBuilder -c Release -- \
@@ -246,10 +256,13 @@ word per line, most common first, every line naming its language (`word<TAB>lang
       --wordlists src/Data/sources/wordlists \
       --blocklists tools/PackBuilder/blocklists \
       --allowlists tools/PackBuilder/allowlists \
+      --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=…,de=…,fr=…,it=…,ru=…,pt=… \
+      --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=…,fr=…,it=…,ru=…,pt=… \
       --rarity-out src/Data/processed/rarity/{lang}.txt
 
-Words are cleaned like everywhere (lowercase, letters only, that language's blocklist) but **not**
-cut or lemma-filtered: a ranking has to rank inflected forms too, or *cats* would count as the
+Words are checked and cleaned like everywhere (the dictionary and capitalization checks,
+lowercase, letters only, that language's allowlist and blocklist) but **not** cut or
+lemma-filtered: a ranking has to rank inflected forms too, or *cats* would count as the
 rarest of words. At runtime, `Rarity.Load` takes a spread of rarity packs — one per language,
 combined symmetrically (a spelling ranked in several languages is judged by whichever rarity fits
 best) — and refuses raw frequency lists.
@@ -284,6 +297,48 @@ all. A word is profane in its own language only — French *con* is, Spanish *co
 not: at runtime, `Profanity.Load` takes a spread of profanity packs, one per language, and a
 navigator avoids a word profane in one of the languages it knows the word in (a word whose
 languages no space in the mix knows, as in spelling alone, is judged by every loaded pack).
+
+## Licenses
+
+The code is MIT. The packs are built from the datasets below and carry their terms, as each
+source stated them on 2026-11-02.
+
+| dataset | in which packs | license | what it asks |
+| --- | --- | --- | --- |
+| [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) 19.08, by Luminoso Technologies | semantic (the vectors) | CC BY-SA 4.0 | credit — "This data contains semantic vectors from ConceptNet Numberbatch, by Luminoso Technologies, Inc. You may redistribute or modify the data under the terms of the CC-By-SA 4.0 license." — and share-alike. Numberbatch is built on ConceptNet 5.7 (Wiktionary, WordNet, Open Mind Common Sense), GloVe, word2vec and OpenSubtitles 2016; ConceptNet's own credit and the WordNet 3.0 notice belong with it. |
+| Wiktionary, seven editions, extracted by [kaikki.org](https://kaikki.org) (wiktextract) | every pack (the dictionary check); semantic (the translations); profanity (the tags) | CC BY-SA 4.0 (and GFDL; either may be followed) | credit Wiktionary's contributors, link the editions, say what was changed. kaikki asks to be cited (Ylonen, LREC 2022). |
+| [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) 2018 (from OpenSubtitles 2018) | every pack (the vocabulary); rarity (the ranking) | content CC BY-SA 4.0 | credit Hermit Dave; OPUS asks for a link to opensubtitles.org and the Lison & Tiedemann 2016 citation. |
+| [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) | semantic, phonetic, profanity (the lemma filter) | **ODbL 1.0** | the notice "Contains information from Lemmatization Lists, which is made available here under the Open Database License (ODbL)" — see the open question below. |
+| [ipa-dict](https://github.com/open-dict-data/ipa-dict) `en_US` (cmudict-ipa, from the CMU Pronouncing Dictionary) | phonetic (English) | MIT (ipa-dict, cmudict-ipa) and CMUdict's BSD-style license | keep the three notices; CMU asks to be acknowledged. |
+| ipa-dict `de` (german-ipa-dict, from Wiktionary) | phonetic (German) | CC BY-SA | credit german-ipa-dict and Wiktionary's contributors. |
+| ipa-dict `es_ES` (generated by spanish-pronunciation-rules-php) | phonetic (Spanish) | ipa-dict's MIT default; the word list it was generated from is not stated | keep the MIT notice — see the open questions. |
+| ipa-dict `fr_FR` (the ipa-dict project's own) | phonetic (French) | MIT | keep the notice. |
+| [WikiPron](https://github.com/CUNY-CL/wikipron) (scraped from Wiktionary) | phonetic (Italian, Russian, Portuguese) | Wiktionary's, CC BY-SA (a BY-SA 3.0 adaptation may be licensed under 4.0) | credit Wiktionary's contributors; WikiPron asks to be cited (Lee et al., LREC 2020). |
+| [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download) news 2023 | every pack but German's (the capitalization check — no text is kept) | CC BY, as its terms of usage state (unconfirmed 2026-11-02: the page could not be read) | credit the Leipzig Corpora Collection. |
+| MUSE (evaluation only) | none | CC BY-NC 4.0 | never in a pack. |
+
+So every kind of pack is **CC BY-SA 4.0** (Numberbatch, Wiktionary and the frequency lists are
+share-alike), and carries the credits of every dataset it is built from and a note of what
+PackBuilder changed (selected, checked, filtered, lowercased, reformatted; for semantic packs,
+translations merged into shared points and a nearest-neighbor index added). The rarity packs use no
+lemma lists and no Numberbatch. The blocklists, allowlists and evaluation pairs are ours (MIT).
+
+**Open questions** (no pack is distributed until they are settled):
+
+- **The lemma lists are ODbL**, share-alike for databases, and no one has declared it compatible
+  with CC BY-SA 4.0. Whether a pack filtered with them is a *derivative database* (it would have to
+  be ODbL) or a *produced work* (the notice is enough) is a legal judgment. The ways out: the
+  author's permission, or a lemma filter from Wiktionary's own forms, which the dictionary check
+  already reads. The lists' own sources (for English, Yasumasa Someya's e_lemma.txt) are unchecked.
+- **ipa-dict's Spanish list** names no license and no source for its word list.
+- **Leipzig's license** is quoted from our notes; its terms page could not be read.
+- **The Wiktionary dump dates and WikiPron scrape versions** used are not recorded yet; a pack's
+  credits should name them.
+
+## Getting the packs
+
+The NuGet package holds no data. A tool to download the packs is planned; until then, download the
+sources and build the packs locally, as above.
 
 ## Adding a language, or your own data
 
@@ -370,7 +425,3 @@ same way for every language:
 - **Your own frequency list or pronunciation source** for a language: put it where the table
   above says, in the same format, and rebuild — the dictionary check applies to it like to any
   source.
-
-## Future
-
-Real distribution (download-on-demand / a data package) is a release-time concern — see [DESIGN.md](DESIGN.md). For now, fetch the data manually and build packs locally.

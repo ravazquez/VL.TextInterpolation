@@ -2,8 +2,8 @@ namespace VL.TextInterpolation;
 
 /// <summary>
 /// The element kind a space lays out (docs/DESIGN.md §2): the granularity is what the
-/// elements ARE. Higher levels of the unit hierarchy (lines, sentences — §7) are a
-/// deferred design and will be added here when the pipeline can actually produce them.
+/// elements ARE. The levels above them — lines and blocks (§7) — are structure, not elements:
+/// no space lays them out, so TextLerp parses and pairs them itself.
 /// </summary>
 public enum Granularity
 {

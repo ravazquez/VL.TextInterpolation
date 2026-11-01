@@ -50,8 +50,8 @@ static class Wiktionary
     private static readonly string[] ShortenedWords = { "contraction", "apocopic", "clipping", "ellipsis" };
 
     // An English sense that is no ordinary word of the language: a nonstandard spelling (ze for
-    // "the"), or a dialect word (lait, to seek; hud, a husk) — unless it is also archaic, literary
-    // or poetic (thy). Only for English: the English edition's tags on other languages' words are
+    // "the"), or a dialect word (lait, to seek; hud, a husk) that is not also archaic, literary or
+    // poetic (thy). Only for English: the English edition's tags on other languages' words are
     // unreliable (Portuguese mapa, "map", is tagged obsolete there; Spanish presidente nonstandard).
     private static readonly string[] Literary = { "archaic", "literary", "poetic" };
 
@@ -100,8 +100,10 @@ static class Wiktionary
         var mainSenseProfane = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
         var everySenseProfane = languages.ToDictionary(l => l, _ => new Dictionary<string, bool>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
 
-        // Every spelling the English edition lists in these languages — as a word, a form, a name
-        // or a misspelling. It decides those; another edition only adds what it does not know.
+        // Every spelling the English edition lists in the run's languages — as a word, a form, a name
+        // or a misspelling. It decides those; another edition only adds what it does not know. Only
+        // the run's languages count, so a language built alone can keep words the full build leaves
+        // out (French alone keeps the English the, which its own edition lists).
         var knownToEnglish = new HashSet<string>(StringComparer.Ordinal);
         HashSet<string>? anyCandidate = languages.All(candidates.ContainsKey)
             ? languages.SelectMany(l => candidates[l]).ToHashSet(StringComparer.Ordinal)

@@ -3,13 +3,13 @@ namespace VL.TextInterpolation.Goals;
 /// <summary>
 /// The destination, modeled as a scorer (docs/DESIGN.md §8 — the keystone seam).
 /// The navigator never assumes the target is a word; it only asks the goal how much
-/// "remaining" cost a candidate has. A fixed target word (<see cref="Fixed"/>) is
+/// "remaining" cost a candidate has. A fixed target element (<see cref="Fixed"/>) is
 /// the simplest goal; an open-ended <see cref="Open"/> has no pull at all.
 /// </summary>
 public interface IGoal
 {
     /// <summary>
-    /// The concrete target word, if this goal has one — used for graceful arrival (when the
+    /// The concrete target element, if this goal has one — used for graceful arrival (when the
     /// walk can't reach the goal through real neighbors, the navigator appends the target
     /// as the final jump). Null for open-ended goals.
     /// </summary>

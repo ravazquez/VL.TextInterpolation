@@ -6,8 +6,8 @@ namespace VL.TextInterpolation.Spaces;
 /// <summary>
 /// A store of word embeddings with cosine distance and nearest-neighbor lookup — the data behind
 /// <see cref="Semantic"/> (docs/DESIGN.md §11, §13). Vectors
-/// are normalized on insert (so cosine = dot product). Nearest search is exact but **SIMD-vectorised
-/// and parallelised**, which keeps it fast over the full (millions-of-words) vocabulary without
+/// are normalized on insert (so cosine = dot product). Nearest search is exact but **SIMD-vectorized
+/// and parallelized**, which keeps it fast over the full (millions-of-words) vocabulary without
 /// trimming — lerp planning is one-time, so a few-ms-to-second scan is fine. (A graph ANN index is
 /// a future option only if per-frame or tens-of-millions-scale queries are needed.)
 /// </summary>
@@ -212,7 +212,7 @@ internal sealed class WordVectors
 
     internal static float CosineToDistance(float cosine) => Math.Clamp((1f - cosine) * 0.5f, 0f, 1f);
 
-    // ── Binary serialisation (so a preprocessed store loads fast, not re-parsed) ──
+    // ── Binary serialization (so a preprocessed store loads fast, not re-parsed) ──
 
     internal void WriteTo(BinaryWriter writer)
     {

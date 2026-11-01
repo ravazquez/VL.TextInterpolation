@@ -3,8 +3,9 @@ using VL.TextInterpolation.Navigation;
 namespace VL.TextInterpolation.Pairings;
 
 /// <summary>
-/// Pairs source units with target units (docs/DESIGN.md §7), each pair a journey. Runs at
-/// any granularity — the units are just strings (characters, words, lines). Built in:
+/// Pairs a line's source elements with its target elements (docs/DESIGN.md §7), each pair a
+/// journey — words or characters, at the navigator's granularity. Lines and blocks are paired by
+/// the lerp itself, by how alike their texts are, whichever pairing is chosen. Built in:
 /// <see cref="Ordered"/> (the default), <see cref="Positional"/> and <see cref="Closest"/>.
 /// </summary>
 public interface IPairing

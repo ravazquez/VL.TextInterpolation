@@ -13,7 +13,7 @@ namespace VL.TextInterpolation;
 /// that plan, so animating progress is cheap and real-time. Rebuild a TextLerp when the text or
 /// the navigator changes, not per frame.
 /// The navigator's granularity decides whether the elements are characters or words.
-/// Structure is honoured at every granularity (docs/DESIGN.md §7): blocks (paragraphs
+/// Structure is honored at every granularity (docs/DESIGN.md §7): blocks (paragraphs
 /// separated by blank lines) and lines are paired as units of their own level, so a count
 /// mismatch appears/disappears a whole line or block rather than smearing the texts flat;
 /// punctuation rides its word as decoration and switches sides mid-journey.
@@ -38,10 +38,11 @@ public sealed class TextLerp
     /// </summary>
     /// <param name="source">Source text.</param>
     /// <param name="target">Target text.</param>
-    /// <param name="navigator">The configured navigator (its space-mix, affinities, dials).</param>
+    /// <param name="navigator">The navigator: its spaces, each with its options, and what it avoids.</param>
     /// <param name="pairing">
-    /// How to pair elements: <see cref="Ordered"/> by default (each word pairs with the word in its
-    /// place; words both texts share stay still), or <see cref="Positional"/> or <see cref="Closest"/>.
+    /// How to pair elements: <see cref="Ordered"/> by default (each element pairs with the one in
+    /// its place, except where elements both texts share line up and stay still), or
+    /// <see cref="Positional"/> or <see cref="Closest"/>.
     /// </param>
     /// <param name="behaviors">
     /// Optional stack of behaviors shaping each element's local progress (stagger, wave, shuffle,

@@ -142,7 +142,7 @@ public class RealPackTests
             // Every waypoint is a usable word (letters only, no compounds/junk)…
             Assert.All(path, w => Assert.True(w.Length > 1 && w.All(char.IsLetter), $"junk word '{w}' in {a}→{b}"));
 
-            // …and each step is a genuinely distinct concept (MinGap honoured).
+            // …and each step is a genuinely distinct concept (MinGap honored).
             for (int i = 1; i < path.Count - 1; i++)
                 Assert.True(space.Distance(path[i - 1], path[i]) >= 0.15f - 1e-3f,
                     $"near-duplicate step {path[i - 1]} → {path[i]} in {a}→{b}");

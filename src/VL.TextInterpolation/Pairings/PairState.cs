@@ -5,8 +5,8 @@ public enum PairState
 {
     /// <summary>Both ends are there: the unit journeys from its source to its target.</summary>
     Travels,
-    /// <summary>No source: the unit appears (fades or grows in).</summary>
+    /// <summary>No source: the unit appears, typed in from its start over the second half of its progress.</summary>
     Appears,
-    /// <summary>No target: the unit disappears (fades or shrinks out).</summary>
+    /// <summary>No target: the unit disappears, erased from its end over the first half of its progress.</summary>
     Disappears,
 }

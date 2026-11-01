@@ -5,7 +5,7 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// A Gradient (docs/DESIGN.md §6): the navigator draws the straight line between A and B
+/// A Gradient (docs/DESIGN.md §3): the navigator draws the straight line between A and B
 /// through an ICoordinateSpace's coordinates, projects every element onto it, and picks one
 /// element per segment — so waypoints are ordered by true progress and span the whole journey.
 /// </summary>

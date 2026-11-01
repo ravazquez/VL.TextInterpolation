@@ -5,7 +5,7 @@ namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// Semantic: closeness by meaning — semantic similarity via cross-lingual word embeddings
-/// (docs/DESIGN.md §11). <see cref="Distance"/> is cosine distance between word vectors and
+/// (docs/DESIGN.md §2, §6). <see cref="Distance"/> is cosine distance between word vectors and
 /// <see cref="Propose"/> returns the nearest words by meaning. Every language's words are points
 /// in one shared space, so a journey crosses languages freely. A word and its translations are at
 /// distance 0 (perro, chien and dog, from the dictionary's translation tables), and so is the same
@@ -55,8 +55,10 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
     /// THE one Load: one or more pack files into ONE combined space — one pack per language,
     /// you reference exactly the languages you want, they combine symmetrically (order means
     /// nothing, shared spellings keep every language's reading). The optional
-    /// <paramref name="languages"/> selection narrows the loaded set further; null = all.
+    /// <paramref name="languages"/> selection narrows the loaded set further; empty = all.
     /// </summary>
+    /// <param name="paths">The semantic packs, one per language (e.g. en.sempack, es.sempack).</param>
+    /// <param name="languages">Which of the loaded languages to keep; empty = all.</param>
     public static Semantic Load(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages = null)
     {
         var data = SemanticPack.Load(paths.Select(p => p.ToString()).ToArray());

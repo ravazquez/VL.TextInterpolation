@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Tests;
 
 /// <summary>
 /// End-to-end navigation on real data: a semantic journey bridges intermediate words by meaning,
-/// and mixing spaces (the "aggregation" idea, docs/DESIGN.md §5) routes the same lerp
+/// and mixing spaces (the "aggregation" idea, docs/DESIGN.md §6) routes the same lerp
 /// differently. Meaning is the English semantic pack; spelling its vocabulary.
 /// </summary>
 public class JourneyTests

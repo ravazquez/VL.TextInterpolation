@@ -33,12 +33,12 @@ public abstract record TravelMode
 /// default 0.1 lets a walk step around one).
 /// </param>
 /// <param name="Surprise">
-/// How much the walk prefers an element that looks different from the one it steps from: a step
-/// to one that looks just like it costs up to 1 + Surprise times as much (0 = not at all). In
-/// sound it finds words that sound alike and are written otherwise — shoe → shoot → hoot → hat
-/// becomes shoe → sue → shoo → chute → hoot → hat at 1. Close neighbors in sound mostly look
-/// alike, though, so the stronger it is, the more journeys end in a jump where no other lies on
-/// the way (book → brook → paprika at 1); beyond 2, many do.
+/// How much the walk prefers an element written differently from the one it steps from (letters
+/// changed): a step to one spelled just like it costs up to 1 + Surprise times as much (0 = not
+/// at all). In sound it finds words that sound alike and are written otherwise — shoe → shoot →
+/// hoot → hat becomes shoe → sue → shoo → chute → hoot → hat at 1. Close neighbors in sound are
+/// mostly spelled alike, though, so the stronger it is, the more journeys end in a jump where no
+/// other lies on the way (book → brook → paprika at 1); beyond 2, many do.
 /// </param>
 /// <param name="Variation">
 /// How far the walk may depart from its best journey for another nearly as good one (0 = always

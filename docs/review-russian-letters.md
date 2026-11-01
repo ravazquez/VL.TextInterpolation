@@ -65,7 +65,7 @@ the pairs in the block "Cyrillic shapes without a Latin twin".*
 ## C. Rough pronunciation for unknown words
 
 Used by the "Phonetic" space (closeness by sound) only for Russian words that are **not** in its
-pronunciation data (about 13,000 words come from Wiktionary). Such a word is pronounced one
+pronunciation data (about 11,000 words come from Wiktionary). Such a word is pronounced one
 letter at a time:
 
 | Letter | Sound | Letter | Sound | Letter | Sound |

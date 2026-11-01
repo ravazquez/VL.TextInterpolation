@@ -7,8 +7,10 @@ namespace VL.TextInterpolation.Navigation;
 /// (<see cref="Navigator"/>'s Avoid): a journey never passes one on the way, though it may start
 /// or end on one. PackBuilder takes them from Wiktionary — a word whose main sense, or every
 /// sense, is tagged vulgar, offensive or a slur (merde, cazzo, follar; not cock or bitch, whose
-/// main senses are a bird and a dog). A word is profane in its own language only: French con is,
-/// Spanish con ("with") is not. Packs — one per language — combine symmetrically.
+/// main senses are a bird and a dog). A word is profane in its own language only, as the mix
+/// knows its languages: French con is, Spanish con ("with") is not. With no language-aware space
+/// in the mix (spelling, look), a word profane in any loaded language is avoided. Packs — one per
+/// language — combine symmetrically.
 /// </summary>
 public sealed class Profanity
 {
@@ -21,6 +23,7 @@ public sealed class Profanity
     /// <c>es.txt</c>, built by PackBuilder; see docs/DATA.md) combined into one list. A language
     /// loaded twice is refused.
     /// </summary>
+    /// <param name="paths">The profanity packs, one per language (e.g. fr.txt, es.txt).</param>
     public static Profanity Load(IReadOnlyList<VLPath> paths)
     {
         ArgumentNullException.ThrowIfNull(paths);

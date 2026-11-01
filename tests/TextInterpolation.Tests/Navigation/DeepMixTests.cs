@@ -5,7 +5,7 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// The payoff (docs/DESIGN.md §5–6): two spaces combined in one navigator. The key proof
+/// The payoff (docs/DESIGN.md §6): two spaces combined in one navigator. The key proof
 /// is that the mixed distance is the weighted blend of the spaces — the spaces vote together
 /// on each step, rather than running separately. Real data: the English pronunciation file,
 /// and its vocabulary for spelling.

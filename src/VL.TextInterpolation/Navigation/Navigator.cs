@@ -5,9 +5,10 @@ using VL.TextInterpolation.Spaces;
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
-/// Travels between real words through one or more spaces (docs/DESIGN.md §3). The navigator owns
-/// the step-vs-progress balance; spaces only supply distances/proposals (and, when they have them,
-/// coordinates), affinities only choose among candidates. Two <see cref="TravelMode"/>s, each
+/// Travels between real elements — words or characters — through one or more spaces
+/// (docs/DESIGN.md §3). The navigator owns the step-vs-progress balance; spaces only supply
+/// distances/proposals (and, when they have them, coordinates), affinities only choose among
+/// candidates. Two <see cref="TravelMode"/>s, each
 /// space with its own: <b>Walk</b> steps neighbor-to-neighbor scored by the mixed distance;
 /// <b>Gradient</b> follows the straight line through an <see cref="ICoordinateSpace"/>'s
 /// coordinates and picks the elements along it. A journey travels the way of the space that
@@ -83,6 +84,10 @@ public sealed class Navigator
     }
 
     /// <summary>A navigator over a single space, with that space's own settings.</summary>
+    /// <param name="space">The space.</param>
+    /// <param name="avoid">
+    /// Words a journey never passes on the way (as the other Navigator's); empty: nothing is avoided.
+    /// </param>
     public Navigator(ISpace space, Profanity? avoid = null)
         : this(new[] { new SpaceOptions(space) }, avoid) { }
 
@@ -121,9 +126,9 @@ public sealed class Navigator
 
     /// <summary>
     /// Travels a whole route, concatenating each leg's path (anchors are not duplicated
-    /// at the joins). Words already on the journey are excluded from later legs'
+    /// at the joins). Elements already on the journey are excluded from later legs'
     /// in-between picks — a route never revisits itself (its own anchors excepted).
-    /// Returns the ordered list of words the journey passes through.
+    /// Returns the ordered list of elements the journey passes through.
     /// </summary>
     public IReadOnlyList<string> Travel(Route route)
     {
@@ -306,7 +311,7 @@ public sealed class Navigator
         return result;
     }
 
-    // What the walk's own preferences hold against a step, as a share of its cost: looking like the
+    // What the walk's own preferences hold against a step, as a share of its cost: being written like the
     // element it steps from (Surprise), and the seed's preference for or against it (Variation).
     private float WalkPreference(string from, string to)
     {
@@ -318,7 +323,7 @@ public sealed class Navigator
         return preference;
     }
 
-    // How alike two elements look: letters changed, against the longer one (0 = same, 1 = all different).
+    // How alike two elements are written: letters changed, against the longer one (0 = same, 1 = all different).
     private static readonly EditDistance Look = new((a, b) => char.ToLowerInvariant(a) == char.ToLowerInvariant(b) ? 0f : 1f);
 
     // A number from 0 to 1 fixed by the seed and the step: the same every run (FNV-1a).

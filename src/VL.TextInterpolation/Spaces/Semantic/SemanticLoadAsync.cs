@@ -10,13 +10,18 @@ namespace VL.TextInterpolation.Spaces;
 /// Completed for the one frame a load finishes. A load that fails shows its error on the node,
 /// as Load does.
 /// </summary>
-[ProcessNode(Name = "Load (Async)", Category = "TextInterpolation.Spaces.Semantic")]
+[ProcessNode(Name = "Load (Async)", Category = "TextInterpolation.Spaces.Semantic", Tags = "meaning,embeddings")]
 public sealed class SemanticLoadAsync : IDisposable
 {
     private readonly BackgroundWork<Semantic> _work = new();
     private string[]? _paths;
     private string[]? _languages;
 
+    /// <param name="paths">The semantic packs, one per language.</param>
+    /// <param name="languages">Which of the loaded languages to keep; empty = all.</param>
+    /// <param name="output">The last space loaded; nothing until the first load is done.</param>
+    /// <param name="inProgress">On while loading.</param>
+    /// <param name="onCompleted">On for the one frame a load finishes.</param>
     public void Update(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages,
         out Semantic? output, out bool inProgress, out bool onCompleted)
     {

@@ -4,19 +4,23 @@ using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
 
 // PackBuilder — the preprocessing pipeline (docs/DESIGN.md §11, §13; docs/DATA.md). Builds, per
-// language, the data the runtime loads — with ONE curation shared by every space (frequency cut
-// + lemma filter + that language's blocklist — word quality is a DATA decision):
+// language, the data the runtime loads — with ONE curation shared by every space (the
+// dictionary and capitalization checks, frequency cut, lemma filter, that language's blocklist
+// and allowlist — word quality is a DATA decision):
 //   • semantic: one pass over the Numberbatch source (plain or the published .gz), every
 //     (spelling, language) reading kept, each pack's nearest-neighbor index → {lang}.sempack
 //   • phonetic: each language's pronunciation source (ipa-dict or WikiPron), cleaned the same
 //     way for every language, one reading per word → {lang}.txt (word<TAB>/ipa/<TAB>lang)
 //   • rarity: each language's whole frequency list as a ranking for the Rarity affinity, most
-//     common first (cleaned and blocklisted, but not cut or lemma-filtered) → {lang}.txt
+//     common first (checked, cleaned and blocklisted like every word, but not cut or
+//     lemma-filtered) → {lang}.txt
 //     (word<TAB>lang)
 //   • profanity: the vocabulary's vulgar words and slurs, from the English Wiktionary edition's
 //     tags, for a navigator to avoid → {lang}.txt (word<TAB>lang)
-// Languages are an unordered selection: nothing about one language depends on another or on
-// the order given. Nothing is written unless every requested output has data for every language.
+// Languages are an unordered selection: the order given changes nothing. Which languages it
+// holds matters for the translation points (they read English) and for what a language's own
+// Wiktionary edition may add (only spellings the English edition lists in none of the run's
+// languages), so a language built alone can keep words the full build leaves out. Nothing is written unless every requested output has data for every language.
 //
 // Usage:
 //   dotnet run --project tools/PackBuilder -c Release -- \
@@ -32,13 +36,17 @@ using VL.TextInterpolation.Spaces;
 //     --wikipron it=src/Data/sources/wikipron/ita_latn_broad.tsv,ru=src/Data/sources/wikipron/rus_cyrl_narrow.tsv,pt=src/Data/sources/wikipron/por_latn_bz_broad.tsv \
 //     --phonetic-out src/Data/processed/phonetic/{lang}.txt \
 //     --rarity-out src/Data/processed/rarity/{lang}.txt \
-//     --profanity-out src/Data/processed/profanity/{lang}.txt
+//     --profanity-out src/Data/processed/profanity/{lang}.txt \
+//     --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=…,de=…,fr=…,it=…,ru=…,pt=… \
+//     --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=…,fr=…,it=…,ru=…,pt=…
+// (docs/DATA.md gives every path in full.)
 //
-// The dictionary check (optional, recommended): --wiktionary <edition>=<file>,..., e.g.
+// The dictionary check (optional for semantic, phonetic and rarity packs, needed for profanity
+// packs): --wiktionary <edition>=<file>,..., e.g.
 //   --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,de=src/Data/sources/wiktionary/de/raw-wiktextract-data.jsonl.gz,...
 // keeps a word in a language only if the English edition or the language's own edition lists it
-// there as a real word or one of its inflected forms (not only a name, not only a misspelling) —
-// for every pack. With it, the capitalization check: --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,...
+// there as a real word or one of its inflected forms (not only a name, a letter or a misspelling;
+// for English words, not only a nonstandard or dialect spelling) — for every pack. With it, the capitalization check: --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,...
 // takes a word running text almost always writes capitalized for a name (john, mike), unless
 // its capitalized spelling is a word in its own right (Christmas, English, August).
 //
@@ -652,7 +660,9 @@ static void PrintUsage()
             --wikipron it=...ita_latn_broad.tsv,ru=...rus_cyrl_narrow.tsv,pt=...por_latn_bz_broad.tsv \
             --phonetic-out src/Data/processed/phonetic/{lang}.txt \
             --rarity-out src/Data/processed/rarity/{lang}.txt \
-            --profanity-out src/Data/processed/profanity/{lang}.txt
+            --profanity-out src/Data/processed/profanity/{lang}.txt \
+            --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=...,de=...,fr=...,it=...,ru=...,pt=... \
+            --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=...,fr=...,it=...,ru=...,pt=...
 
         Required:
           --langs <l1,l2,..>      languages to build (an unordered selection)
@@ -675,9 +685,10 @@ static void PrintUsage()
                                 or every sense, vulgar, offensive or a slur; an allowlisted word
                                 never is
 
-        Curation, shared by both outputs (per-language files; a missing one is reported):
+        Curation, shared by every output (per-language files; a missing one is reported):
           --wordlists <dir>     <lang>_50k.txt frequency lists (hermitdave/FrequencyWords);
-                                missing = keep ALL of that language's words
+                                missing = keep ALL of that language's words (an error with
+                                --rarity-out)
           --lemmas <dir>        lemmatization-<lang>.txt (michmech/lemmatization-lists);
                                 missing = inflected forms stay
           --blocklists <dir>    <lang>.txt, one vetoed word per line (# comments) — vetoes
@@ -688,14 +699,16 @@ static void PrintUsage()
           --wiktionary <e=file,..>  Wiktionary extracts, edition=file (kaikki.org, .jsonl or
                                 .jsonl.gz): a word stays only if the English edition (en=) or
                                 the language's own edition lists it in that language as a real
-                                word or one of its inflected forms — not only a name, not only
-                                a misspelling
+                                word or one of its inflected forms — not only a name, a letter
+                                or a misspelling (for English words, not only a nonstandard or
+                                dialect spelling)
           --capitalization <l=file,..>  Leipzig corpus archives, lang=file (.tar.gz as published):
                                 a word running text writes in lowercase less than 0.5% of the
                                 time is taken for a name, unless its capitalized spelling is a
-                                word in its own right (Christmas, English). Needs --wiktionary;
-                                not for German
-          --top <n>             frequency cut per language (default 50000). NOTE: capped by the
-                                wordlist file's own length — a _50k list caps the cut at ~50k.
+                                word in its own right (Christmas, English). Needs --wiktionary
+                                and --wordlists; not for German
+          --top <n>             frequency cut per language (default 50000). NOTE: capped by how
+                                many of the wordlist's words pass the checks — of a _50k list
+                                about 33,000-43,000, so 50000 already keeps them all.
         """);
 }

@@ -9,8 +9,8 @@ namespace VL.TextInterpolation.Spaces;
 /// along the word, read at <see cref="Slots"/> evenly spaced points — each point blends the
 /// phonemes around it — and every point described by the articulatory features of
 /// <see cref="Phonemes"/>. Then the word's <b>shape</b>: its length, its share of vowels, its
-/// syllables. Order is kept (/naɪt/ and /taɪn/ sit apart), and halfway between two words lies a
-/// word whose sounds are halfway between theirs, point by point.
+/// syllables. Order is kept (/naɪt/ and /taɪn/ sit apart), and the point halfway between two
+/// words has sounds halfway between theirs, point by point — though no word may sit there.
 /// <para>
 /// The features are scaled so that the straight line between two sounds is as long as replacing
 /// one with the other costs in <see cref="PhoneticDistance"/> — fitted once, by least squares, over

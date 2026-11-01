@@ -102,7 +102,7 @@ internal sealed class IvfIndex
             .ToList();
     }
 
-    // Deserialisation constructor (built state restored from disk).
+    // Deserialization constructor (built state restored from disk).
     private IvfIndex(WordVectors store, float[][] centroids, int[][] members, int probes)
     {
         _store = store;

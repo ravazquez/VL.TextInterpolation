@@ -1,7 +1,8 @@
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
-/// An ordered list of anchor words the path must pass through (docs/DESIGN.md §8).
+/// An ordered list of anchor elements (words or characters) the path must pass through
+/// (docs/DESIGN.md §8).
 /// Plain A→B is the two-anchor case; waypoints are simply additional anchors. The
 /// navigator fills the gaps between consecutive anchors with the connected space(s).
 /// </summary>

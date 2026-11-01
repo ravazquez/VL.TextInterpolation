@@ -12,8 +12,9 @@ namespace VL.TextInterpolation.Spaces;
 /// languages. <see cref="Distance"/>, <see cref="Propose"/> and the coordinates read the same
 /// readings, so a proposed neighbor is always scored by the pronunciations that proposed it.
 /// A coordinate space (<see cref="ICoordinateSpace"/>): every reading has coordinates — its
-/// sounds' features along the word, scaled to agree with the distance — so
-/// <see cref="Navigation.Gradient"/> follows the line through SOUND, a sound or two at a time. Words the
+/// sounds' features along the word, scaled to agree with the distance. Sound walks by default:
+/// halfway between two words' sounds lies no word, so a <see cref="Navigation.Gradient"/> through
+/// sound is a sound texture rather than a morph. Words the
 /// data lacks are scored and placed by a letter-to-sound fallback (every word has coordinates),
 /// but only loaded words are ever proposed. Siblings: <see cref="Orthographic"/> (spelling),
 /// <see cref="Visual"/> (look), <see cref="Semantic"/> (meaning).
@@ -28,8 +29,10 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
     /// THE one Load: one or more phonetic packs (one per language — e.g.
     /// <c>en.txt</c>, <c>es.txt</c>) combined into ONE space — you reference exactly the
     /// languages you want, order never matters. The optional <paramref name="languages"/>
-    /// selection narrows what was loaded; null = all.
+    /// selection narrows what was loaded; empty = all.
     /// </summary>
+    /// <param name="paths">The phonetic packs, one per language (e.g. en.txt, es.txt).</param>
+    /// <param name="languages">Which of the loaded languages to keep; empty = all.</param>
     public static Phonetic Load(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages = null)
     {
         ArgumentNullException.ThrowIfNull(paths);

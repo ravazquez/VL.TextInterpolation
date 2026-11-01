@@ -7,11 +7,12 @@ namespace VL.TextInterpolation.Spaces;
 /// Ordinal: closeness by position in an order of characters (docs/DESIGN.md §2) — how far apart
 /// two characters sit in a language's alphabet, the ASCII table, the Unicode table, or any
 /// sequence you give. Every character's position along its order is its coordinate, so a journey
-/// runs along the order (c → d → e …) and MaxSteps says how many characters it passes, evenly
-/// spaced: all of them (a → b → c … → z), or every fifth (a → d → i → n → r → w → z). Created by
-/// naming the order: <see cref="Alphabet"/>, <see cref="Ascii"/>, <see cref="Unicode"/>,
-/// <see cref="Sequence"/>. A character outside the order has no position: it stays put, and is
-/// only ever identical to itself or far from everything else.
+/// runs along the order (c → d → e …) and MaxSteps says how many steps it takes, evenly spaced:
+/// one per character (a → b → c … → z), or five of five letters (a → f → k → p → u → z). Created
+/// by naming the order: <see cref="Alphabet"/>, <see cref="Ascii"/>, <see cref="Unicode"/>,
+/// <see cref="Sequence"/>. A character outside the order has no position: it does not travel
+/// along the order but turns into its target in one jump, and is only ever identical to itself
+/// or far from everything else.
 /// </summary>
 public sealed class Ordinal : ICoordinateSpace
 {
@@ -45,7 +46,8 @@ public sealed class Ordinal : ICoordinateSpace
     /// <summary>
     /// A language's alphabet (en, es, de, fr, it, ru, pt): its own letters in alphabetical order,
     /// each marked letter right after the letter it marks (ñ after n, ä after a). Upper and lower
-    /// case share a position, and a journey keeps the case it starts with.
+    /// case share a position: a journey keeps the case it starts and ends with, and one that changes
+    /// case changes it halfway (c → d → e → f → g → H → I → J → K).
     /// </summary>
     public static Ordinal Alphabet(string language)
         => new($"Ordinal (alphabet: {language})", TextElements(Alphabets.Of(language)), caseless: true);

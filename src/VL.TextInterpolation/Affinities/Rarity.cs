@@ -38,6 +38,8 @@ public sealed class Rarity : IAffinity
     /// <c>es.txt</c>, built by PackBuilder; see docs/DATA.md) combined symmetrically into one
     /// affinity. A language loaded twice is refused.
     /// </summary>
+    /// <param name="paths">The rarity packs, one per language (e.g. en.txt, es.txt).</param>
+    /// <param name="value">The rarity it likes best: 0 = everyday words, 1 = the rarest.</param>
     public static Rarity Load(IReadOnlyList<VLPath> paths, float value = 0f)
     {
         ArgumentNullException.ThrowIfNull(paths);
