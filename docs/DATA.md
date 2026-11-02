@@ -1,11 +1,11 @@
 # External data
 
-The data-backed spaces depend on external data — large, gitignored under `src/Data/`, dropped in locally — the NuGet package holds none of it, and a tool to download the packs is planned (see [Getting the packs](#getting-the-packs)). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (note in each folder's `SOURCES.txt` the links, dates and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`, `processed/profanity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
+The data-backed spaces depend on external data — large, gitignored under `src/Data/`. **Each user downloads the sources and builds their own packs**: the NuGet package holds no data, and no built pack is distributed (see [Getting the packs](#getting-the-packs)). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (note in each folder's `SOURCES.txt` the links, dates and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`, `processed/profanity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
 
 ## Building every pack at once
 
 With every source downloaded (each section below says what and from where), one run builds every
-pack for all seven languages with every check — about 7 minutes (2026-11-02), most of it reading
+pack for all seven languages with every check — about 6 minutes (2026-11-03), most of it reading
 the Wiktionary editions and Numberbatch:
 
     dotnet run --project tools/PackBuilder -c Release -- \
@@ -24,6 +24,12 @@ the Wiktionary editions and Numberbatch:
       --profanity-out src/Data/processed/profanity/{lang}.txt \
       --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=src/Data/sources/wiktionary/es/raw-wiktextract-data.jsonl.gz,de=src/Data/sources/wiktionary/de/raw-wiktextract-data.jsonl.gz,fr=src/Data/sources/wiktionary/fr/raw-wiktextract-data.jsonl.gz,it=src/Data/sources/wiktionary/it/raw-wiktextract-data.jsonl.gz,ru=src/Data/sources/wiktionary/ru/raw-wiktextract-data.jsonl.gz,pt=src/Data/sources/wiktionary/pt/raw-wiktextract-data.jsonl.gz \
       --capitalization en=src/Data/sources/leipzig/eng_news_2023_1M.tar.gz,es=src/Data/sources/leipzig/spa_news_2023_1M.tar.gz,fr=src/Data/sources/leipzig/fra_news_2023_1M.tar.gz,it=src/Data/sources/leipzig/ita_news_2023_1M.tar.gz,ru=src/Data/sources/leipzig/rus_news_2023_1M.tar.gz,pt=src/Data/sources/leipzig/por_news_2023_1M.tar.gz
+
+**Only some languages:** name them in `--langs` and give only their sources — German alone takes
+about 3½ minutes, most of it reading the English edition. Every build needs the English edition
+(`--wiktionary en=…`), and a build with meaning packs needs English's frequency list, lemma list
+and running text too (`--capitalization en=…`), for the translation points; PackBuilder says so if
+one is missing. Each language's packs come out the same as in the full build.
 
 Leave an output out and that kind of pack is not built. Give every run the same curation flags as
 above — `--wiktionary` and `--capitalization` included — or its packs will not agree on the
@@ -208,11 +214,12 @@ own), and meaning measures words at one point at distance 0 — so a journey nev
 its translation, whatever languages are loaded, and languages without English share points too
 (*perro* and *chien*). Building the points needs English among `--langs`.
 
-`--langs` is an unordered selection: the order given changes nothing. Which languages it holds
-matters in two places: the translation points read English, and a language's own edition adds only
-the words the English edition lists in none of the run's languages — so a language built alone
-keeps words the full build leaves out (French alone keeps *the*, *you*, *yeah*: 36,183 ranked words
-instead of 34,750). The packs are built with all seven. A language with no vectors
+`--langs` is an unordered selection, and **each language's packs are the same whichever languages
+are built with it** (2026-11-03): a language's own edition is checked against what the English
+edition lists in that language or as English, and nothing else; and meaning packs always curate
+English too, for the translation points, so a German-only build gives German its translation points
+— a meaning pack's build needs English's frequency list, lemma list and running text, whether or
+not English is built. A language with no vectors
 in the source is an error and **no packs are written** —
 a build never silently produces an empty pack. Adding a language: see
 [Adding a language, or your own data](#adding-a-language-or-your-own-data).
@@ -318,33 +325,64 @@ source stated them on 2026-11-02.
 | MUSE (evaluation only) | none | CC BY-NC 4.0 | never in a pack. |
 
 So every kind of pack is **CC BY-SA 4.0** (Numberbatch, Wiktionary and the frequency lists are
-share-alike), and carries the credits of every dataset it is built from and a note of what
-PackBuilder changed (selected, checked, filtered, lowercased, reformatted; for semantic packs,
-translations merged into shared points and a nearest-neighbor index added). The rarity packs use no
-lemma lists and no Numberbatch. The blocklists, allowlists and evaluation pairs are ours (MIT).
+share-alike). The rarity packs use no lemma lists and no Numberbatch. The blocklists, allowlists
+and evaluation pairs are ours (MIT).
 
-**Open questions** (no pack is distributed until they are settled):
+**Every pack has its credits beside it**: PackBuilder writes `{lang}.credits.txt` next to each pack
+(`semantic/de.credits.txt` beside `semantic/de.sempack`), naming the datasets that pack was built
+from, their licenses, the notices they ask for and what PackBuilder changed, and the files the build
+read (name, size, date).
 
-- **The lemma lists are ODbL**, share-alike for databases, and no one has declared it compatible
-  with CC BY-SA 4.0. Whether a pack filtered with them is a *derivative database* (it would have to
-  be ODbL) or a *produced work* (the notice is enough) is a legal judgment. The ways out: the
-  author's permission, or a lemma filter from Wiktionary's own forms, which the dictionary check
-  already reads. The lists' own sources (for English, Yasumasa Someya's e_lemma.txt) are unchecked.
-- **ipa-dict's Spanish list** names no license and no source for its word list.
-- **Leipzig's license** is quoted from our notes; its terms page could not be read.
-- **The Wiktionary dump dates and WikiPron scrape versions** used are not recorded yet; a pack's
-  credits should name them.
+**Each user builds their own packs, and keeps them.** Downloading a source puts you under its
+license; building packs from it on your own machine shares nothing. Share a pack — hand on the
+folder, or export a vvvv app that holds it — and you distribute it: then its licenses apply to you,
+and they do not fit together. The lemma lists are ODbL, a share-alike license for databases no one
+has declared compatible with CC BY-SA 4.0, so a pack built with both can be shared under neither.
+Keep the packs to yourself, and let each machine build its own.
+
+**Showing a work made with the packs in public** (a performance, an installation, a video): credit
+the datasets — the credits files list them. The lemma lists' license requires a notice on a work
+made with them that is shown publicly ("Contains information from Lemmatization Lists, which is made
+available here under the Open Database License (ODbL)"); the others ask for credit when their data
+itself is shared, which showing a few words is not — credit them anyway. (Our reading of the
+licenses, not legal advice.)
+
+**Still open:** ipa-dict's Spanish list names no license and no source for its word list; Leipzig's
+license is as its terms of usage state it (its page could not be read 2026-11-02); the lemma lists'
+own sources (for English, Yasumasa Someya's e_lemma.txt) are unchecked.
 
 ## Getting the packs
 
-The NuGet package holds no data. A tool to download the packs is planned; until then, download the
-sources and build the packs locally, as above.
+The NuGet package holds no data, and no built pack is distributed: download the sources from where
+each section above says, as published, and build the packs on your own machine (about 6 minutes for
+all seven languages). Whatever languages you build, each comes with every feature — meaning, sound,
+spelling, look, characters, rarity and profanity.
+
+**What a build downloads.** Every build needs the English Wiktionary edition (2.8 GB, 2026-10), which
+decides every language's words; a meaning pack needs Numberbatch (3.2 GB, all languages in one
+file) and English's frequency list, lemma list and running text (275 MB). Each language adds its
+own edition (36 MB for Portuguese to 703 MB for French), its running text (about 250 MB; none for
+German) and small lists (a few MB). All seven languages together: about 9 GB.
+
+**Sources change, and should.** kaikki.org rebuilds its extracts from each new Wiktionary dump (its
+files changed between 2026-10-14 and 2026-10-30), and the other sources update too: download the
+latest. PackBuilder reads only what it needs from each file and ignores what it does not know, so
+most changes pass unnoticed; one so large that a language comes out with no words, vectors or
+pronunciations stops the build with a message naming the source, and nothing is written. Packs
+follow their sources: two builds a month apart can differ by a few words, and the credits files
+say which files each build read.
+
+**Sources can disappear.** A host may move or take down a file, and no copy of ours stands in for it:
+nothing is redistributed. Then that kind of pack cannot be built until the source's new address is
+found and written into these docs.
 
 ## Adding a language, or your own data
 
 Every supported language has the same features — packs for every space, an alphabet, look-alikes,
 letter-to-sound — and the tests hold every language to that. Adding one means giving it all of
-them; the tests tell you what is still missing.
+them: a language for which one of the sources below does not exist cannot be added as it is — find
+a source of the same kind in the same format, or the language stays unsupported. The tests tell you
+what is still missing.
 
 ### 1. The data
 

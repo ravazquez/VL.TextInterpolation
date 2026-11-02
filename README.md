@@ -14,21 +14,22 @@ cat → dog   mixed 50/30/20:     cat → siamese → whiskers → hamster → c
 
 (English packs; give meaning fewer Max Steps for a shorter line.)
 
-The path is planned once; a progress scalar from 0 to 1 performs it in real time.
+The journeys are planned once; a progress value from 0 to 1 plays them in real time.
 
 ## The model
 
-Five nouns (full design in [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md)):
+Six nouns (full design in [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md)):
 
 | Concept       | What it is |
 | ------------- | ---------- |
 | **Element**   | The thing being laid out: a character or a word. |
 | **Space**     | How elements are laid out in relation to each other — gives distance + neighbors (`ISpace`). |
-| **Navigator** | Moves between elements through one or more weighted spaces, each with its own settings and affinities: plans the route, performs it (behaviors, given to the `TextLerp` that plays the plan). |
-| **Affinity**  | Biases *which* elements are chosen (length, rarity, language). Stackable. |
-| **Behavior**  | Shapes *how* the path plays over progress (stagger, wave, typewriter, shuffle). Stackable. |
+| **Navigator** | Finds the way between two elements through one or more weighted spaces, each with its own settings and affinities: plans the route. |
+| **Lerp**      | `TextLerp`: pairs the elements of two texts, has the navigator plan each pair's journey, and plays them all together over progress. |
+| **Affinity**  | Biases *which* elements the navigator chooses (length, rarity, language). Stackable. |
+| **Behavior**  | Shapes *how* the lerp plays each journey over progress (stagger, wave, typewriter, shuffle). Stackable. |
 
-An image that helps: the navigator is a creature walking from A to B, and each space you give it is like a *sense* — of sound, of spelling, of look, of meaning, of order; its weight is how much the creature trusts that sense.
+An image that helps: the navigator is a creature walking from A to B, and each space you give it is like a *sense* — of sound, of spelling, of look, of meaning, of order; its weight is how much the creature trusts that sense. A text sends one such creature out for every pair of its elements; the lerp sets them all off along one progress, and its behaviors decide when each one moves.
 
 **Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence) · `Orthographic` (spelling), `Visual` (look), `Phonetic` (sound), `Semantic` (meaning) — the last two multilingual; they and `Ordinal` (each character's position along its order) have coordinates. Spaces can be **deep-mixed**: a weighted mix votes together on each step.
 
@@ -93,7 +94,7 @@ var profanity = Profanity.Load(new[] {
     new Path(data + @"\profanity\es.txt") });
 var clean = new TextLerp("dream", "reality", new Navigator(sound, avoid: profanity));
 
-// Behaviors shape how the path performs over progress
+// Behaviors, given to the lerp, shape how each journey plays over progress
 var typed = new TextLerp("hello", "world",
     new Navigator(Ordinal.Alphabet("en")),
     behaviors: new IBehavior[] { new Stagger(0.5f), new Wave() });
@@ -117,7 +118,7 @@ clean     dream → trim → trip → trippy → charity → rarity → reality
 
 ## In vvvv gamma
 
-Install the NuGet package (once published), or use this repository as the package: it is laid out as vvvv expects of one (`VL.TextInterpolation.nuspec` and `VL.TextInterpolation.vl` at the root, the library built into `lib/`), so starting vvvv with `--package-repositories` naming the folder that holds it makes it a package like any other. The data-backed nodes need packs, which the package does not include — see [Data](#data). Then patch:
+Use this repository as the package: it is laid out as vvvv expects of one (`VL.TextInterpolation.nuspec` and `VL.TextInterpolation.vl` at the root, the library built into `lib/`), so starting vvvv with `--package-repositories` naming the folder that holds it makes it a package like any other. The data-backed nodes need packs, which the package does not include — see [Data](#data). Then patch:
 
 `Load` in TextInterpolation › Spaces › Semantic (a spread of semantic-pack Paths) / `Load` in TextInterpolation › Spaces › Phonetic (a spread of phonetic-pack Paths) / `Alphabet` in TextInterpolation › Spaces › Ordinal → one `SpaceOptions` per space (its weight, and what it prefers; leave Mode, Min Gap and Max Steps empty for the space's own — or give Mode a `Walk` (Paths Explored, Drift, Surprise, Variation, Seed) or a `Gradient` (Drift)) → `Cons` them into one spread → `Navigator` (with `Avoid` for words a journey never passes — `Load` in TextInterpolation › Navigation › Profanity, with a spread of profanity-pack Paths) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Loading and planning take from a fraction of a second to a few seconds; so the patch never waits, use their background versions — `Load (Async)` (beside each space's `Load`) and `TextLerp (Async)` — which redo their work when an input changes, keep the last result until the new one is ready (TextLerp (Async) shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built for vvvv gamma 8 (.NET 10, VL.Core 2026.8.0-0282 — a preview, published on vvvv's own package feed, which the repository's `nuget.config` adds).
 
@@ -130,7 +131,7 @@ The linguistic spaces are data-backed and the data is **not** in this repo (larg
 - **Rarity** (the affinity) — word rankings from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), built into one rarity pack per language.
 - **Profanity** (for `Avoid`) — each language's vulgar words and slurs, from [Wiktionary](https://kaikki.org)'s sense tags, built into one profanity pack per language.
 
-Every pack's vocabulary is checked against Wiktionary, so only an ordinary dictionary entry makes a word. A tool to download the packs is planned; until then, build them: put the downloads in `src/Data/sources/` as published, and PackBuilder builds the packs into `src/Data/processed/` — [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md) lists every source, link and license, and the full workflow. Without packs, `Ordinal` works as it is, and `Orthographic` and `Visual` work over a word list of your own.
+Every pack's vocabulary is checked against Wiktionary, so only an ordinary dictionary entry makes a word. Each user downloads the sources and builds their own packs — nothing is distributed: put the downloads in `src/Data/sources/` as published, and PackBuilder builds the packs into `src/Data/processed/`, each with a credits file beside it naming the datasets it was built from and their licenses — [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md) lists every source, link and license, and the full workflow. Without packs, `Ordinal` works as it is, and `Orthographic` and `Visual` work over a word list of your own.
 
 ## Status
 

@@ -6,29 +6,30 @@
 
 ## 0. One-paragraph summary
 
-A text-interpolation library for vvvv gamma. The founding idea is **"lerp text the way you lerp colors through different color spaces."** Taken literally: you have **elements** (colors, characters, words), a **space** lays them out in relation to each other (in however many dimensions), and moving between two elements through different spaces yields different in-betweens — exactly as interpolating two colors looks different in RGB vs LAB. A **navigator** does the moving.
+A text-interpolation library for vvvv gamma. The founding idea is **"lerp text the way you lerp colors through different color spaces."** Taken literally: you have **elements** (colors, characters, words), a **space** lays them out in relation to each other (in however many dimensions), and moving between two elements through different spaces yields different in-betweens — exactly as interpolating two colors looks different in RGB vs LAB. A **navigator** finds the way, and the **lerp** plays a whole text's ways together.
 
 ---
 
 ## 1. The core model **[decided]**
 
-Five nouns, and that's almost the whole thing:
+Six nouns, and that's almost the whole thing:
 
 - **Element** — the thing being laid out: a character, or a word. (The element kind is the granularity.)
 - **Space** — *how elements are laid out in relation to each other.* The layout. Gives **distance** between any two elements and their **neighbors**. The same elements have many spaces (letters have an alphabet layout *and* an ASCII layout; the same words have a sound layout *and* a spelling layout *and* a meaning layout) — just as RGB and LAB are two layouts of the same colors.
-- **Navigator** — *moves between elements through a space.* It does two jobs:
-  - **plans the route** — *where it goes* (which elements form the path): a **travel mode** with its own settings (Walk = neighbor steps — drift, paths explored, surprise, variation and seed; Gradient = the straight line through a space's coordinates — drift; each space has its own, and the journey travels the way of the space counting most), each space's **options** (max steps, min gap) + its stack of **affinities**.
-  - **performs the route** — *how it moves* (how progress plays the path): a stack of **behaviors** (given to the `TextLerp` that plays the plan).
-- **Affinity** — biases *which* elements get chosen (length, rarity, prefer-language). Stackable. → planning.
-- **Behavior** — shapes *how* the chosen path is performed over progress (stagger, wave, typewriter, shuffle). Stackable. → performance.
+- **Navigator** — *finds the way between two elements through one or more spaces* — **plans the route**, *where it goes* (which elements form the path): a **travel mode** with its own settings (Walk = neighbor steps — drift, paths explored, surprise, variation and seed; Gradient = the straight line through a space's coordinates — drift; each space has its own, and the journey travels the way of the space counting most), each space's **options** (max steps, min gap) + its stack of **affinities**.
+- **Lerp** (`TextLerp`) — *plays a text's journeys*: pairs the elements of two texts (§7), has the navigator plan each pair's journey, and **performs** them all together over progress — *how they move* — with its stack of **behaviors**.
+- **Affinity** — biases *which* elements get chosen (length, rarity, prefer-language). Stackable. → planning, the navigator's.
+- **Behavior** — shapes *how* the chosen paths are performed over progress (stagger, wave, typewriter, shuffle). Stackable. → performance, the lerp's.
 
-> **A space is the layout of elements. A navigator moves between them — planning the route with options + affinities, performing it with behaviors.**
+> **A space is the layout of elements. A navigator finds the way between two of them, planning it with options + affinities; the lerp plays a whole text's ways together, performing them with behaviors.**
+
+Why performing is the lerp's (2026-11-03): the first model gave the navigator both jobs, but a navigator plans one journey between two elements, while a text is many elements paired into many journeys, and a behavior times each element against the others (Stagger needs an element's place and how many there are). Only the lerp, which holds the whole text, knows that — so the build split the jobs, and the model follows it.
 
 The crisp tests that keep the categories clean:
 - *Space vs not* — "does it define how elements are laid out relative to each other?"
 - *Affinity vs behavior* — "does it change **which** elements are on the path (affinity), or **how** the path is played (behavior)?"
 
-**An image that helps (an analogy, not a term):** think of the navigator as a creature walking from A to B. Each space you give it is like a **sense** — a sense of sound, of spelling, of look, of meaning — and a space's weight is how much the creature trusts that sense; give it more spaces and it perceives more at once. Affinities are its tastes; how many steps it takes and how far it may drift are its gait. The space itself is the landscape and is never called a sense: the sense is only the creature's grasp of it.
+**An image that helps (an analogy, not a term):** think of the navigator as a creature walking from A to B. Each space you give it is like a **sense** — a sense of sound, of spelling, of look, of meaning — and a space's weight is how much the creature trusts that sense; give it more spaces and it perceives more at once. Affinities are its tastes; how many steps it takes and how far it may drift are its gait. The space itself is the landscape and is never called a sense: the sense is only the creature's grasp of it. A text sends one such creature out for every pair of its elements; the lerp sets them all off along one progress, and its behaviors decide when each one moves.
 
 ## 2. Spaces **[decided]**
 
@@ -154,7 +155,7 @@ Each space/affinity reads only the data it needs (Phonetic→pronunciations, Sem
 
 **One assembly: `VL.TextInterpolation`** (project `src/VL.TextInterpolation/`, MIT) — the model, all spaces (Ordinal, Orthographic, Visual, Phonetic, Semantic), navigator, behaviors, pairing, result. The earlier Core/Phonetic/Semantic *assembly* split was abandoned: vvvv loads each referenced C# project in its own context, so a separate add-on assembly dragged in its own copy of Core → two distinct `ISpace` types → cross-package spaces couldn't connect to a Navigator. One assembly = one `ISpace`.
 
-**Data stays separate and optional** (gitignored `src/Data/`, per-dataset licenses — see docs/DATA.md): phonetic packs for Phonetic, semantic packs (Numberbatch-derived, CC BY-SA) for Semantic, rarity packs for Rarity, profanity packs for Avoid; frequency and lemma lists, Wiktionary and running text (Leipzig) for curation. The modularity moved from *assemblies* to *data*: a space without its data is simply inert.
+**Data stays separate and optional** (gitignored `src/Data/`, per-dataset licenses — see docs/DATA.md). **Each user downloads the sources and builds their own packs; nothing built is distributed** (2026-11-03): the sources' licenses do not fit together in one shared pack, and each language's packs come out the same whichever languages are built with it, so anyone can build just the languages they want, each with every feature: phonetic packs for Phonetic, semantic packs (Numberbatch-derived, CC BY-SA) for Semantic, rarity packs for Rarity, profanity packs for Avoid; frequency and lemma lists, Wiktionary and running text (Leipzig) for curation. The modularity moved from *assemblies* to *data*: a space without its data is simply inert.
 
 ## 13. Performance **[decided principle]**
 
