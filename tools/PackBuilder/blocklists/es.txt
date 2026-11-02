@@ -3,3 +3,9 @@
 
 # the name of the letter V, which the dictionary check misses
 uve
+
+# names, other languages' words and misspellings that this language's own Wiktionary edition lists as
+# its own (2026-11-03: the edition is checked against the English edition alone, docs/DATA.md)
+credito
+mita
+siro

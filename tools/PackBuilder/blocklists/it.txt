@@ -1,2 +1,7 @@
 # it blocklist — words vetoed from the it pack only (PackBuilder --blocklists).
-# One word per line. Empty for now; add entries as real journey runs surface them.
+# One word per line; add entries as real journey runs surface them.
+
+# names, other languages' words and misspellings that this language's own Wiktionary edition lists as
+# its own (2026-11-03: the edition is checked against the English edition alone, docs/DATA.md)
+cosí
+lito

@@ -3,3 +3,23 @@
 
 # English slang that subtitles put in French lines (aube → pussy → … → crépuscule)
 pussy
+
+# names, other languages' words and misspellings that this language's own Wiktionary edition lists as
+# its own (2026-11-03: the edition is checked against the English edition alone, docs/DATA.md)
+aladin
+amélia
+avé
+calins
+cassandre
+cosme
+dori
+doña
+lâ
+maja
+mame
+maniere
+mili
+mississipi
+niels
+popol
+remo

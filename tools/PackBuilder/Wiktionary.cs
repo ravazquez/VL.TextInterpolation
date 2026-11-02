@@ -100,11 +100,13 @@ static class Wiktionary
         var mainSenseProfane = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
         var everySenseProfane = languages.ToDictionary(l => l, _ => new Dictionary<string, bool>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
 
-        // Every spelling the English edition lists in the run's languages — as a word, a form, a name
-        // or a misspelling. It decides those; another edition only adds what it does not know. Only
-        // the run's languages count, so a language built alone can keep words the full build leaves
-        // out (French alone keeps the English the, which its own edition lists).
-        var knownToEnglish = new HashSet<string>(StringComparer.Ordinal);
+        // The spellings the English edition lists in each language, and as English — as a word, a
+        // form, a name or a misspelling. It decides those: a language's own edition adds only a
+        // spelling the English edition lists neither in that language nor as English (the French
+        // edition's the is the English word). Nothing else counts — not the other languages of the
+        // run — so a language gets the same words whichever languages are built with it.
+        var knownToEnglish = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var knownAsEnglish = new HashSet<string>(StringComparer.Ordinal);
         HashSet<string>? anyCandidate = languages.All(candidates.ContainsKey)
             ? languages.SelectMany(l => candidates[l]).ToHashSet(StringComparer.Ordinal)
             : null;
@@ -122,6 +124,16 @@ static class Wiktionary
                     var (word, language, partOfSpeech, noWordSense, monthOrWeekday, ownSense, ownMeaningSense, firstSenseProfane, allSensesProfane) =
                         (entry.Word, entry.Language, entry.PartOfSpeech, entry.NoWordSense, entry.MonthOrWeekday, entry.OwnSense, entry.OwnMeaning, entry.FirstSenseProfane, entry.EverySenseProfane);
                     if (word is null || language is null || partOfSpeech is null) continue;
+                    // An expression's table (John Doe, London Eye) holds no words of its own.
+                    List<string>? forms = null;
+                    if (english && (language == MultilingualEdition || words.ContainsKey(language)))
+                    {
+                        forms = word.Contains(' ') ? new List<string>() : ReadForms(line.Span);
+                        var known = language == MultilingualEdition ? knownAsEnglish : knownToEnglish[language];
+                        foreach (var spelling in forms.Prepend(word))
+                            foreach (var key in Keys(spelling, language))
+                                if (anyCandidate is null || anyCandidate.Contains(key)) known.Add(key);
+                    }
                     if (!words.TryGetValue(language, out var set)) continue;
                     // A native edition files names as plain nouns (the Russian edition's Джон, the
                     // Portuguese edition's Maria): there a capitalized headword is a name, unless its
@@ -129,12 +141,7 @@ static class Wiktionary
                     if (!english && (language != edition || (char.IsUpper(word[0]) && !Writing.CapitalizesNouns(language)))) continue;
 
                     var wanted = candidates.TryGetValue(language, out var c) ? c : null;
-                    // An expression's table (John Doe, London Eye) holds no words of its own.
-                    var forms = word.Contains(' ') ? new List<string>() : ReadForms(line.Span);
-                    if (english)
-                        foreach (var spelling in forms.Prepend(word))
-                            foreach (var key in Keys(spelling, language))
-                                if (anyCandidate is null || anyCandidate.Contains(key)) knownToEnglish.Add(key);
+                    forms ??= word.Contains(' ') ? new List<string>() : ReadForms(line.Span);
 
                     bool isWord = WordPartsOfSpeech.Contains(partOfSpeech) || (partOfSpeech == "name" && monthOrWeekday);
                     if (!isWord || noWordSense || IsCapitals(word)) continue;
@@ -145,7 +152,7 @@ static class Wiktionary
                     if (!english || Ordinary(entry))
                         foreach (var spelling in forms.Prepend(word))
                             foreach (var key in Keys(spelling, language))
-                                if ((wanted is null || wanted.Contains(key)) && (english || !knownToEnglish.Contains(key)))
+                                if ((wanted is null || wanted.Contains(key)) && (english || !(knownToEnglish[language].Contains(key) || knownAsEnglish.Contains(key))))
                                     set.Add(key);
                     foreach (var key in Keys(word, language))
                     {

@@ -3,3 +3,16 @@
 
 # vulgar, though Wiktionary tags no sense of it so (docs/DATA.md, Profanity packs)
 drecksack
+
+# names, other languages' words and misspellings that this language's own Wiktionary edition lists as
+# its own (2026-11-03: the edition is checked against the English edition alone, docs/DATA.md)
+clemente
+evi
+gorgo
+michi
+monsignore
+munsters
+pussys
+résistance
+sur
+torrente

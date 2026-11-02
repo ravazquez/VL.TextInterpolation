@@ -17,10 +17,10 @@ using VL.TextInterpolation.Spaces;
 //     (word<TAB>lang)
 //   • profanity: the vocabulary's vulgar words and slurs, from the English Wiktionary edition's
 //     tags, for a navigator to avoid → {lang}.txt (word<TAB>lang)
-// Languages are an unordered selection: the order given changes nothing. Which languages it
-// holds matters for the translation points (they read English) and for what a language's own
-// Wiktionary edition may add (only spellings the English edition lists in none of the run's
-// languages), so a language built alone can keep words the full build leaves out. Nothing is written unless every requested output has data for every language.
+// Languages are an unordered selection, and a language's packs are the same whichever languages
+// are built with it: its own Wiktionary edition is checked against the English edition alone, and
+// meaning packs always curate English too, for the translation points. Every pack gets a credits
+// file beside it ({lang}.credits.txt): the datasets it was built from and their licenses. Nothing is written unless every requested output has data for every language.
 //
 // Usage:
 //   dotnet run --project tools/PackBuilder -c Release -- \
@@ -67,6 +67,7 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 Dictionary<string, string> args_;
 string? numberbatch, semanticOut, phoneticOut, rarityOut, profanityOut;
 string[] langs;
+string[] curated; // the languages curated: those built, and English when meaning packs are built
 string? wordlistDir, lemmaDir, blocklistDir, allowlistDir;
 var wiktionaryEditions = new List<(string Edition, string Path)>();
 var capitalizationSources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -93,6 +94,12 @@ try
             throw new ArgumentException($"--wiktionary entries are edition=path (the edition's language, e.g. de=.../de/raw-wiktextract-data.jsonl.gz), got '{entry}'");
         wiktionaryEditions.Add((entry[..eq].Trim().ToLowerInvariant(), entry[(eq + 1)..].Trim()));
     }
+    // Meaning packs join each word to the English word it translates (a word and its translations
+    // are one point), so their curation always takes English in, an English pack asked for or not:
+    // a language's packs are then the same whichever languages are built with it.
+    curated = semanticOut is not null && wiktionaryEditions.Any(e => e.Edition == "en") && !langs.Contains("en", StringComparer.OrdinalIgnoreCase)
+        ? langs.Append("en").ToArray()
+        : langs;
     top = Get("top") is { } t
         ? int.TryParse(t, out var parsed) && parsed > 0
             ? parsed
@@ -135,7 +142,7 @@ try
         if (eq <= 0 || eq == entry.Length - 1)
             throw new ArgumentException($"--capitalization entries are lang=path (a Leipzig corpus archive, e.g. en=.../eng_news_2023_1M.tar.gz), got '{entry}'");
         var (lang, path) = (entry[..eq].Trim(), entry[(eq + 1)..].Trim());
-        if (!langs.Contains(lang, StringComparer.OrdinalIgnoreCase))
+        if (!curated.Contains(lang, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException($"--capitalization names '{lang}', which is not in --langs");
         if (Writing.CapitalizesNouns(lang))
             throw new ArgumentException($"--capitalization names '{lang}', which capitalizes every noun — a capital letter tells nothing there");
@@ -149,6 +156,18 @@ try
         throw new ArgumentException("--capitalization needs --wiktionary: the words Wiktionary lists capitalized (Christmas, English) are what keeps them from being taken for names");
     if (capitalizationSources.Count > 0 && wordlistDir is null)
         throw new ArgumentException("--capitalization checks the frequency lists' words: give --wordlists too");
+    // English curated for the translation points only: curated as in every other build, or the
+    // points — and with them the packs — would depend on what this run happened to be given.
+    if (!langs.Contains("en", StringComparer.OrdinalIgnoreCase) && curated.Contains("en"))
+    {
+        const string why = "meaning packs curate English too (a word and its translations are one point)";
+        if (wordlistDir is not null && !File.Exists(Path.Combine(wordlistDir, "en_50k.txt")))
+            throw new ArgumentException($"{why}: --wordlists needs en_50k.txt");
+        if (lemmaDir is not null && !File.Exists(Path.Combine(lemmaDir, "lemmatization-en.txt")))
+            throw new ArgumentException($"{why}: --lemmas needs lemmatization-en.txt");
+        if (capitalizationSources.Count > 0 && !capitalizationSources.ContainsKey("en"))
+            throw new ArgumentException($"{why}: give --capitalization en=... as well");
+    }
 
     // Pronunciation sources: exactly one per requested language, each in its own format.
     foreach (var format in new[] { "ipa-dict", "wikipron" })
@@ -190,7 +209,7 @@ var sw = Stopwatch.StartNew();
 //    decide what a word is. Only the frequency lists' words are looked up (the inflection tables
 //    alone run to millions of forms).
 var frequent = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase); // each frequency list's words, most frequent first
-foreach (var lang in langs)
+foreach (var lang in curated)
     if (wordlistDir is not null && Path.Combine(wordlistDir, $"{lang}_50k.txt") is var freqFile && File.Exists(freqFile))
         frequent[lang] = File.ReadLines(freqFile)
             .Select(line => (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } p ? p[0] : "").ToLowerInvariant())
@@ -208,10 +227,10 @@ Dictionary<string, HashSet<string>>? profane = null;    // vulgar words and slur
 if (wiktionaryEditions.Count > 0)
 {
     Console.WriteLine($"reading the dictionary check from the Wiktionary editions [{string.Join(", ", wiktionaryEditions.Select(e => e.Edition))}] ...");
-    var read = Wiktionary.ReadWords(wiktionaryEditions, langs, frequentWords);
+    var read = Wiktionary.ReadWords(wiktionaryEditions, curated, frequentWords);
     (dictionary, capitalizedWords, ownMeaning, formsOnly, translations, profane) = (read.Words, read.Capitalized, read.OwnMeaning, read.FormsOnly, read.Translations, read.Profane);
-    Console.WriteLine($"  {string.Join(", ", langs.Select(l => $"{l}:{dictionary[l].Count:N0}"))} words in {sw.Elapsed.TotalSeconds:F0}s");
-    var noWords = langs.Where(l => dictionary[l].Count == 0).ToArray();
+    Console.WriteLine($"  {string.Join(", ", curated.Select(l => $"{l}:{dictionary[l].Count:N0}"))} words in {sw.Elapsed.TotalSeconds:F0}s");
+    var noWords = curated.Where(l => dictionary[l].Count == 0).ToArray();
     if (noWords.Length > 0)
     {
         Console.Error.WriteLine($"error: Wiktionary lists no words for [{string.Join(", ", noWords)}]. Nothing was written.");
@@ -252,7 +271,7 @@ foreach (var (lang, path) in capitalizationSources)
 //     name. Each list applies to its own language only.
 var allowlists = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 if (allowlistDir is not null)
-    foreach (var lang in langs)
+    foreach (var lang in curated)
     {
         var allowFile = Path.Combine(allowlistDir, $"{lang}.txt");
         if (!File.Exists(allowFile))
@@ -278,7 +297,7 @@ bool InDictionary(string lang, string word)
 // 1. Per-language curation: the vocabulary (top-N frequent minus inflected forms) and the blocklist.
 Dictionary<string, ISet<string>>? vocabularies = wordlistDir is null ? null : new(StringComparer.OrdinalIgnoreCase);
 var blocklists = new Dictionary<string, ISet<string>>(StringComparer.OrdinalIgnoreCase);
-foreach (var lang in langs)
+foreach (var lang in curated)
 {
     if (vocabularies is not null)
     {
@@ -509,9 +528,9 @@ if (numberbatch is not null)
             respelled[lang] = spelling;
             vocabularyByLanguage[lang] = spelling.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
-    var vectors = SemanticSources.ReadNumberbatch(numberbatch, langs, wordsByLanguage: vocabularyByLanguage, excludeByLanguage: blocklists);
+    var vectors = SemanticSources.ReadNumberbatch(numberbatch, curated, wordsByLanguage: vocabularyByLanguage, excludeByLanguage: blocklists);
 
-    perLanguage = langs.ToDictionary(l => l, _ => new WordVectors(), StringComparer.OrdinalIgnoreCase);
+    perLanguage = curated.ToDictionary(l => l, _ => new WordVectors(), StringComparer.OrdinalIgnoreCase);
     for (int row = 0; row < vectors.Count; row++)
         if (perLanguage.TryGetValue(vectors.LanguageAt(row), out var store))
         {
@@ -520,10 +539,10 @@ if (numberbatch is not null)
             store.Add(word, vectors.LanguageAt(row), vectors.RawVector(row));
         }
     Console.WriteLine($"  {vectors.Count:N0} readings in {sw.Elapsed.TotalSeconds:F0}s " +
-        $"({string.Join(", ", langs.Select(l => $"{l}:{perLanguage[l].Count:N0}"))})");
+        $"({string.Join(", ", curated.Select(l => $"{l}:{perLanguage[l].Count:N0}"))})");
 
     // Fail loudly instead of writing a useless pack: every requested language must have data.
-    var empty = langs.Where(l => perLanguage[l].Count == 0).ToArray();
+    var empty = curated.Where(l => perLanguage[l].Count == 0).ToArray();
     if (empty.Length > 0)
     {
         Console.Error.WriteLine($"error: no vectors found for [{string.Join(", ", empty)}] in {numberbatch} — wrong source file, " +
@@ -547,7 +566,7 @@ if (numberbatch is not null)
             if (distance < TranslationReach && (!joins.TryGetValue((lang, word), out var join) || distance < join.Distance))
                 joins[(lang, word)] = (englishWord, distance);
         }
-        foreach (var lang in langs)
+        foreach (var lang in curated)
         {
             var store = perLanguage[lang];
             var withPoints = new WordVectors();
@@ -563,10 +582,15 @@ if (numberbatch is not null)
             $"({string.Join(", ", langs.Where(l => l != "en").Select(l => $"{l}:{joins.Keys.Count(k => k.Language == l):N0}"))})");
     }
     else if (translations is not null)
-        Console.WriteLine("  translations: English is not among --langs, so no word can join the English word it translates");
+        Console.WriteLine("  translations: no English vectors, so no word can join the English word it translates");
 }
 
-// 4. Write: the requested packs (semantic, phonetic, rarity, profanity) for every language.
+// 4. Write: the requested packs (semantic, phonetic, rarity, profanity) for every language, into
+//    folders made as needed.
+foreach (var output in new[] { semanticOut, rarityOut, profanityOut, phoneticOut }.OfType<string>())
+    foreach (var lang in langs)
+        if (Path.GetDirectoryName(Path.GetFullPath(output.Replace("{lang}", lang))) is { } folder)
+            Directory.CreateDirectory(folder);
 foreach (var lang in langs)
 {
     if (perLanguage is not null)
@@ -575,28 +599,60 @@ foreach (var lang in langs)
         var store = perLanguage[lang];
         var path = semanticOut!.Replace("{lang}", lang);
         SemanticPack.Save(path, store, new IvfIndex(store));
+        Credits.Write(path, "semantic", lang, SourcesOf("semantic", lang));
         Console.WriteLine($"  [{lang}] saved {path} ({new FileInfo(path).Length / (1024.0 * 1024.0):F0} MB, {store.Count:N0} words) in {sw.Elapsed.TotalSeconds:F1}s");
     }
     if (rankings is not null)
     {
         var path = rarityOut!.Replace("{lang}", lang);
         RarityPack.Save(path, lang, rankings[lang]);
+        Credits.Write(path, "rarity", lang, SourcesOf("rarity", lang));
         Console.WriteLine($"  [{lang}] saved {path} ({rankings[lang].Count:N0} words)");
     }
     if (profanity is not null)
     {
         var path = profanityOut!.Replace("{lang}", lang);
         ProfanityPack.Save(path, lang, profanity[lang]);
+        Credits.Write(path, "profanity", lang, SourcesOf("profanity", lang));
         Console.WriteLine($"  [{lang}] saved {path} ({profanity[lang].Count:N0} words)");
     }
     if (pronunciations is not null)
     {
         var path = phoneticOut!.Replace("{lang}", lang);
         PhoneticPack.Save(path, lang, pronunciations[lang].Select(kv => (kv.Key, kv.Value)));
+        Credits.Write(path, "phonetic", lang, SourcesOf("phonetic", lang));
         Console.WriteLine($"  [{lang}] saved {path} ({pronunciations[lang].Count:N0} words)");
     }
 }
 return 0;
+
+// The datasets a pack was built from, and the files of each this run read, for its credits.
+// Meaning packs are curated with English too (the translation points), so English's files count.
+List<Credits.Source> SourcesOf(string kind, string lang)
+{
+    var curatedFor = kind == "semantic" && curated.Contains("en") ? new[] { lang, "en" }.Distinct().ToArray() : new[] { lang };
+    var sources = new List<Credits.Source>();
+    void Add(Credits.Dataset dataset, IEnumerable<string?> files)
+    {
+        var present = files.OfType<string>().Where(File.Exists).Distinct().ToList();
+        if (present.Count > 0) sources.Add(new Credits.Source(dataset, present));
+    }
+    if (kind == "semantic") Add(Credits.Dataset.Numberbatch, new[] { numberbatch });
+    if (kind == "phonetic" && phoneticSources.TryGetValue(lang, out var sound))
+        Add(sound.Format == "ipa-dict" ? Credits.Dataset.IpaDict : Credits.Dataset.WikiPron, new[] { sound.Path });
+    // A language's words are decided by the English edition and its own (Wiktionary.ReadWords).
+    Add(Credits.Dataset.Wiktionary, wiktionaryEditions.Where(e => e.Edition == "en" || curatedFor.Contains(e.Edition)).Select(e => e.Path));
+    Add(Credits.Dataset.FrequencyWords, curatedFor.Select(l => wordlistDir is null ? null : Path.Combine(wordlistDir, $"{l}_50k.txt")));
+    if (kind != "rarity") // a ranking ranks inflected forms too: no lemma filter
+        Add(Credits.Dataset.LemmaLists, curatedFor.Select(l => lemmaDir is null ? null : Path.Combine(lemmaDir, $"lemmatization-{l}.txt")));
+    Add(Credits.Dataset.Leipzig, curatedFor.Select(l => capitalizationSources.TryGetValue(l, out var corpus) ? corpus : null));
+    Add(Credits.Dataset.OurLists, curatedFor.SelectMany(l => new[]
+    {
+        blocklistDir is null ? null : Path.Combine(blocklistDir, $"{l}.txt"),
+        allowlistDir is null ? null : Path.Combine(allowlistDir, $"{l}.txt"),
+    }));
+    return sources;
+}
 
 // A vocabulary word: two or more letters, nothing else (no digits, hyphens, apostrophes).
 static bool IsWord(string word) => word.Length > 1 && word.All(char.IsLetter);
