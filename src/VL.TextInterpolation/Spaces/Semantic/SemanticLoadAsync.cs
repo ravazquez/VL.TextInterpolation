@@ -17,7 +17,7 @@ public sealed class SemanticLoadAsync : IDisposable
     private string[]? _paths;
     private string[]? _languages;
 
-    /// <param name="paths">The semantic packs, one per language.</param>
+    /// <param name="paths">The semantic packs, one per language, or a folder holding them.</param>
     /// <param name="languages">Which of the loaded languages to keep; empty = all.</param>
     /// <param name="output">The last space loaded; nothing until the first load is done.</param>
     /// <param name="inProgress">On while loading.</param>

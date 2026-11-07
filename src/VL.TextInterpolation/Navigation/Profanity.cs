@@ -1,3 +1,4 @@
+using VL.TextInterpolation.Packs;
 using VLPath = VL.Lib.IO.Path;
 
 namespace VL.TextInterpolation.Navigation;
@@ -20,16 +21,20 @@ public sealed class Profanity
 
     /// <summary>
     /// THE one Load: one or more profanity packs (one per language — e.g. <c>fr.txt</c>,
-    /// <c>es.txt</c>, built by PackBuilder; see docs/DATA.md) combined into one list. A language
-    /// loaded twice is refused.
+    /// <c>es.txt</c>, built by PackBuilder; see docs/DATA.md) combined into one list. A folder stands
+    /// for every pack in it. The optional <paramref name="languages"/> selection narrows what was
+    /// loaded; empty = all. A language loaded twice is refused.
     /// </summary>
-    /// <param name="paths">The profanity packs, one per language (e.g. fr.txt, es.txt).</param>
-    public static Profanity Load(IReadOnlyList<VLPath> paths)
+    /// <param name="paths">The profanity packs, one per language (e.g. fr.txt, es.txt), or a folder holding them.</param>
+    /// <param name="languages">Which of the loaded languages to keep; empty = all.</param>
+    public static Profanity Load(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         if (paths.Count == 0)
             throw new ArgumentException("At least one profanity pack is required.", nameof(paths));
 
+        paths = PackFiles.Expand(paths, ".txt");
+        var allowed = languages is { Count: > 0 } ? new HashSet<string>(languages, StringComparer.OrdinalIgnoreCase) : null;
         var languagesOf = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var packOf = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); // language → the pack that holds it
         for (int pack = 0; pack < paths.Count; pack++)
@@ -39,12 +44,13 @@ public sealed class Profanity
                 throw new FileNotFoundException($"Profanity pack not found: {path} (see docs/DATA.md).", path);
             foreach (var (word, language) in ProfanityPack.Load(path))
             {
+                if (allowed is not null && !allowed.Contains(language)) continue;
                 if (packOf.TryGetValue(language, out var first) && first != pack)
                     throw new InvalidDataException($"'{language}' is in more than one of the loaded profanity packs — load each language once.");
                 packOf[language] = pack;
-                if (!languagesOf.TryGetValue(word, out var languages))
-                    languagesOf[word] = languages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                languages.Add(language);
+                if (!languagesOf.TryGetValue(word, out var profaneIn))
+                    languagesOf[word] = profaneIn = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                profaneIn.Add(language);
             }
         }
         return new Profanity(languagesOf);

@@ -1,4 +1,5 @@
 using VL.TextInterpolation.Navigation;
+using VL.TextInterpolation.Packs;
 using VLPath = VL.Lib.IO.Path;
 
 namespace VL.TextInterpolation.Spaces;
@@ -54,14 +55,15 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
     /// <summary>
     /// THE one Load: one or more pack files into ONE combined space — one pack per language,
     /// you reference exactly the languages you want, they combine symmetrically (order means
-    /// nothing, shared spellings keep every language's reading). The optional
-    /// <paramref name="languages"/> selection narrows the loaded set further; empty = all.
+    /// nothing, shared spellings keep every language's reading). A folder stands for every pack
+    /// in it. The optional <paramref name="languages"/> selection narrows the loaded set further;
+    /// empty = all.
     /// </summary>
-    /// <param name="paths">The semantic packs, one per language (e.g. en.sempack, es.sempack).</param>
+    /// <param name="paths">The semantic packs, one per language (e.g. en.sempack, es.sempack), or a folder holding them.</param>
     /// <param name="languages">Which of the loaded languages to keep; empty = all.</param>
     public static Semantic Load(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages = null)
     {
-        var data = SemanticPack.Load(paths.Select(p => p.ToString()).ToArray());
+        var data = SemanticPack.Load(PackFiles.Expand(paths, ".sempack").Select(p => p.ToString()).ToArray());
         var space = new Semantic(data.Vectors, data.Index);
         return languages is { Count: > 0 } ? space.ForLanguages(languages.ToArray()) : space;
     }

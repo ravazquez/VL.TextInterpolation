@@ -1,4 +1,5 @@
 using VL.TextInterpolation.Navigation;
+using VL.TextInterpolation.Packs;
 using VLPath = VL.Lib.IO.Path;
 
 namespace VL.TextInterpolation.Spaces;
@@ -28,10 +29,10 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
     /// <summary>
     /// THE one Load: one or more phonetic packs (one per language — e.g.
     /// <c>en.txt</c>, <c>es.txt</c>) combined into ONE space — you reference exactly the
-    /// languages you want, order never matters. The optional <paramref name="languages"/>
-    /// selection narrows what was loaded; empty = all.
+    /// languages you want, order never matters. A folder stands for every pack in it. The optional
+    /// <paramref name="languages"/> selection narrows what was loaded; empty = all.
     /// </summary>
-    /// <param name="paths">The phonetic packs, one per language (e.g. en.txt, es.txt).</param>
+    /// <param name="paths">The phonetic packs, one per language (e.g. en.txt, es.txt), or a folder holding them.</param>
     /// <param name="languages">Which of the loaded languages to keep; empty = all.</param>
     public static Phonetic Load(IReadOnlyList<VLPath> paths, IReadOnlyList<string>? languages = null)
     {
@@ -44,7 +45,7 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
             : null;
 
         var readings = new List<(string Word, string Ipa, string Language)>();
-        foreach (var file in paths)
+        foreach (var file in PackFiles.Expand(paths, ".txt"))
         {
             var path = file.ToString();
             if (!File.Exists(path))

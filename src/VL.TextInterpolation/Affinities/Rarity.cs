@@ -1,3 +1,4 @@
+using VL.TextInterpolation.Packs;
 using VLPath = VL.Lib.IO.Path;
 
 namespace VL.TextInterpolation.Affinities;
@@ -36,16 +37,20 @@ public sealed class Rarity : IAffinity
     /// <summary>
     /// THE one Load: one or more rarity packs (one per language — e.g. <c>en.txt</c>,
     /// <c>es.txt</c>, built by PackBuilder; see docs/DATA.md) combined symmetrically into one
-    /// affinity. A language loaded twice is refused.
+    /// affinity. A folder stands for every pack in it. The optional <paramref name="languages"/>
+    /// selection narrows what was loaded; empty = all. A language loaded twice is refused.
     /// </summary>
-    /// <param name="paths">The rarity packs, one per language (e.g. en.txt, es.txt).</param>
+    /// <param name="paths">The rarity packs, one per language (e.g. en.txt, es.txt), or a folder holding them.</param>
     /// <param name="value">The rarity it likes best: 0 = everyday words, 1 = the rarest.</param>
-    public static Rarity Load(IReadOnlyList<VLPath> paths, float value = 0f)
+    /// <param name="languages">Which of the loaded languages to keep; empty = all.</param>
+    public static Rarity Load(IReadOnlyList<VLPath> paths, float value = 0f, IReadOnlyList<string>? languages = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         if (paths.Count == 0)
             throw new ArgumentException("At least one rarity pack is required.", nameof(paths));
 
+        paths = PackFiles.Expand(paths, ".txt");
+        var allowed = languages is { Count: > 0 } ? new HashSet<string>(languages, StringComparer.OrdinalIgnoreCase) : null;
         var wordsByLanguage = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var packOf = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); // language → the pack that ranks it
         for (int pack = 0; pack < paths.Count; pack++)
@@ -55,6 +60,7 @@ public sealed class Rarity : IAffinity
                 throw new FileNotFoundException($"Rarity pack not found: {path} (see docs/DATA.md).", path);
             foreach (var (word, language) in RarityPack.Load(path))
             {
+                if (allowed is not null && !allowed.Contains(language)) continue;
                 if (packOf.TryGetValue(language, out var first) && first != pack)
                     throw new InvalidDataException($"'{language}' is ranked in more than one of the loaded rarity packs — load each language once.");
                 packOf[language] = pack;
