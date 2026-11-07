@@ -83,10 +83,12 @@ static class Wiktionary
     /// since an edition's inflection tables run to millions of forms. A language without an entry
     /// keeps every word.
     /// </param>
+    /// <param name="onEdition">Told each edition as its reading starts: its language and its file.</param>
     /// <returns>What the editions say about the words: see <see cref="WiktionaryWords"/>.</returns>
     public static WiktionaryWords ReadWords(
         IReadOnlyList<(string Edition, string Path)> editions,
-        IReadOnlyCollection<string> languages, IReadOnlyDictionary<string, HashSet<string>> candidates)
+        IReadOnlyCollection<string> languages, IReadOnlyDictionary<string, HashSet<string>> candidates,
+        Action<string, string>? onEdition = null)
     {
         var words = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
         var capitalizedAsWords = languages.ToDictionary(l => l, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
@@ -113,6 +115,7 @@ static class Wiktionary
 
         foreach (var (edition, path) in editions.OrderBy(e => e.Edition == MultilingualEdition ? 0 : 1))
         {
+            onEdition?.Invoke(edition, path);
             bool english = edition == MultilingualEdition;
             Stream stream = File.OpenRead(path);
             if (path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))

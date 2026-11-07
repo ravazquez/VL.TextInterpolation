@@ -19,5 +19,6 @@ packages/
 .DS_Store
 Thumbs.db
 
-# The library, built where the package (the repository root) keeps it
+# The library and the build program, built where the package (the repository root) keeps them
 lib/
+/packbuilder/

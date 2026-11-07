@@ -3,8 +3,9 @@ using VL.TextInterpolation.Affinities;
 using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
 
-// PackBuilder — the preprocessing pipeline (docs/DESIGN.md §11, §13; docs/DATA.md). Builds, per
-// language, the data the runtime loads — with ONE curation shared by every space (the
+// PackBuilder — the preprocessing pipeline (docs/DESIGN.md §11, §13; docs/DATA.md), which the
+// PackBuilder node runs from the package's packbuilder folder, and which can also be run by hand.
+// Builds, per language, the data the runtime loads — with ONE curation shared by every space (the
 // dictionary and capitalization checks, frequency cut, lemma filter, that language's blocklist
 // and allowlist — word quality is a DATA decision):
 //   • semantic: one pass over the Numberbatch source (plain or the published .gz), every
@@ -202,6 +203,25 @@ catch (ArgumentException e)
 }
 
 var sw = Stopwatch.StartNew();
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+// How far along the build is, for whoever is watching (the PackBuilder node shows it): each stage
+// prints "[ 42%] what", the share of the work done before it, where work is what the stage costs
+// by the measurements of 2026-11-07: the bytes it reads, by how long a byte takes it. (Most of the
+// English edition is skipped unread; all of a language's own edition counts, tables included.)
+const double EnglishEditionCost = 1.0, OwnEditionCost = 3.0, RunningTextCost = 0.4, NumberbatchCost = 0.5, WritingCost = 100_000_000;
+static long SizeOf(string? path) => path is not null && File.Exists(path) ? new FileInfo(path).Length : 0;
+double EditionWork(string edition, string path) => SizeOf(path) * (edition == "en" ? EnglishEditionCost : OwnEditionCost);
+double workDone = 0;
+double allWork = wiktionaryEditions.Sum(e => EditionWork(e.Edition, e.Path))
+    + capitalizationSources.Values.Sum(SizeOf) * RunningTextCost
+    + SizeOf(numberbatch) * NumberbatchCost
+    + langs.Length * WritingCost;
+void Stage(string what, double work)
+{
+    Console.WriteLine($"[{(int)(100 * workDone / Math.Max(1, allWork)),3}%] {what}");
+    workDone += work;
+}
 
 // 0. The dictionary check: a word belongs to a language only if a Wiktionary edition lists it
 //    (the English edition, or the language's own) in that language as a real word or one of its inflected forms — not only as a name (Quinn,
@@ -227,7 +247,8 @@ Dictionary<string, HashSet<string>>? profane = null;    // vulgar words and slur
 if (wiktionaryEditions.Count > 0)
 {
     Console.WriteLine($"reading the dictionary check from the Wiktionary editions [{string.Join(", ", wiktionaryEditions.Select(e => e.Edition))}] ...");
-    var read = Wiktionary.ReadWords(wiktionaryEditions, curated, frequentWords);
+    var read = Wiktionary.ReadWords(wiktionaryEditions, curated, frequentWords,
+        (edition, path) => Stage($"reading Wiktionary, {edition} edition", EditionWork(edition, path)));
     (dictionary, capitalizedWords, ownMeaning, formsOnly, translations, profane) = (read.Words, read.Capitalized, read.OwnMeaning, read.FormsOnly, read.Translations, read.Profane);
     Console.WriteLine($"  {string.Join(", ", curated.Select(l => $"{l}:{dictionary[l].Count:N0}"))} words in {sw.Elapsed.TotalSeconds:F0}s");
     var noWords = curated.Where(l => dictionary[l].Count == 0).ToArray();
@@ -256,6 +277,7 @@ var writtenAsNames = new Dictionary<string, HashSet<string>>(StringComparer.Ordi
 foreach (var (lang, path) in capitalizationSources)
 {
     if (!frequentWords.TryGetValue(lang, out var words)) continue;
+    Stage($"reading running text, {lang}", SizeOf(path) * RunningTextCost);
     Console.WriteLine($"  [{lang}] reading how running text writes each word, from {path} ...");
     var counts = Capitalization.Read(path, words);
     var names = new HashSet<string>(StringComparer.Ordinal);
@@ -508,6 +530,7 @@ if (profanityOut is not null)
 Dictionary<string, WordVectors>? perLanguage = null;
 if (numberbatch is not null)
 {
+    Stage("reading Numberbatch", SizeOf(numberbatch) * NumberbatchCost);
     Console.WriteLine($"loading vectors from {numberbatch} ...");
     // The vocabularies already passed the dictionary check; without frequency lists, the
     // dictionary itself is the vocabulary.
@@ -593,6 +616,7 @@ foreach (var output in new[] { semanticOut, rarityOut, profanityOut, phoneticOut
             Directory.CreateDirectory(folder);
 foreach (var lang in langs)
 {
+    Stage($"writing the {lang} packs", WritingCost);
     if (perLanguage is not null)
     {
         sw.Restart();

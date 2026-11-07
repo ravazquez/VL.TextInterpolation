@@ -20,6 +20,8 @@
          detail; dotnet pack packs it. -->
     <NuspecFile>..\..\VL.TextInterpolation.nuspec</NuspecFile>
     <NuspecBasePath>..\..</NuspecBasePath>
+    <!-- The package's packbuilder folder holds a program, not references for whoever installs it. -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <!-- vvvv supplies VL.Core: the package does not depend on it (the nuspec lists no dependencies;
@@ -37,5 +39,9 @@
        the folder that holds it). A vvvv holding the library open only makes this a warning. -->
   <Target Name="CopyToPackage" AfterTargets="Build">
     <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).xml" DestinationFolder="$(MSBuildThisFileDirectory)..\..\lib\$(TargetFramework)" SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue" />
+  </Target>
+  <!-- The package carries the build program the PackBuilder node runs (the nuspec's packbuilder folder). -->
+  <Target Name="BuildPackBuilderProgram" BeforeTargets="GenerateNuspec">
+    <MSBuild Projects="..\..\tools\PackBuilder\PackBuilder.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
   </Target>
 </Project>

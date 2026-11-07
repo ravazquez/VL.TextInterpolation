@@ -4,8 +4,21 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- The program goes in the package, and "dotnet pack" packs the library's project: never its own. -->
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\VL.TextInterpolation\VL.TextInterpolation.csproj" />
   </ItemGroup>
+  <!-- Every build puts the program and its lists where the PackBuilder node looks for them: the
+       packbuilder folder at the package's root (the repository's root), beside lib/. A vvvv or a
+       build holding the program open only makes this a warning. -->
+  <Target Name="CopyToPackage" AfterTargets="Build">
+    <ItemGroup>
+      <ProgramFile Include="$(TargetDir)**\*" Exclude="$(TargetDir)**\*.pdb;$(TargetDir)**\*.xml" />
+      <ListFile Include="blocklists\*.txt;allowlists\*.txt" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ProgramFile)" DestinationFiles="@(ProgramFile->'$(MSBuildThisFileDirectory)..\..\packbuilder\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue" />
+    <Copy SourceFiles="@(ListFile)" DestinationFiles="@(ListFile->'$(MSBuildThisFileDirectory)..\..\packbuilder\%(RelativeDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue" />
+  </Target>
 </Project>

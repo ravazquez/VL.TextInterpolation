@@ -1,12 +1,14 @@
 # External data
 
-The data-backed spaces depend on external data — large, gitignored under `src/Data/`. **Each user downloads the sources and builds their own packs**: the NuGet package holds no data, and no built pack is distributed (see [Getting the packs](#getting-the-packs)). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). `src/Data/sources/` holds the downloads exactly as published, each folder named after its dataset (note in each folder's `SOURCES.txt` the links, dates and licenses); `src/Data/processed/` holds the **packs** PackBuilder builds from them — one per language per space (or affinity), in a folder named after what reads it (`processed/phonetic/`, `processed/semantic/`, `processed/rarity/`, `processed/profanity/`) — the only data files the library reads. Paths are always explicit; nothing is auto-detected.
+The data-backed spaces depend on external data. **Each user downloads the sources and builds their own packs**: the NuGet package holds no data, no built pack is distributed, and **the `PackBuilder` node does both for you** (see [Getting the packs](#getting-the-packs)). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). The sources stay exactly as published, each folder named after its dataset; the **packs** built from them — one per language per space (or affinity), in a folder named after what reads it (`phonetic/`, `semantic/`, `rarity/`, `profanity/`) — are the only data files the library reads. You say where they are: a `Load` takes pack files or a folder of them, and nothing is auto-detected.
+
+The rest of this document says what each source is for, and how to build by hand. There, and in this repository's tests, sources sit in the gitignored `src/Data/sources/` (note in each folder's `SOURCES.txt` the links, dates and licenses) and packs in `src/Data/processed/`.
 
 ## Building every pack at once
 
-With every source downloaded (each section below says what and from where), one run builds every
-pack for all seven languages with every check — about 6 minutes (2026-11-03), most of it reading
-the Wiktionary editions and Numberbatch:
+The `PackBuilder` node runs this for you. By hand, with every source downloaded (each section below
+says what and from where), one run builds every pack for all seven languages with every check —
+about 6 minutes (2026-11-03), most of it reading the Wiktionary editions and Numberbatch:
 
     dotnet run --project tools/PackBuilder -c Release -- \
       --langs en,es,de,fr,it,ru,pt \
@@ -158,16 +160,19 @@ PackBuilder builds one phonetic pack per language with **the same curation as th
 
 A phonetic pack is text that declares its language on every line — `word<TAB>/ipa/<TAB>lang` — so a pack says what it contains (nothing is inferred from file names). `Phonetic.Load` refuses anything else, raw sources included.
 
-At runtime you reference exactly the languages a piece engages — one `Load`, a spread of pack Paths:
+At runtime you reference exactly the languages a piece engages — one `Load`, a spread of pack Paths, or a folder, which stands for every pack in it (credits files aside):
 
     var sound = Phonetic.Load(new[] { new Path(".../phonetic/en.txt"), new Path(".../phonetic/fr.txt") });
+    var every = Phonetic.Load(new[] { new Path(".../phonetic") });
 
 Languages combine **symmetrically**, exactly as in the semantic space: a spelling in several languages (en *pain* /peɪn/, fr *pain* /pɛ̃/) keeps every reading, a journey engages whichever reading fits (with French loaded, *pain* and *pin* are homophones), `LanguagesOf` reports the full set, load order changes nothing, and loading a language twice is refused. Words outside the loaded packs are still scored and given coordinates by a letter-to-sound fallback (Latin letters with Spanish-like values, Cyrillic with Russian values) but never proposed. The engine understands the Russian inventory: alveolo-palatals ɕ ʑ, retroflexes ʂ ʐ, ɨ, velarized ɫ, and ʲ palatalization as a small-step diacritic.
 
-**Selecting languages is first-class** — every space engages exactly the languages a piece calls for, and both data-backed spaces take the same optional selection over what was loaded:
+**Selecting languages is first-class** — every space engages exactly the languages a piece calls for, and every `Load` takes the same optional selection over what was loaded:
 
     var sound = Phonetic.Load(packs, languages: new[] { "es", "en" });
     var meaning = Semantic.Load(packs, languages: new[] { "es", "en" });
+    var rarity = Rarity.Load(packs, languages: new[] { "es", "en" });
+    var profanity = Profanity.Load(packs, languages: new[] { "es", "en" });
 
 Unselected languages cannot leak into a journey — their words are simply not in the space.
 
@@ -225,9 +230,10 @@ a build never silently produces an empty pack. Adding a language: see
 [Adding a language, or your own data](#adding-a-language-or-your-own-data).
 
 At runtime (or in a patch) you reference exactly the languages a piece engages — one `Load`, a
-spread of pack Paths:
+spread of pack Paths, or a folder holding them:
 
     var space = Semantic.Load(new[] { new Path(".../en.sempack"), new Path(".../es.sempack") });
+    var every = Semantic.Load(new[] { new Path(".../semantic") });
 
 Languages combine **symmetrically**: a spelling that exists in several languages (en *gift* /
 de *Gift*) keeps every reading — no priority, no owner. Distances, proposals and journeys are
@@ -270,7 +276,7 @@ word per line, most common first, every line naming its language (`word<TAB>lang
 Words are checked and cleaned like everywhere (the dictionary and capitalization checks,
 lowercase, letters only, that language's allowlist and blocklist) but **not** cut or
 lemma-filtered: a ranking has to rank inflected forms too, or *cats* would count as the
-rarest of words. At runtime, `Rarity.Load` takes a spread of rarity packs — one per language,
+rarest of words. At runtime, `Rarity.Load` takes a spread of rarity packs, or a folder of them — one per language,
 combined symmetrically (a spelling ranked in several languages is judged by whichever rarity fits
 best) — and refuses raw frequency lists.
 
@@ -301,7 +307,7 @@ The tags are not perfect either way. A word the tags get wrong goes on that lang
 **allowlist**, which is never profane (Italian *casino* opens as "brothel", yet is an everyday
 word); one they miss (*slutty*, *drecksack*) goes on its **blocklist**, and is then in no pack at
 all. A word is profane in its own language only — French *con* is, Spanish *con* ("with") is
-not: at runtime, `Profanity.Load` takes a spread of profanity packs, one per language, and a
+not: at runtime, `Profanity.Load` takes a spread of profanity packs, or a folder of them, one per language, and a
 navigator avoids a word profane in one of the languages it knows the word in (a word whose
 languages no space in the mix knows, as in spelling alone, is judged by every loaded pack).
 
@@ -331,7 +337,8 @@ and evaluation pairs are ours (MIT).
 **Every pack has its credits beside it**: PackBuilder writes `{lang}.credits.txt` next to each pack
 (`semantic/de.credits.txt` beside `semantic/de.sempack`), naming the datasets that pack was built
 from, their licenses, the notices they ask for and what PackBuilder changed, and the files the build
-read (name, size, date).
+read (name, size, date). The node's `Licenses` bang opens a page with the same for the languages you
+chose, and a credit ready to copy.
 
 **Each user builds their own packs, and keeps them.** Downloading a source puts you under its
 license; building packs from it on your own machine shares nothing. Share a pack — hand on the
@@ -352,28 +359,77 @@ lists' own sources (for English, Yasumasa Someya's e_lemma.txt) are unchecked.
 
 ## Getting the packs
 
-The NuGet package holds no data, and no built pack is distributed: download the sources from where
-each section above says, as published, and build the packs on your own machine (about 6 minutes for
-all seven languages). Whatever languages you build, each comes with every feature — meaning, sound,
-spelling, look, characters, rarity and profanity.
+The NuGet package holds no data, and no built pack is distributed. The **`PackBuilder` node**
+(TextInterpolation › Packs) downloads the sources directly from their publishers and builds the packs
+on your machine. Use it once, perhaps in a patch of its own: it connects to nothing else in the
+library.
 
-**What a build downloads.** Every build needs the English Wiktionary edition (2.8 GB, 2026-10), which
+1. Give `Languages` the languages you want, by code: `en`, `es`, `de`, `fr`, `it`, `ru`, `pt`. Each
+   comes with every feature — meaning, sound, spelling, look, characters, rarity and profanity.
+   `Status` says what that takes and under which licenses.
+2. Press `Licenses` to read them: it opens a page listing each source, what it is used for, its
+   license and what is on your disk, and a credit ready to copy.
+3. Press `Download`, then, when it is done, `Build`: the build takes about 4 minutes for one
+   language and 6 for all seven.
+4. Point each `Load` at the folder that holds its packs, under `Folder`'s `packs`: `...\packs\semantic`
+   loads every language built there, and that `Load`'s `Languages` narrow them.
+
+| pin | what it does |
+| --- | --- |
+| `Languages` | The languages to prepare. |
+| `Folder` | Where sources and packs go. Empty uses `%LOCALAPPDATA%\VL.TextInterpolation`, so every patch shares one download and it stays out of folders that sync. |
+| `Keep Sources` | On by default. Off deletes the sources after a successful build, leaving only the packs. |
+| `Check` | Asks each host what is newest, in seconds, and downloads nothing. |
+| `Download` | Fetches the sources that are missing or newer. Interrupted downloads resume. |
+| `Build` | Builds the packs from what is on the disk. If a source is missing, it says which. |
+| `Licenses` | Opens the licenses page. |
+| `Abort` | Stops whatever is running. |
+| `Status`, `Progress` | What it is doing, or what it last did and what to do next; how far along it is, 0 to 1. |
+| `In Progress`, `On Completed` | On while it runs; on for the one frame a run succeeds. |
+| `Folder` (output) | The folder in use. |
+
+It never acts on its own, and everything runs in the background. A failed or stopped build leaves your
+packs as they were, and a download only takes a source's place once it is whole. The build runs as a
+separate program at low priority, the same one as in [Building every pack at once](#building-every-pack-at-once),
+which comes with the package (in its `packbuilder` folder; an exported app doesn't carry it).
+
+    VL.TextInterpolation\
+      licenses.html
+      sources\     numberbatch\  wiktionary\en\  wiktionary\de\  wordlists\  lemmas\  ipa-dict\  wikipron\  leipzig\
+      packs\
+        build.log     what the last build reported
+        semantic\     en.sempack  en.credits.txt  de.sempack  de.credits.txt
+        phonetic\     en.txt      en.credits.txt  de.txt      de.credits.txt
+        rarity\       en.txt      en.credits.txt  de.txt      de.credits.txt
+        profanity\    en.txt      en.credits.txt  de.txt      de.credits.txt
+
+Beside each source is a note, `<file>.source.txt`: where it came from, when and under what license.
+To save a download, you can put a copy of a source where it belongs: a file with no note counts as
+current if its size matches the host's.
+
+**What a build downloads.** Every build needs the English Wiktionary edition (3.1 GB, 2026-11), which
 decides every language's words; a meaning pack needs Numberbatch (3.2 GB, all languages in one
-file) and English's frequency list, lemma list and running text (275 MB). Each language adds its
-own edition (36 MB for Portuguese to 703 MB for French), its running text (about 250 MB; none for
-German) and small lists (a few MB). All seven languages together: about 9 GB.
+file) and English's frequency list, lemma list and running text (289 MB), so choosing only German
+still downloads those. Each language adds its own edition (37 MB for Portuguese to 737 MB for
+French), its running text (about 250 MB; none for German) and small lists (up to about 45 MB).
+English and German together: about 6.9 GB. All seven: about 9.5 GB. The packs come to about
+150 MB. kaikki.org also publishes the English edition split by language, which would be a smaller
+download, but those files are postprocessed for its website and marked as deprecated, to be removed:
+the node takes the raw editions, as kaikki.org asks.
 
 **Sources change, and should.** kaikki.org rebuilds its extracts from each new Wiktionary dump (its
-files changed between 2026-10-14 and 2026-10-30), and the other sources update too: download the
-latest. PackBuilder reads only what it needs from each file and ignores what it does not know, so
-most changes pass unnoticed; one so large that a language comes out with no words, vectors or
+files changed between 2026-10-14 and 2026-10-30), and the other sources update too. `Check` tells you
+when a host has something newer, by the version tag each host publishes, and `Download` fetches it.
+PackBuilder reads only what it needs from each file and ignores what it does not know, so most
+changes pass unnoticed; one so large that a language comes out with no words, vectors or
 pronunciations stops the build with a message naming the source, and nothing is written. Packs
 follow their sources: two builds a month apart can differ by a few words, and the credits files
 say which files each build read.
 
 **Sources can disappear.** A host may move or take down a file, and no copy of ours stands in for it:
-nothing is redistributed. Then that kind of pack cannot be built until the source's new address is
-found and written into these docs.
+nothing is redistributed. `Status` then names the source, the other sources still arrive, and a copy
+already on your disk stays usable. Without one, that language's packs cannot be built until the
+source's new address is found and written into the catalog (`Packs/SourceCatalog.cs`) and these docs.
 
 ## Adding a language, or your own data
 
@@ -416,6 +472,8 @@ A few facts about a language's writing live in code, because the engines need th
 - **its letter-to-sound rules** — `Spaces/Phonetic/FallbackTranscription.cs` (how a word with no
   pronunciation is still heard), and, for sounds the engine does not know yet, their features in
   `Spaces/Phonetic/PhoneticDistance.cs`;
+- **where its sources are** — `Packs/SourceCatalog.cs`: what the `PackBuilder` node downloads and
+  builds with;
 - **for the checks** — `tools/PackBuilder/Writing.cs`: a language that writes every noun
   capitalized (German) is listed there — its own edition's capitalized headwords are nouns, and
   the capitalization check does not run for it; a letter that everyday writing leaves out

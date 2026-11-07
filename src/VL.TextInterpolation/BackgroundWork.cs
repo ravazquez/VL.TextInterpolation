@@ -49,5 +49,8 @@ internal sealed class BackgroundWork<T> : IDisposable where T : class
         return false;
     }
 
+    /// <summary>Asks the run under way to stop; <see cref="Poll"/> still hands over what it returns.</summary>
+    public void Cancel() => _cancellation?.Cancel();
+
     public void Dispose() => _cancellation?.Cancel();
 }
