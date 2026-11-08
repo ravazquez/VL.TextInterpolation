@@ -177,8 +177,10 @@ public sealed class Navigator
 
         var start = new Node(null, from, 0f, goal.Remaining(from, Distance));
 
+        // Starting at the goal's point is not being at the goal: a homophone or a translation of it
+        // (night, knight) is another word, and the journey still ends on the goal's own.
         if (goal.IsReached(from, Distance))
-            return new[] { from };
+            return goal.Target is { } goalWord && goalWord != from ? new[] { from, goalWord } : new[] { from };
 
         // What a candidate is to the goal, worked out once a leg: several paths propose the same words.
         var known = new Dictionary<string, (bool Arrives, float Remaining, bool NearTheGoal, bool Avoided, float Penalty)>(StringComparer.Ordinal);
