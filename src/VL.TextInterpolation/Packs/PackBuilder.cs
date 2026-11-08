@@ -303,7 +303,7 @@ public sealed class PackBuilder : IDisposable
         if (missing.Length > 0)
             return new Outcome($"Can't build yet: {missing.Length} {(missing.Length == 1 ? "source is" : "sources are")} missing ({Sizes.List(missing)}). Press Download.", false);
         if (_program is not { } program)
-            return new Outcome("The build program isn't here: it comes with the package, in its packbuilder folder (an exported app doesn't carry it). In a copy of the repository, build tools/PackBuilder.", false);
+            return new Outcome("The build program isn't here: it comes with the package, in its packbuilder folder, and an exported app doesn't carry it. With the library as a C# project, keep the patch inside the repository and build tools/PackBuilder.", false);
 
         var clock = Stopwatch.StartNew();
         var failure = PackBuild.Run(program, plan.Store.Folder, plan.Languages, (share, what) => Say(share, $"Building: {what}"), cancellation);

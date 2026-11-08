@@ -391,7 +391,9 @@ library.
 It never acts on its own, and everything runs in the background. A failed or stopped build leaves your
 packs as they were, and a download only takes a source's place once it is whole. The build runs as a
 separate program at low priority, the same one as in [Building every pack at once](#building-every-pack-at-once),
-which comes with the package (in its `packbuilder` folder; an exported app doesn't carry it).
+which comes with the package (in its `packbuilder` folder; an exported app doesn't carry it). A patch
+that uses the library as a C# project instead finds it when the patch is inside the repository, once
+`tools/PackBuilder` has been built.
 
     VL.TextInterpolation\
       licenses.html

@@ -22,33 +22,41 @@ internal static partial class PackBuild
     private const string Log = "packs/build.log";
 
     /// <summary>
-    /// The folder holding the build program: the package's, found from where this library was
-    /// loaded, or else from where vvvv says the package is. Null when it isn't there, as in an
+    /// The folder holding the build program, looked for from each place it can be near: where this
+    /// library was loaded from, where vvvv says the package is, and where the running patch is. The
+    /// last is for a patch using the library as a C# project: vvvv then compiles it and loads it
+    /// from memory, so it has no location and is no package. Null when it isn't there, as in an
     /// exported app.
     /// </summary>
     public static string? FindProgram()
     {
         var location = typeof(PackBuild).Assembly.Location;
-        for (var folder = string.IsNullOrEmpty(location) ? null : Path.GetDirectoryName(location); folder is not null; folder = Path.GetDirectoryName(folder))
+        return Search(location.Length > 0 ? Path.GetDirectoryName(location) : null)
+            ?? Search(AskVvvv(host => host.GetPackagePath(PackageId)))
+            ?? Search(AskVvvv(host => host.AppBasePath));
+    }
+
+    /// <summary>The build program's folder, in this folder or in one above it; null when there is none.</summary>
+    internal static string? Search(string? start)
+    {
+        for (var folder = start; !string.IsNullOrEmpty(folder); folder = Path.GetDirectoryName(folder))
         {
             var candidate = Path.Combine(folder, ProgramFolder);
             if (IsProgram(candidate))
                 return candidate;
         }
-        return PackageFolder() is { } package && IsProgram(Path.Combine(package, ProgramFolder))
-            ? Path.Combine(package, ProgramFolder)
-            : null;
+        return null;
     }
 
     // The program with its lists: an app that merely has the same name doesn't count.
     private static bool IsProgram(string folder)
         => File.Exists(Path.Combine(folder, ProgramName)) && Directory.Exists(Path.Combine(folder, "blocklists"));
 
-    private static string? PackageFolder()
+    private static string? AskVvvv(Func<AppHost, string?> question)
     {
         try
         {
-            return AppHost.CurrentOrGlobal?.GetPackagePath(PackageId);
+            return AppHost.CurrentOrGlobal is { } host ? question(host) : null;
         }
         catch (InvalidOperationException)
         {

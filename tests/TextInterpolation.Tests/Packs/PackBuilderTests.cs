@@ -444,6 +444,35 @@ public sealed class PackBuilderTests : IDisposable
     }
 
     [Fact]
+    public void The_program_is_found_from_any_folder_below_it()
+    {
+        var program = InFolder("packbuilder");
+        Directory.CreateDirectory(Path.Combine(program, "blocklists"));
+        File.WriteAllText(Path.Combine(program, "PackBuilder.exe"), "");
+        Directory.CreateDirectory(InFolder("help/deeper"));
+
+        Assert.Equal(program, PackBuild.Search(InFolder("help/deeper"))); // a patch in the repository's help folder
+        Assert.Equal(program, PackBuild.Search(_folder));
+    }
+
+    [Fact]
+    public void A_folder_that_only_shares_the_programs_name_does_not_count()
+    {
+        // An exported app called packbuilder, say: a PackBuilder.exe, but no lists beside it.
+        var lookalike = InFolder("packbuilder");
+        Directory.CreateDirectory(lookalike);
+        File.WriteAllText(Path.Combine(lookalike, "PackBuilder.exe"), "");
+        Assert.Null(PackBuild.Search(_folder));
+    }
+
+    [Fact]
+    public void Nowhere_to_start_from_finds_nothing()
+    {
+        Assert.Null(PackBuild.Search(null));
+        Assert.Null(PackBuild.Search(""));
+    }
+
+    [Fact]
     public void Licenses_writes_a_page_for_the_chosen_languages_and_opens_it()
     {
         _languages = new[] { "de" };
