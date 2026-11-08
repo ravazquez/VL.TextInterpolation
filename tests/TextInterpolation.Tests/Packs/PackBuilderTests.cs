@@ -83,6 +83,8 @@ public sealed class PackBuilderTests : IDisposable
         RunToEnd();
     }
 
+    private static string FullPath(VL.Lib.IO.Path path) => Path.GetFullPath(path.ToString()).TrimEnd('\\');
+
     private void Build()
     {
         Press(build: true);
@@ -317,6 +319,13 @@ public sealed class PackBuilderTests : IDisposable
             }
         Assert.False(Directory.Exists(InFolder("packs/.building")));
         Assert.Contains("[", File.ReadAllText(InFolder("packs/build.log")));
+
+        new PackFolders().Update(out var semanticFolder, out var phoneticFolder, out var rarityFolder, out var profanityFolder, _folder.P());
+        Assert.Equal(new[] { InFolder("packs/semantic") }, semanticFolder.Select(FullPath));
+        Assert.Equal(new[] { InFolder("packs/phonetic") }, phoneticFolder.Select(FullPath));
+        Assert.Equal(new[] { InFolder("packs/rarity") }, rarityFolder.Select(FullPath));
+        Assert.Equal(new[] { InFolder("packs/profanity") }, profanityFolder.Select(FullPath));
+        Assert.NotEmpty(Phonetic.Load(phoneticFolder).Elements);
 
         var meaning = Semantic.Load(InFolder("packs/semantic").P1());
         Assert.Contains("dog", meaning.Elements);

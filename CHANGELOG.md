@@ -23,4 +23,5 @@ First pre-release, for vvvv gamma 8 and newer.
   (`Length`, `Language`, `Rarity`), and `Avoid` for profanity.
 - Behaviors: `Stagger`, `Wave`, `Typewriter` and `Shuffle`.
 - `PackBuilder`: downloads the sources from their publishers and builds the
-  packs on your machine. Every `Load` takes pack files or a folder of them.
+  packs on your machine. `PackFolders` says where they are. Every `Load` takes
+  pack files or a folder of them.

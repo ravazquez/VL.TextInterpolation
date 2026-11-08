@@ -362,7 +362,8 @@ lists' own sources (for English, Yasumasa Someya's e_lemma.txt) are unchecked.
 The NuGet package holds no data, and no built pack is distributed. The **`PackBuilder` node**
 (TextInterpolation › Packs) downloads the sources directly from their publishers and builds the packs
 on your machine. Use it once, perhaps in a patch of its own: it connects to nothing else in the
-library.
+library. Afterward, the **`PackFolders` node** beside it gives each `Load` its folder, wherever you
+built them, so a patch that uses it works on any machine.
 
 1. Give `Languages` the languages you want, by code: `en`, `es`, `de`, `fr`, `it`, `ru`, `pt`. Each
    comes with every feature — meaning, sound, spelling, look, characters, rarity and profanity.

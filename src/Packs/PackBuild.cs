@@ -18,8 +18,9 @@ internal static partial class PackBuild
     private const string PackageId = "VL.TextInterpolation";
     private const string ProgramFolder = "packbuilder";
     private const string ProgramName = "PackBuilder.exe";
-    private const string Staging = "packs/.building";
-    private const string Log = "packs/build.log";
+    internal const string PacksFolder = "packs";
+    private const string Staging = PacksFolder + "/.building";
+    private const string Log = PacksFolder + "/build.log";
 
     /// <summary>
     /// The folder holding the build program, looked for from each place it can be near: where this
@@ -84,7 +85,7 @@ internal static partial class PackBuild
             if (missing.Length > 0)
                 return $"The build finished without {missing[0]}; your packs are untouched. See {Log}.";
 
-            var packs = Path.Combine(folder, "packs");
+            var packs = Path.Combine(folder, PacksFolder);
             foreach (var file in Expected(languages))
             {
                 var target = Path.Combine(packs, file);

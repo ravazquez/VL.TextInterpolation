@@ -6,7 +6,7 @@ namespace VL.TextInterpolation.Packs;
 /// What a Load's Paths name: a file stands for itself, a folder for every pack directly in it (each
 /// language's pack, not the credits files beside them). So <c>...\packs\semantic</c> loads every
 /// language built there, and a Load's Languages narrow them; a missing file is left for the Load
-/// to report.
+/// to report. A folder with no packs, or that isn't there yet, says how to get them.
 /// </summary>
 internal static class PackFiles
 {
@@ -22,6 +22,9 @@ internal static class PackFiles
             var name = path.ToString();
             if (!Directory.Exists(name))
             {
+                // Packs are files with an extension: without one, this is a folder not built yet.
+                if (!Path.HasExtension(name))
+                    throw NoPacks(name, extension);
                 files.Add(path);
                 continue;
             }
@@ -30,9 +33,12 @@ internal static class PackFiles
                 .Order(StringComparer.Ordinal)
                 .ToArray();
             if (packs.Length == 0)
-                throw new FileNotFoundException($"No packs in the folder {name}: it should hold {extension} files, which the PackBuilder node builds (see docs/DATA.md).", name);
+                throw NoPacks(name, extension);
             files.AddRange(packs.Select(file => new VLPath(file)));
         }
         return files;
     }
+
+    private static FileNotFoundException NoPacks(string folder, string extension)
+        => new($"No packs in the folder {folder}: it should hold {extension} files. Build them with the PackBuilder node; its help patch shows how.", folder);
 }

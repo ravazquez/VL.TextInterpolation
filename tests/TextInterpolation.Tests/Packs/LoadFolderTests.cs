@@ -108,6 +108,19 @@ public sealed class LoadFolderTests : IDisposable
     }
 
     [Fact]
+    public void A_folder_not_built_yet_says_how_to_get_the_packs()
+    {
+        foreach (var load in new Action[]
+        {
+            () => Semantic.Load(_empty.P1()),
+            () => Phonetic.Load(_empty.P1()),
+            () => Rarity.Load(_empty.P1()),
+            () => Profanity.Load(_empty.P1()),
+        })
+            Assert.Contains("PackBuilder", Assert.Throws<FileNotFoundException>(load).Message);
+    }
+
+    [Fact]
     public void A_folder_and_a_file_in_it_load_that_language_twice_and_are_refused()
     {
         var both = new VLPath[] { new(Folder("rarity")), new(RealData.RarityPackPath("en")) };

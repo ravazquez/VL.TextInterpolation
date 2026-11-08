@@ -7,7 +7,7 @@ namespace VL.TextInterpolation.Packs;
 /// <summary>
 /// PackBuilder: downloads the sources and builds the packs the data-backed nodes read, for the
 /// languages you choose. Use it once, perhaps in a patch of its own: it connects to nothing else.
-/// Then point a Load at a folder under Folder's packs: semantic, phonetic, rarity or profanity.
+/// Then give a Load its folder from PackFolders, or point it at one under Folder's packs folder.
 /// Check asks each host what's newest, Download fetches what's missing or newer, Build builds the
 /// packs from what's on the disk. Each runs only when you press it, in the background; a failed or
 /// stopped run leaves your packs as they were, and a stopped download resumes where it left off.
@@ -47,6 +47,13 @@ public sealed class PackBuilder : IDisposable
 
     /// <summary>The folder a PackBuilder uses when none is given.</summary>
     internal static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VL.TextInterpolation");
+
+    /// <summary>The folder in use for a Folder pin's value: the one given, or the default.</summary>
+    internal static string FolderIn(VLPath? folder)
+    {
+        var named = folder?.ToString();
+        return Path.GetFullPath(string.IsNullOrWhiteSpace(named) ? DefaultFolder : named);
+    }
 
     /// <param name="status">What it is doing, or what it last did and what to do next.</param>
     /// <param name="progress">How far along the current run is, 0 to 1.</param>
@@ -119,8 +126,7 @@ public sealed class PackBuilder : IDisposable
     private void Choose(IReadOnlyList<string>? languages, VLPath? folder)
     {
         var asked = (languages ?? Array.Empty<string>()).Select(l => (l ?? "").Trim().ToLowerInvariant()).Where(l => l.Length > 0).Distinct().ToArray();
-        var named = folder?.ToString();
-        var folderNow = Path.GetFullPath(string.IsNullOrWhiteSpace(named) ? DefaultFolder : named);
+        var folderNow = FolderIn(folder);
         if (_languagesAsked is not null && asked.SequenceEqual(_languagesAsked) && folderNow == _folderAsked) return;
         _languagesAsked = asked;
         _folderAsked = folderNow;
