@@ -47,6 +47,7 @@
   </Target>
   <!-- The package carries the build program the PackBuilder node runs (the nuspec's packbuilder folder). -->
   <Target Name="BuildPackBuilderProgram" BeforeTargets="GenerateNuspec">
+    <MSBuild Projects="..\tools\PackBuilder\PackBuilder.csproj" Targets="Restore" Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
     <MSBuild Projects="..\tools\PackBuilder\PackBuilder.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
   </Target>
 </Project>
