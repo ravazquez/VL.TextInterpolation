@@ -51,6 +51,40 @@ public class AsyncNodeTests
     }
 
     [Fact]
+    public void Load_Async_given_nothing_waits_and_loads_once_it_gets_something()
+    {
+        var node = new PhoneticLoadAsync();
+        var nothing = Array.Empty<VLPath>();
+        for (int frame = 0; frame < 3; frame++)
+        {
+            node.Update(nothing, null, out var waiting, out var busy, out var done);
+            Assert.Null(waiting);
+            Assert.False(busy);
+            Assert.False(done);
+        }
+
+        var paths = new[] { new VLPath(RealData.PhoneticPackPath("en")) };
+        var loaded = UntilCompleted((out Phonetic? o, out bool p, out bool c) => node.Update(paths, null, out o, out p, out c));
+        Assert.NotNull(loaded);
+
+        // Given nothing again, it waits with what it has.
+        node.Update(nothing, null, out var kept, out var inProgress, out var completed);
+        Assert.Same(loaded, kept);
+        Assert.False(inProgress);
+        Assert.False(completed);
+    }
+
+    [Fact]
+    public void Semantic_Load_Async_given_nothing_waits()
+    {
+        var node = new SemanticLoadAsync();
+        node.Update(Array.Empty<VLPath>(), null, out var output, out var inProgress, out var completed);
+        Assert.Null(output);
+        Assert.False(inProgress);
+        Assert.False(completed);
+    }
+
+    [Fact]
     public void Load_Async_keeps_the_last_space_while_the_next_one_loads()
     {
         var node = new SemanticLoadAsync();

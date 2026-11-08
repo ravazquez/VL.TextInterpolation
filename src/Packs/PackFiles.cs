@@ -28,16 +28,19 @@ internal static class PackFiles
                 files.Add(path);
                 continue;
             }
-            var packs = Directory.EnumerateFiles(name, "*" + extension)
-                .Where(file => !file.EndsWith(CreditsSuffix, StringComparison.OrdinalIgnoreCase))
-                .Order(StringComparer.Ordinal)
-                .ToArray();
+            var packs = PacksIn(name, extension).Order(StringComparer.Ordinal).ToArray();
             if (packs.Length == 0)
                 throw NoPacks(name, extension);
             files.AddRange(packs.Select(file => new VLPath(file)));
         }
         return files;
     }
+
+    /// <summary>Whether a folder exists and holds at least one pack of this kind.</summary>
+    public static bool Holds(string folder, string extension) => Directory.Exists(folder) && PacksIn(folder, extension).Any();
+
+    private static IEnumerable<string> PacksIn(string folder, string extension)
+        => Directory.EnumerateFiles(folder, "*" + extension).Where(file => !file.EndsWith(CreditsSuffix, StringComparison.OrdinalIgnoreCase));
 
     private static FileNotFoundException NoPacks(string folder, string extension)
         => new($"No packs in the folder {folder}: it should hold {extension} files. Build them with the PackBuilder node; its help patch shows how.", folder);

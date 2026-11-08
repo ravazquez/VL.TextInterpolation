@@ -49,6 +49,14 @@ internal sealed class BackgroundWork<T> : IDisposable where T : class
         return false;
     }
 
+    /// <summary>Drops the run under way and any failure, and waits: the last result stays.</summary>
+    public void Clear()
+    {
+        _cancellation?.Cancel();
+        _running = null;
+        _failure = null;
+    }
+
     /// <summary>Asks the run under way to stop; <see cref="Poll"/> still hands over what it returns.</summary>
     public void Cancel() => _cancellation?.Cancel();
 
