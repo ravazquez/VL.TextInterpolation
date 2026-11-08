@@ -8,7 +8,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\VL.TextInterpolation\VL.TextInterpolation.csproj" />
+    <ProjectReference Include="..\..\src\VL.TextInterpolation.csproj" />
   </ItemGroup>
   <!-- Every build puts the program and its lists where the PackBuilder node looks for them: the
        packbuilder folder at the package's root (the repository's root), beside lib/. A vvvv or a

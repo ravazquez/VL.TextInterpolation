@@ -14,12 +14,17 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Don't nag about undocumented engine internals -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
-    <!-- The package is the repository root, as vvvv expects of a package (the Gray Book's "Creating
-         a new Library"): VL.TextInterpolation.nuspec and VL.TextInterpolation.vl side by side, the
-         library in lib/, help patches in help/. The nuspec holds the version and every package
-         detail; dotnet pack packs it. -->
-    <NuspecFile>..\..\VL.TextInterpolation.nuspec</NuspecFile>
-    <NuspecBasePath>..\..</NuspecBasePath>
+    <!-- The one place the version is set is the nuspec; the library takes it from there. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\deployment\VL.TextInterpolation.nuspec')), '&lt;version&gt;([^&lt;]+)&lt;').Groups[1].Value)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- The package is the repository, laid out as the Gray Book's "Publishing a NuGet" shows: the
+         definition patch VL.TextInterpolation.vl at the root, the nuspec in deployment/, the
+         library built into lib/, help patches in help/. dotnet pack packs the nuspec, whose paths
+         are relative to itself. -->
+    <NuspecFile>..\deployment\VL.TextInterpolation.nuspec</NuspecFile>
+    <NuspecBasePath>..\deployment</NuspecBasePath>
+    <!-- src/Data holds this repository's sources and packs (gitignored), which are no code. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Data/**</DefaultItemExcludes>
     <!-- The package's packbuilder folder holds a program, not references for whoever installs it. -->
     <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
@@ -38,10 +43,10 @@
        repository works as a package in vvvv (started with its package-repositories argument naming
        the folder that holds it). A vvvv holding the library open only makes this a warning. -->
   <Target Name="CopyToPackage" AfterTargets="Build">
-    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).xml" DestinationFolder="$(MSBuildThisFileDirectory)..\..\lib\$(TargetFramework)" SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue" />
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).xml" DestinationFolder="$(MSBuildThisFileDirectory)..\lib\$(TargetFramework)" SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue" />
   </Target>
   <!-- The package carries the build program the PackBuilder node runs (the nuspec's packbuilder folder). -->
   <Target Name="BuildPackBuilderProgram" BeforeTargets="GenerateNuspec">
-    <MSBuild Projects="..\..\tools\PackBuilder\PackBuilder.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="..\tools\PackBuilder\PackBuilder.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
   </Target>
 </Project>

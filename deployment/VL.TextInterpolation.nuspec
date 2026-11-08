@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>VL.TextInterpolation</id>
+    <!-- The one place the version is set: the library's project reads it from here. -->
+    <version>0.1.0-alpha</version>
+    <title>VL.TextInterpolation</title>
+    <authors>ravazquez</authors>
+    <license type="expression">MIT</license>
+    <projectUrl>https://github.com/ravazquez/VL.TextInterpolation</projectUrl>
+    <repository type="git" url="https://github.com/ravazquez/VL.TextInterpolation" />
+    <readme>README.md</readme>
+    <description>Lerp text the way you lerp colors: from one text to another through meaning, sound, spelling, look or characters, passing through real words on the way, element by element, in real time. For vvvv gamma 8 and newer. The meaning and sound spaces read data packs for seven languages, which are not in this package: the PackBuilder node downloads their sources from their publishers and builds them on your machine (see the README).</description>
+    <tags>VL vvvv text interpolation lerp morph tween animation typography generative</tags>
+    <!-- No dependencies: vvvv supplies VL.Core and VL.CoreLib. -->
+    <dependencies>
+      <group targetFramework="net10.0" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="..\VL.TextInterpolation.vl" target="VL.TextInterpolation.vl" />
+    <file src="..\lib\net10.0\VL.TextInterpolation.dll" target="lib\net10.0\" />
+    <file src="..\lib\net10.0\VL.TextInterpolation.xml" target="lib\net10.0\" />
+    <file src="..\help\**\*.vl" target="help\" />
+    <file src="..\packbuilder\**" target="packbuilder\" />
+    <file src="..\README.md" target="README.md" />
+    <file src="..\LICENSE" target="LICENSE" />
+  </files>
+</package>

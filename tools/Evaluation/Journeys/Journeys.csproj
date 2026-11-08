@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\src\VL.TextInterpolation\VL.TextInterpolation.csproj" />
+    <ProjectReference Include="..\..\..\src\VL.TextInterpolation.csproj" />
     <None Include="..\pairs.tsv" Link="pairs.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

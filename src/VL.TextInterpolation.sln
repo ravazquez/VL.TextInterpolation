@@ -3,25 +3,25 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TextInterpolation.Demo", "demo\TextInterpolation.Demo\TextInterpolation.Demo.csproj", "{B2C3D4E5-F6A7-8901-BCDE-F12345678901}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TextInterpolation.Demo", "..\demo\TextInterpolation.Demo\TextInterpolation.Demo.csproj", "{B2C3D4E5-F6A7-8901-BCDE-F12345678901}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TextInterpolation.Tests", "tests\TextInterpolation.Tests\TextInterpolation.Tests.csproj", "{C3D4E5F6-A7B8-9012-CDEF-123456789012}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TextInterpolation.Tests", "..\tests\TextInterpolation.Tests\TextInterpolation.Tests.csproj", "{C3D4E5F6-A7B8-9012-CDEF-123456789012}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VL.TextInterpolation", "src\VL.TextInterpolation\VL.TextInterpolation.csproj", "{7D9C67A5-59CD-45CA-AAB5-D34CC5E8199E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VL.TextInterpolation", "VL.TextInterpolation.csproj", "{7D9C67A5-59CD-45CA-AAB5-D34CC5E8199E}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{07C2787E-EAC7-C090-1BA3-A61EC2A24D84}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PackBuilder", "tools\PackBuilder\PackBuilder.csproj", "{CD840AC4-7910-444F-A41C-05227A793976}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PackBuilder", "..\tools\PackBuilder\PackBuilder.csproj", "{CD840AC4-7910-444F-A41C-05227A793976}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "demo", "demo", "{A39C23D2-F2C0-258D-165A-CF1E7FEE6E7B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuickTest", "demo\QuickTest\QuickTest.csproj", "{3071C080-E5CD-412E-8F01-097C18A6100B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuickTest", "..\demo\QuickTest\QuickTest.csproj", "{3071C080-E5CD-412E-8F01-097C18A6100B}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Evaluation", "Evaluation", "{4564AF86-E147-54D5-A07F-9764248BE8ED}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Journeys", "tools\Evaluation\Journeys\Journeys.csproj", "{6129DD97-1CC5-4B41-A656-F19EB42B79EA}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Journeys", "..\tools\Evaluation\Journeys\Journeys.csproj", "{6129DD97-1CC5-4B41-A656-F19EB42B79EA}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

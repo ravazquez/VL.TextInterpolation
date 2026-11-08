@@ -17,7 +17,7 @@ Used when a word animates letter by letter through the alphabet (к → л → �
 
 - Is this order right?
 
-*Code: `src/VL.TextInterpolation/Spaces/Ordinal/Alphabets.cs`, the `"ru"` line.*
+*Code: `src/Spaces/Ordinal/Alphabets.cs`, the `"ru"` line.*
 
 ---
 
@@ -57,7 +57,7 @@ look-alikes: о/с 0.30, о/е 0.30, с/е 0.25, а/о 0.40, а/е 0.40.
 - These are **print** shapes. Should italic or handwritten shapes count too (italic т looks like
   m, д like g)?
 
-*Code: `src/VL.TextInterpolation/Spaces/Visual/VisualDistance.cs` — the twins in `LatinTwin`,
+*Code: `src/Spaces/Visual/VisualDistance.cs` — the twins in `LatinTwin`,
 the pairs in the block "Cyrillic shapes without a Latin twin".*
 
 ---
@@ -90,5 +90,5 @@ letter at a time:
 - Is this acceptable as a rough fallback for words outside the data?
 - Is anything clearly wrong?
 
-*Code: `src/VL.TextInterpolation/Spaces/Phonetic/FallbackTranscription.cs`, the method
+*Code: `src/Spaces/Phonetic/FallbackTranscription.cs`, the method
 `AppendCyrillic`.*

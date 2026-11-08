@@ -1,0 +1,63 @@
+name: release
+
+# Manual only: Actions → release → Run workflow. Releases the version in the nuspec:
+# checks the release is new and complete, builds the library and the PackBuilder
+# program, packs the NuGet package and publishes a GitHub Release (tag vX.Y.Z)
+# with the package attached and the CHANGELOG section as notes. It does not
+# publish to nuget.org.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags, to refuse re-releasing a version
+
+      - name: Check the release is new and complete
+        id: check
+        shell: pwsh
+        run: |
+          [xml]$nuspec = Get-Content deployment/VL.TextInterpolation.nuspec
+          $v = $nuspec.package.metadata.version
+          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "The nuspec's version must be MAJOR.MINOR.PATCH, with an optional -suffix; got '$v'." }
+          if (git tag -l "v$v") { throw "v$v is already released. Bump the nuspec's version first." }
+          if (-not (Get-ChildItem help -Filter *.vl -Recurse -ErrorAction SilentlyContinue)) { throw "There are no help patches in help/ to package." }
+          # Release notes: the '## x.y.z' section of CHANGELOG.md, up to the next '## '.
+          $lines = Get-Content CHANGELOG.md
+          $start = ($lines | Select-String -Pattern "^## $([regex]::Escape($v))\s*$").LineNumber | Select-Object -First 1
+          if (-not $start) { throw "CHANGELOG.md has no '## $v' section." }
+          $notes = @()
+          foreach ($line in $lines[$start..($lines.Count - 1)]) {
+            if ($line -match '^## ') { break }
+            $notes += $line
+          }
+          if (-not ($notes -join '').Trim()) { throw "The '## $v' section of CHANGELOG.md is empty." }
+          Set-Content release-notes.md ($notes -join "`n")
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Builds the library and the PackBuilder program too. The repository's nuget.config adds
+      # vvvv's package feed, the only place VL.Core 8 is published so far.
+      - name: Pack
+        run: dotnet pack src/VL.TextInterpolation.csproj -c Release -o out
+
+      - name: Publish the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.check.outputs.version }}"
+          $flags = if ($v -match '-') { @('--prerelease') } else { @() }
+          gh release create "v$v" "out/VL.TextInterpolation.$v.nupkg" `
+            --target "${{ github.sha }}" --title "VL.TextInterpolation $v" --notes-file release-notes.md @flags

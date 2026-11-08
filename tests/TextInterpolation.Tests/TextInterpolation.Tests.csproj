@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\VL.TextInterpolation\VL.TextInterpolation.csproj" />
+    <ProjectReference Include="..\..\src\VL.TextInterpolation.csproj" />
     <!-- Not referenced, only built: it puts the program the PackBuilder node runs in the package's packbuilder folder. -->
     <ProjectReference Include="..\..\tools\PackBuilder\PackBuilder.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
