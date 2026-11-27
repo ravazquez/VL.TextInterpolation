@@ -80,7 +80,8 @@ public sealed class Navigator
         _gradient = drawsTheLine?.ModeInForce as Gradient;
         _walk = leading.Select(s => s.ModeInForce).OfType<Walk>().FirstOrDefault() ?? new Walk();
         _gradientSteps = drawsTheLine?.MaxStepsInForce ?? 0;
-        _walkSteps = spaces.Max(s => s.MaxStepsInForce);
+        // A space at weight 0 counts not at all: it sets no steps, and offers a walk no words.
+        _walkSteps = spaces.Where(s => s.Weight > 0f).Max(s => s.MaxStepsInForce);
     }
 
     /// <summary>A navigator over a single space, with that space's own settings.</summary>
@@ -616,8 +617,9 @@ public sealed class Navigator
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (target is not null) candidates.Add(target);
         for (int i = 0; i < _spaces.Count; i++)
-            foreach (var candidate in _spaces[i].Space.Propose(head, _offered[i]))
-                candidates.Add(candidate);
+            if (_spaces[i].Weight > 0f)
+                foreach (var candidate in _spaces[i].Space.Propose(head, _offered[i]))
+                    candidates.Add(candidate);
         return candidates;
     }
 

@@ -45,6 +45,27 @@ public class DeepMixTests
     }
 
     [Fact]
+    public void A_space_at_weight_zero_changes_no_journey()
+    {
+        // Weight 0 means not at all: such a space offers a walk no words and sets none of its
+        // steps, so the journey is the one the other space takes alone. Sound at 0 used to offer
+        // its neighbors to a spelling walk (cat → cag → dag → dog instead of cat → cot → dot → dog),
+        // and spelling at 0 lent a sound walk its longer reach.
+        var sound = RealData.LoadPhonetic("en");
+        var spelling = new Orthographic(RealData.Vocabulary("en"));
+        foreach (var (from, to) in new[] { ("cat", "dog"), ("cold", "warm"), ("night", "day"), ("sea", "land") })
+        {
+            var route = Route.Between(from, to);
+            Assert.Equal(
+                new Navigator(spelling).Travel(route),
+                new Navigator(new[] { new SpaceOptions(spelling), new SpaceOptions(sound, 0f) }).Travel(route));
+            Assert.Equal(
+                new Navigator(sound).Travel(route),
+                new Navigator(new[] { new SpaceOptions(spelling, 0f), new SpaceOptions(sound) }).Travel(route));
+        }
+    }
+
+    [Fact]
     public void Deep_mixed_journey_runs_end_to_end()
     {
         var phonetic = RealData.LoadPhonetic("en");
