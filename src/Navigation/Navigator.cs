@@ -24,6 +24,7 @@ public sealed class Navigator
     private readonly Walk _walk;         // how the journey walks: its leading space's walk, or a walk's own
     private readonly Gradient? _gradient; // how it follows the line, when it does
     private readonly float _totalSpaceWeight;
+    private readonly bool _nothingCounts;                // every space at weight 0: a journey goes straight to its goal
     private readonly ICoordinateSpace? _coordinateSpace; // the space that draws the line when the journey follows one; null when it walks
     private readonly int _gradientSteps;                 // the most steps along that line: its space's MaxSteps
     private readonly int _walkSteps;                     // the most steps a walk takes, arrival included: the MaxSteps of the most generous space
@@ -32,7 +33,9 @@ public sealed class Navigator
 
     /// <summary>
     /// Creates a navigator over one or more spaces, each with its own settings
-    /// (<see cref="SpaceOptions"/>: its weight, how it travels, its steps, its affinities).
+    /// (<see cref="SpaceOptions"/>: its weight, how it travels, its steps, its affinities). When
+    /// every space is at weight 0, nothing counts: a journey goes straight from its start to its
+    /// goal, and two different elements are as far apart as can be (1).
     /// </summary>
     /// <param name="spaces">The spaces, each with its settings.</param>
     /// <param name="avoid">
@@ -51,9 +54,7 @@ public sealed class Navigator
         _offered = spaces.Select(s => s.CandidatesPerStep).ToArray();
         _avoid = avoid;
         _totalSpaceWeight = spaces.Sum(s => s.Weight);
-
-        if (_totalSpaceWeight <= 0f)
-            throw new ArgumentException("Space weights must sum to more than zero.", nameof(spaces));
+        _nothingCounts = !spaces.Any(s => s.Weight > 0f);
 
         float total = _totalSpaceWeight;
         _preferences = spaces
@@ -74,14 +75,14 @@ public sealed class Navigator
         // leads. A journey whose line cannot be drawn walks too: as its leading space walks, if
         // one of the spaces counting most does, or with a walk's own settings.
         float heaviest = spaces.Max(s => s.Weight);
-        var leading = spaces.Where(s => s.Weight == heaviest).ToArray();
+        var leading = spaces.Where(s => s.Weight == heaviest && s.Weight > 0f).ToArray();
         var drawsTheLine = leading.FirstOrDefault(s => s.ModeInForce is Gradient && s.Space is ICoordinateSpace);
         _coordinateSpace = drawsTheLine?.Space as ICoordinateSpace;
         _gradient = drawsTheLine?.ModeInForce as Gradient;
         _walk = leading.Select(s => s.ModeInForce).OfType<Walk>().FirstOrDefault() ?? new Walk();
         _gradientSteps = drawsTheLine?.MaxStepsInForce ?? 0;
         // A space at weight 0 counts not at all: it sets no steps, and offers a walk no words.
-        _walkSteps = spaces.Where(s => s.Weight > 0f).Max(s => s.MaxStepsInForce);
+        _walkSteps = spaces.Where(s => s.Weight > 0f).Select(s => s.MaxStepsInForce).DefaultIfEmpty(1).Max();
     }
 
     /// <summary>A navigator over a single space, with that space's own settings.</summary>
@@ -101,6 +102,8 @@ public sealed class Navigator
     /// <summary>The mixed distance: the weighted average of each space's distance (docs/DESIGN.md §6).</summary>
     public float Distance(string a, string b)
     {
+        if (_nothingCounts)
+            return string.Equals(a, b, StringComparison.Ordinal) ? 0f : 1f;
         float sum = 0f;
         foreach (var entry in _spaces)
             sum += entry.Weight * entry.Space.Distance(a, b);
@@ -161,6 +164,9 @@ public sealed class Navigator
 
     private IReadOnlyList<string> TravelLeg(string from, IGoal goal, ISet<string>? exclude)
     {
+        if (_nothingCounts)
+            return goal.Target is { } goalWord && goalWord != from ? new[] { from, goalWord } : new[] { from };
+
         if (_coordinateSpace is not null && goal.Target is { } destination)
         {
             var fromReadings = _coordinateSpace.CoordinatesOf(from);

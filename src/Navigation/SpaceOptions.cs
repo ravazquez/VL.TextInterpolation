@@ -17,7 +17,7 @@ namespace VL.TextInterpolation.Navigation;
 /// pairs, 2026-10-31: rated good 72% at 48, 56% at 24, at the same speed).
 /// </summary>
 /// <param name="Space">The space.</param>
-/// <param name="Weight">How much this space counts in the mix, relative to the others (1 = normal, 0 = not at all).</param>
+/// <param name="Weight">How much this space counts in the mix, relative to the others (1 = normal, 0 = not at all). With every space at 0, nothing counts, and a journey goes straight from its start to its goal.</param>
 /// <param name="Mode">
 /// How a journey travels when this space counts most in the mix, with that way's own settings: a
 /// <see cref="Gradient"/> follows the straight line through the space's coordinates and picks the

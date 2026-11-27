@@ -66,6 +66,26 @@ public class DeepMixTests
     }
 
     [Fact]
+    public void A_mix_where_nothing_counts_goes_straight_to_its_goal()
+    {
+        // Every weight at 0, as a patch's sliders all pulled down: no error, and no space has a say,
+        // so a journey takes no steps between, and a lerp swaps its words halfway.
+        var sound = RealData.LoadPhonetic("en");
+        var spelling = new Orthographic(RealData.Vocabulary("en"));
+        var nothing = new Navigator(new[] { new SpaceOptions(spelling, 0f), new SpaceOptions(sound, 0f) });
+
+        Assert.Equal(new[] { "cat", "dog" }, nothing.Travel(Route.Between("cat", "dog")));
+        Assert.Equal(new[] { "cat", "bat", "dog" }, nothing.Travel(Route.Via("cat", new[] { "bat" }, "dog")));
+        Assert.Equal(new[] { "cat" }, nothing.Travel(Route.Between("cat", "cat")));
+        Assert.Equal(0f, nothing.Distance("cat", "cat"));
+        Assert.Equal(1f, nothing.Distance("cat", "dog"));
+
+        var lerp = new TextLerp("cold night", "warm day", nothing);
+        Assert.Equal("cold night", lerp.Sample(0f).Text);
+        Assert.Equal("warm day", lerp.Sample(1f).Text);
+    }
+
+    [Fact]
     public void Deep_mixed_journey_runs_end_to_end()
     {
         var phonetic = RealData.LoadPhonetic("en");
