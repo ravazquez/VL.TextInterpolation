@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Pack>
+	<Topic title="Overview">
+		<VLDocument link="HowTo Download and build language packs.vl" tags="packs data download build PackBuilder"/>
+		<VLDocument link="Overview\Explanation Lerping text by characters or by words.vl" tags="lerp morph tween characters words letters"/>
+		<VLDocument link="Overview\Explanation Spaces.vl" tags="sound meaning spelling look"/>
+		<VLDocument link="Overview\Explanation Mixing spaces.vl" tags="mix blend weight sound spelling meaning"/>
+	</Topic>
+	<Topic title="Topics">
+		<Subtopic title="Spaces">
+			<VLDocument link="Topics\Spaces\HowTo Lerp text through an order of characters.vl" tags="characters letters alphabet ascii unicode sequence"/>
+			<VLDocument link="Topics\Spaces\HowTo Lerp text by spelling with your own word list.vl" tags="spelling look words list vocabulary"/>
+			<VLDocument link="Topics\Spaces\HowTo Lerp text by sound.vl" tags="sound pronunciation rhyme walk seed"/>
+			<VLDocument link="Topics\Spaces\HowTo Lerp text by meaning.vl" tags="meaning synonym line steps gap"/>
+			<VLDocument link="Topics\Spaces\HowTo Lerp text across languages.vl" tags="languages translate multilingual"/>
+		</Subtopic>
+		<Subtopic title="Journeys">
+			<VLDocument link="Topics\Journeys\HowTo Prefer some words over others.vl" tags="prefer everyday rare common short long"/>
+		</Subtopic>
+		<Subtopic title="Playing">
+			<VLDocument link="Topics\Playing\HowTo Shape how the elements play.vl" tags="stagger wave typewriter shuffle timing"/>
+		</Subtopic>
+		<Subtopic title="Drawing">
+			<VLDocument link="Topics\Drawing\HowTo Draw each element on its own.vl" tags="draw color position elements"/>
+		</Subtopic>
+	</Topic>
+	<Topic title="Examples">
+		<VLDocument link="Examples\Example Departure board.vl" tags="split flap board 3d"/>
+		<VLDocument link="Examples\Example Text picture morph.vl" tags="ascii art picture"/>
+		<VLDocument link="Examples\Example A poem that rewrites itself.vl" tags="poem verse lines"/>
+	</Topic>
+</Pack>
