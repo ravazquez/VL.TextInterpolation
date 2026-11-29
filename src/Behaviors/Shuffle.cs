@@ -12,7 +12,7 @@ public sealed record Shuffle(int Seed = 1) : IBehavior
         s_orders = new();
 
     /// <inheritdoc />
-    public float LocalProgress(int index, int count, float progress)
+    public float LocalProgress(int index, int count, float progress, int steps = 0, int longest = 0)
     {
         if (count <= 1) return progress;
         var order = s_orders.GetOrAdd((Seed, count), static key =>

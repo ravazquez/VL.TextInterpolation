@@ -12,7 +12,38 @@ namespace VL.TextInterpolation.Tests;
 /// </summary>
 public class BehaviorTests
 {
-    private static readonly IBehavior[] All = { new Stagger(), new Wave(), new Typewriter(), new Shuffle() };
+    private static readonly IBehavior[] All = { new Stagger(), new Wave(), new Typewriter(), new Shuffle(), new Steady() };
+
+    private const string Drum = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:"; // the departure board's
+
+    [Fact]
+    public void Steady_gives_every_step_the_same_pace()
+    {
+        var steady = new Steady();
+        // The longest journey (18 steps) keeps the progress; one of 10 steps moves 18/10 as fast
+        // and arrives at 10/18, then holds.
+        Assert.Equal(0.5f, steady.LocalProgress(0, 2, 0.5f, steps: 18, longest: 18));
+        Assert.Equal(0.9f, steady.LocalProgress(1, 2, 0.5f, steps: 10, longest: 18), 4);
+        Assert.Equal(1f, steady.LocalProgress(1, 2, 10f / 18f, steps: 10, longest: 18), 4);
+        Assert.Equal(1f, steady.LocalProgress(1, 2, 0.8f, steps: 10, longest: 18));
+        // An element that stays as it is, or appears or leaves whole, keeps its own pace.
+        Assert.Equal(0.3f, steady.LocalProgress(0, 2, 0.3f, steps: 0, longest: 18));
+    }
+
+    [Fact]
+    public void Steady_flips_a_board_at_one_pace()
+    {
+        // B → T is 18 flips along the drum, E → O 10. Without Steady both arrive together, so B
+        // flips nearly twice as fast; with it, each flip takes as long, and E → O arrives first.
+        var navigator = new Navigator(Ordinal.Sequence(Drum));
+        var plain = new TextLerp("BE", "TO", navigator);
+        var steady = new TextLerp("BE", "TO", navigator, behaviors: new IBehavior[] { new Steady() });
+
+        Assert.Equal("KJ", plain.Sample(0.5f).Text);   // 9 flips in, and 5
+        Assert.Equal("KN", steady.Sample(0.5f).Text);  // 9 flips in, and 9
+        Assert.Equal("MO", steady.Sample(0.6f).Text);  // E → O has arrived; B → T still turning
+        Assert.Equal("TO", steady.Sample(1f).Text);
+    }
 
     [Fact]
     public void All_behaviors_start_at_zero_and_end_at_one()

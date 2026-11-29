@@ -7,7 +7,7 @@ namespace VL.TextInterpolation.Behaviors;
 public sealed record Typewriter : IBehavior
 {
     /// <inheritdoc />
-    public float LocalProgress(int index, int count, float progress)
+    public float LocalProgress(int index, int count, float progress, int steps = 0, int longest = 0)
     {
         if (count <= 1) return progress;
         return Math.Clamp(progress * count - index, 0f, 1f);

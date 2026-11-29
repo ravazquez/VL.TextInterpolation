@@ -22,6 +22,7 @@ public sealed class TextLerp
 {
     private readonly IReadOnlyList<BlockPlan> _blocks;
     private readonly int _elementCount; // flat behavior index space across the hierarchy
+    private readonly int _longest;      // the most steps any element's journey takes (behaviors pace by it)
     private readonly Granularity _granularity;
     private readonly IReadOnlyList<IBehavior> _behaviors;
     private readonly Navigator _navigator; // its language-aware spaces report each word's languages
@@ -132,6 +133,7 @@ public sealed class TextLerp
 
         _blocks = blocks;
         _elementCount = elementCount;
+        _longest = traveling.Count == 0 ? 0 : traveling.Max(plan => plan.Steps);
     }
 
     // Tokenize a paired line at the navigator's granularity, pair the elements, and plan each
@@ -271,7 +273,7 @@ public sealed class TextLerp
     {
         float local = progress;
         foreach (var behavior in _behaviors)
-            local = behavior.LocalProgress(elementIndex, _elementCount, local);
+            local = behavior.LocalProgress(elementIndex, _elementCount, local, plan.Steps, _longest);
         elementIndex++;
 
         string piece = plan.Render(local, out ElementOrigin origin, out string shown);
@@ -416,6 +418,9 @@ public sealed class TextLerp
                 return (path, ArrivalTimes(path, navigator));
             })).Value;
         }
+
+        /// <summary>How many steps its journey takes; 0 when it stays as it is, or appears or leaves whole.</summary>
+        public int Steps => _route is null ? 0 : Math.Max(0, _path.Count - 1);
 
         /// <summary>The source element (or whole unit) it journeys from; empty when it appears.</summary>
         public string From { get; init; } = string.Empty;

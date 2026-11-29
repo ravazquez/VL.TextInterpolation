@@ -9,7 +9,7 @@ namespace VL.TextInterpolation.Behaviors;
 public sealed record Wave(float Width = 0.35f) : IBehavior
 {
     /// <inheritdoc />
-    public float LocalProgress(int index, int count, float progress)
+    public float LocalProgress(int index, int count, float progress, int steps = 0, int longest = 0)
     {
         if (count <= 1) return progress;
         float w = Math.Clamp(Width, 0.001f, 1f);
