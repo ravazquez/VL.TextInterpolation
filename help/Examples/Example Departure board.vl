@@ -728,7 +728,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="CjbD0kH8Oool8DklZDOCj2" Bounds="92,90,900,46" ShowValueBox="true" isIOBox="true" Value="A split-flap board in 3D: every character turns through a drum of letters, flap by flap, on real cards under a real light. Your own order of characters, Positional so the columns hold, and Stagger so the rows ripple. No packs needed.">
+          <Pad Id="CjbD0kH8Oool8DklZDOCj2" Bounds="92,90,900,65" ShowValueBox="true" isIOBox="true" Value="A split-flap board in 3D: every character turns through a drum of letters, flap by flap, on real cards under a real light. Your own order of characters, wrapping so the drum only turns forward; Positional so the columns hold; Stagger so the rows ripple; and Steady so every flap takes as long, and the cells with fewer flips to go stop first. No packs needed.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -772,6 +772,11 @@
                 </p:NodeReference>
                 <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
                 <Pin Id="OWKnHfDNxSIvPZZ63fFKcZ" Name="Characters" Kind="InputPin" />
+                <Pin Id="TLpwRbk2D2zlVifLKcJFS9" Name="Wraps" Kind="InputPin" DefaultValue="True">
+                  <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="CoreLibBasics.vl">
+                    <Choice Kind="TypeFlag" Name="Boolean" />
+                  </p:TypeAnnotation>
+                </Pin>
                 <Pin Id="RR4I0b3jRtaWr4Y9OJFLJO" Name="Result" Kind="OutputPin" />
               </Node>
               <Node Bounds="332,304,51,26" Id="Jp3Fs2QhX6KWxOiixgVoOn">
@@ -871,6 +876,15 @@
             <Pin Id="Wr9spOFBCIoX9GY1cjDoBo" Name="Amount" Kind="InputPin" />
             <Pin Id="RrPfQAdzEv7g5iFqhEvveQ" Name="Output" Kind="StateOutputPin" />
           </Node>
+          <Node Bounds="372,458" Id="VVYZ0Z78R0rAGyNrqXpLNb">
+            <p:NodeReference LastCategoryFullName="TextInterpolation.Behaviors.Steady" LastDependency="VL.TextInterpolation.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="RecordType" Name="Steady" />
+              <Choice Kind="OperationCallFlag" Name="Create" />
+            </p:NodeReference>
+            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
+            <Pin Id="WTYUrsEq8kZ4MIrMiQYp3p" Name="Output" Kind="StateOutputPin" />
+          </Node>
           <Node Bounds="254,464,39,19" Id="LIm0ogR4HtXOf54fZBKA8f">
             <p:NodeReference LastCategoryFullName="Collections.Spread" LastDependency="VL.CoreLib.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
@@ -878,6 +892,7 @@
               <Choice Kind="OperationCallFlag" Name="Cons" />
             </p:NodeReference>
             <Pin Id="DsNrfSthSdddxH5jMTF7eB" Name="Input" Kind="StateInputPin" />
+            <Pin Id="EkbUbBqB4MlUhylH3YwIi7" Name="Input 2" Kind="StateInputPin" />
             <Pin Id="JdE0g9cRYN687NElFJvhQ8" Name="Result" Kind="OutputPin" />
           </Node>
           <Node Bounds="122,504,170,19" Id="QrG80usp2w5dFjxCAyIOk6">
@@ -1368,6 +1383,7 @@
           <Fragment Id="DGbEksNl1u3RrfSLkbBSdl" Patch="FMU5oVmBIVXE6EBnuHDKsS" Enabled="true" />
         </ProcessDefinition>
         <Link Id="IesqEDusTpkr0cStY4qWB8" Ids="CkThf4VucSmEHgaKwVJ7fa,B9qEwjky40UVsWmflzdE1F" />
+        <Link Id="UzeDKWM8sOcSHQ7zna0eRk" Ids="WTYUrsEq8kZ4MIrMiQYp3p,EkbUbBqB4MlUhylH3YwIi7" />
         <Link Id="TprvDd53x83rzjZZZZGeoZ" Ids="B9qEwjky40UVsWmflzdE1F,OWKnHfDNxSIvPZZ63fFKcZ" />
         <Link Id="Zyw2MzP0ZvzOMhfWuBByRe" Ids="RR4I0b3jRtaWr4Y9OJFLJO,BMENcKHVmDGAkJiG8XnBE3" />
         <Link Id="ED6vW5dql05ha064gIiJhg" Ids="IMsm9Wcz7uW9XFOGOeMVNe,FbyoVFz8uZdZv8FuKKIBJl" />
