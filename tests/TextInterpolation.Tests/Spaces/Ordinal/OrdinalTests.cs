@@ -115,6 +115,44 @@ public class OrdinalTests
     }
 
     [Fact]
+    public void An_order_that_wraps_is_a_wheel_that_only_turns_forward()
+    {
+        var drum = Ordinal.Sequence("ABC123", wraps: true);
+        Assert.True(drum.Wraps);
+        Assert.False(Ordinal.Sequence("ABC123").Wraps);
+        // Distance is how far ahead the other character lies: B is one step on from A, A all the
+        // way round from B.
+        Assert.Equal(0.2f, drum.Distance("A", "B"), 5);
+        Assert.Equal(1f, drum.Distance("B", "A"), 5);
+        Assert.Equal(0.2f, drum.Distance("3", "A"), 5);
+        Assert.Equal(new[] { "1", "2", "3", "A" }, drum.Propose("C", 4));
+    }
+
+    [Fact]
+    public void A_journey_round_a_wheel_goes_forward_one_character_a_step()
+    {
+        // The departure board's drum: T → B goes on past Z, the digits and the space, as a real
+        // drum turns; 1 → 0 takes nearly a full turn. Without wrapping, both go the short way back.
+        const string board = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:";
+        var wheel = new Navigator(Ordinal.Sequence(board, wraps: true));
+        Assert.Equal("TUVWXYZ0123456789: AB", string.Concat(wheel.Travel(Route.Between("T", "B"))));
+        Assert.Equal(board.Length, wheel.Travel(Route.Between("1", "0")).Count); // 37 flips
+        Assert.Equal("BCDEFGHIJKLMNOPQRST", string.Concat(wheel.Travel(Route.Between("B", "T"))));
+
+        var straight = new Navigator(Ordinal.Sequence(board));
+        Assert.Equal("TSRQPONMLKJIHGFEDCB", string.Concat(straight.Travel(Route.Between("T", "B"))));
+        Assert.Equal("10", string.Concat(straight.Travel(Route.Between("1", "0"))));
+    }
+
+    [Fact]
+    public void Every_order_can_wrap()
+    {
+        Assert.Equal("yzab", string.Concat(new Navigator(Ordinal.Alphabet("en", wraps: true)).Travel(Route.Between("y", "b"))));
+        Assert.Equal("}~ !", string.Concat(new Navigator(Ordinal.Ascii(wraps: true)).Travel(Route.Between("}", "!"))));
+        Assert.Equal("yza", string.Concat(new Navigator(Ordinal.Unicode('a', 'z', wraps: true)).Travel(Route.Between("y", "a"))));
+    }
+
+    [Fact]
     public void Lerp_walks_a_letter_through_the_alphabet()
     {
         var lerp = new TextLerp("cat", "cit", new Navigator(Ordinal.Alphabet("en")));

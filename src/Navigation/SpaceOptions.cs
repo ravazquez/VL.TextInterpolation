@@ -10,7 +10,7 @@ namespace VL.TextInterpolation.Navigation;
 /// <item><term>meaning (<see cref="Semantic"/>)</term><description>Gradient · MinGap 0.12 (near-duplicates collapse; a word, its translations and its other forms are distance 0) · MaxSteps 13 (rich journeys, up to 12 words between; more let rare words in)</description></item>
 /// <item><term>sound (<see cref="Phonetic"/>)</term><description>Walk · MinGap 0 · MaxSteps 13</description></item>
 /// <item><term>spelling, look (<see cref="Orthographic"/>, <see cref="Visual"/>), and spaces of your own</term><description>Walk · MinGap 0 · MaxSteps 25</description></item>
-/// <item><term>characters along an order (<see cref="Ordinal"/>)</term><description>Gradient · MinGap 0 · MaxSteps one step per character (a → z takes 25 steps through all 26 letters)</description></item>
+/// <item><term>characters along an order (<see cref="Ordinal"/>)</term><description>Gradient · MinGap 0 · MaxSteps one step per character (a → z takes 25 steps through all 26 letters); an order that wraps walks, forward only</description></item>
 /// </list>
 /// No space has affinities until you give it some. When a journey walks, each space offers it its
 /// own number of nearest neighbors at every step: sound 48, every other space 24 (blind, 72 sound
@@ -85,6 +85,8 @@ public sealed record SpaceOptions(
         Phonetic => (new Walk(), 0.6f, 0f, 13, 48),
         // Characters travel along their order by Gradient; walked, this scale keeps every step to
         // one character (steps of about its square, halved).
+        // An order that wraps walks forward one character a step, as far as nearly a full turn.
+        Ordinal { Wraps: true } wheel => (new Walk(), MathF.Sqrt(wheel.OneCharacter), 0f, Math.Max(1, wheel.Count - 1), 24),
         Ordinal characters => (new Gradient(), MathF.Sqrt(characters.OneCharacter), 0f, Math.Max(1, characters.Count - 1), 24),
         _ => (new Walk(), 0.6f, 0f, 25, 24),
     };

@@ -13,12 +13,20 @@ namespace VL.TextInterpolation.Spaces;
 /// <see cref="Sequence"/>. A character outside the order has no position: it does not travel
 /// along the order but turns into its target in one jump, and is only ever identical to itself
 /// or far from everything else.
+/// <para>
+/// An order that wraps is a wheel, like a split-flap drum or a clock face: a journey only goes
+/// forward, past the order's end and round to its start, one character a step. Along the drum
+/// " ABC…XYZ0123456789:", T → B goes T, U, …, Z, 0, …, 9, :, space, A, B, and 1 → 0 takes nearly
+/// a full turn. Distance is then how far ahead the other character lies, so B is one step from A
+/// and A is all the way round from B.
+/// </para>
 /// </summary>
 public sealed class Ordinal : ICoordinateSpace
 {
     private readonly string[] _order;                  // position → character
     private readonly Dictionary<string, int> _positions; // character → position
     private readonly bool _caseless;                   // alphabets: upper and lower case share a position
+    private readonly bool _wraps;                      // a wheel: journeys only go forward, round past the end
     private readonly string[] _elements;               // every character with a position, both cases for an alphabet
     private readonly float[][] _coordinates;           // parallel to _elements
 
@@ -26,10 +34,11 @@ public sealed class Ordinal : ICoordinateSpace
     // starts and ends in capitals runs along the capitals, one that changes case changes it halfway.
     private const float CapitalSide = 0.01f;
 
-    private Ordinal(string name, IReadOnlyList<string> order, bool caseless)
+    private Ordinal(string name, IReadOnlyList<string> order, bool caseless, bool wraps)
     {
-        Name = name;
+        Name = wraps ? name.TrimEnd(')') + ", wraps)" : name;
         _caseless = caseless;
+        _wraps = wraps;
         _order = order.ToArray();
         _positions = new Dictionary<string, int>(_order.Length, StringComparer.Ordinal);
         for (int i = 0; i < _order.Length; i++)
@@ -49,30 +58,41 @@ public sealed class Ordinal : ICoordinateSpace
     /// case share a position: a journey keeps the case it starts and ends with, and one that changes
     /// case changes it halfway (c → d → e → f → g → H → I → J → K).
     /// </summary>
-    public static Ordinal Alphabet(string language)
-        => new($"Ordinal (alphabet: {language})", TextElements(Alphabets.Of(language)), caseless: true);
+    /// <param name="language">The language whose alphabet it is.</param>
+    /// <param name="wraps">Whether the alphabet is a wheel: journeys only go forward, from z round to a.</param>
+    public static Ordinal Alphabet(string language, bool wraps = false)
+        => new($"Ordinal (alphabet: {language})", TextElements(Alphabets.Of(language)), caseless: true, wraps);
 
     /// <summary>The printable ASCII table, space to tilde — the classic character-cycling effect.</summary>
-    public static Ordinal Ascii() => new("Ordinal (ASCII)", Range(' ', '~'), caseless: false);
+    /// <param name="wraps">Whether the table is a wheel: journeys only go forward, from ~ round to space.</param>
+    public static Ordinal Ascii(bool wraps = false) => new("Ordinal (ASCII)", Range(' ', '~'), caseless: false, wraps);
 
     /// <summary>The Unicode table from <paramref name="from"/> to <paramref name="to"/> (inclusive), in code order.</summary>
-    public static Ordinal Unicode(char from, char to)
+    /// <param name="from">The first character.</param>
+    /// <param name="to">The last character.</param>
+    /// <param name="wraps">Whether the range is a wheel: journeys only go forward, from its last character round to its first.</param>
+    public static Ordinal Unicode(char from, char to, bool wraps = false)
     {
         if (to < from) (from, to) = (to, from);
-        return new($"Ordinal (Unicode U+{(int)from:X4}–U+{(int)to:X4})", Range(from, to), caseless: false);
+        return new($"Ordinal (Unicode U+{(int)from:X4}–U+{(int)to:X4})", Range(from, to), caseless: false, wraps);
     }
 
     /// <summary>Any order you give, as the characters of one string (e.g. a split-flap drum: " ABC…XYZ0123456789").</summary>
-    public static Ordinal Sequence(string characters)
+    /// <param name="characters">The characters, in their order.</param>
+    /// <param name="wraps">Whether the order is a wheel, like a split-flap drum: journeys only go forward, from its last character round to its first.</param>
+    public static Ordinal Sequence(string characters, bool wraps = false)
     {
         var order = TextElements(characters ?? string.Empty);
         if (order.Count == 0)
             throw new ArgumentException("A sequence needs at least one character.", nameof(characters));
-        return new("Ordinal (sequence)", order, caseless: false);
+        return new("Ordinal (sequence)", order, caseless: false, wraps);
     }
 
     /// <inheritdoc />
     public string Name { get; }
+
+    /// <summary>Whether the order is a wheel: journeys only go forward, round past its end.</summary>
+    public bool Wraps => _wraps;
 
     /// <summary>How many characters the order holds.</summary>
     internal int Count => _order.Length;
@@ -94,8 +114,10 @@ public sealed class Ordinal : ICoordinateSpace
     /// <inheritdoc />
     public IReadOnlyList<float[]> CoordinatesOf(string element)
     {
+        // A wheel has no straight line from one character to another that only goes forward:
+        // its journeys walk, one character ahead at a time.
         int position = PositionOf(element);
-        return position < 0 ? Array.Empty<float[]>() : new[] { Coordinate(position, Capital(element)) };
+        return position < 0 || _wraps ? Array.Empty<float[]>() : new[] { Coordinate(position, Capital(element)) };
     }
 
     /// <inheritdoc />
@@ -115,7 +137,11 @@ public sealed class Ordinal : ICoordinateSpace
         int positionA = PositionOf(a), positionB = PositionOf(b);
         if (positionA < 0 || positionB < 0)
             return string.Equals(a, b, _caseless ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? 0f : 1f;
-        return _order.Length < 2 ? 0f : Math.Abs(positionA - positionB) / (float)(_order.Length - 1);
+        if (_order.Length < 2) return 0f;
+        int apart = _wraps
+            ? (positionB - positionA + _order.Length) % _order.Length // how far ahead b lies, round the wheel
+            : Math.Abs(positionA - positionB);
+        return apart / (float)(_order.Length - 1);
     }
 
     /// <inheritdoc />
@@ -125,6 +151,14 @@ public sealed class Ordinal : ICoordinateSpace
         if (position < 0) yield break;
 
         bool upper = Capital(element);
+        if (_wraps)
+        {
+            // Only the characters ahead, round past the end.
+            for (int step = 1; step <= Math.Min(count, _order.Length - 1); step++)
+                yield return Cased(_order[(position + step) % _order.Length], upper);
+            yield break;
+        }
+
         int proposed = 0;
         for (int step = 1; proposed < count && (position - step >= 0 || position + step < _order.Length); step++)
         {

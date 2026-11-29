@@ -31,7 +31,7 @@ Six nouns (full design in [docs/DESIGN.md](https://github.com/ravazquez/VL.TextI
 
 An image that helps: the navigator is a creature walking from A to B, and each space you give it is like a *sense* — of sound, of spelling, of look, of meaning, of order; its weight is how much the creature trusts that sense. A text sends one such creature out for every pair of its elements; the lerp sets them all off along one progress, and its behaviors decide when each one moves.
 
-**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence) · `Orthographic` (spelling), `Visual` (look), `Phonetic` (sound), `Semantic` (meaning) — the last two multilingual; they and `Ordinal` (each character's position along its order) have coordinates. Spaces can be **deep-mixed**: a weighted mix votes together on each step.
+**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence; any of them can wrap, a wheel that only turns forward like a split-flap drum) · `Orthographic` (spelling), `Visual` (look), `Phonetic` (sound), `Semantic` (meaning) — the last two multilingual; they and `Ordinal` (each character's position along its order) have coordinates. Spaces can be **deep-mixed**: a weighted mix votes together on each step.
 
 **Travel modes** (each space has its own, set by its Mode): `Walk` steps through neighbors (beam search; works in every space); `Gradient` follows the straight line through a space's coordinates (the meaning-line between two words, the order between two characters) and picks the real elements along it. A mix travels the way of the space that counts most.
 
