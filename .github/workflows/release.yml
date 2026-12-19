@@ -2,14 +2,18 @@ name: release
 
 # Manual only: Actions → release → Run workflow. Releases the version in the nuspec:
 # checks the release is new and complete, builds the library and the PackBuilder
-# program, packs the NuGet package and publishes a GitHub Release (tag vX.Y.Z)
-# with the package attached and the CHANGELOG section as notes. It does not
-# publish to nuget.org.
+# program, packs the NuGet package, publishes it on nuget.org and makes a GitHub
+# Release (tag vX.Y.Z) with the package attached and the CHANGELOG section as notes.
+#
+# nuget.org lets this workflow publish through Trusted Publishing, so no key is
+# stored: there, a policy names this repository and this file (release.yml); here,
+# the secret NUGET_USER holds the nuget.org profile name (not the email address).
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write # the GitHub Release
+  id-token: write # proves to nuget.org that this workflow is asking
 
 jobs:
   release:
@@ -50,6 +54,23 @@ jobs:
       # Builds the library and the PackBuilder program too.
       - name: Pack
         run: dotnet pack src/VL.TextInterpolation.csproj -c Release -o out
+
+      # Fails here, with nothing published, when the policy or the secret is missing.
+      - name: Get a key from nuget.org
+        id: nuget
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # nuget.org comes first: a version there is final, while a GitHub Release can be made again.
+      # Should only the GitHub Release fail, running the workflow again skips the version nuget.org has.
+      - name: Publish on nuget.org
+        shell: pwsh
+        env:
+          NUGET_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push "out/VL.TextInterpolation.${{ steps.check.outputs.version }}.nupkg" `
+            --api-key $env:NUGET_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Publish the GitHub Release
         shell: pwsh
