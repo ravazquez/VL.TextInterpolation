@@ -43,10 +43,10 @@ public sealed class PackFolders
         {
             _folder = folderNow;
             _nextLook = now + _lookEvery;
-            _semantic = Built("semantic");
-            _phonetic = Built("phonetic");
-            _rarity = Built("rarity");
-            _profanity = Built("profanity");
+            _semantic = Built("semantic", _semantic);
+            _phonetic = Built("phonetic", _phonetic);
+            _rarity = Built("rarity", _rarity);
+            _profanity = Built("profanity", _profanity);
         }
         semantic = _semantic;
         phonetic = _phonetic;
@@ -54,10 +54,15 @@ public sealed class PackFolders
         profanity = _profanity;
     }
 
-    private Spread<VLPath> Built(string kind)
+    // What is built of a kind now: the same spread as before while that hasn't changed, because a
+    // spread is equal only to itself, and a new one every look would re-run every Cache it goes into
+    // (a Rarity or Profanity Load in a Cache, and each navigator after it, once a second).
+    private Spread<VLPath> Built(string kind, Spread<VLPath> before)
     {
         var folder = Path.Combine(_folder!, PackBuild.PacksFolder, kind);
         var extension = SourceCatalog.Kinds.First(k => k.Kind == kind).Extension;
-        return PackFiles.Holds(folder, extension) ? new[] { new VLPath(folder) }.ToSpread() : Spread<VLPath>.Empty;
+        if (!PackFiles.Holds(folder, extension)) return Spread<VLPath>.Empty;
+        var now = new VLPath(folder);
+        return before.Count == 1 && before[0].Equals(now) ? before : new[] { now }.ToSpread();
     }
 }

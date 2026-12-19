@@ -57,6 +57,21 @@ public sealed class PackFoldersTests : IDisposable
     }
 
     [Fact]
+    public void Gives_the_same_spread_while_nothing_changes()
+    {
+        // A spread is equal only to itself: a new one every look would re-run every Cache it goes into.
+        var node = new PackFolders(TimeSpan.Zero);
+        Build("profanity", "en.txt");
+        node.Update(out _, out _, out _, out var first, _folder.P());
+        node.Update(out _, out _, out _, out var again, _folder.P());
+        Assert.Same(first, again);
+
+        var moved = _folder + "-moved";
+        node.Update(out _, out _, out _, out var elsewhere, moved.P());
+        Assert.Empty(elsewhere);
+    }
+
+    [Fact]
     public void Credits_alone_are_no_packs()
     {
         Build("rarity", "en.credits.txt");
