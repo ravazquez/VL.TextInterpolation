@@ -215,6 +215,53 @@ public class AffinityTests
     }
 
     [Fact]
+    public void Language_steers_a_line_through_meaning_among_many_languages()
+    {
+        // With several languages loaded, the few words nearest the line at each place are seldom
+        // in the preferred one, so a preference that only chose among them changed nothing. Now a
+        // word it dislikes counts as further off the line, and the preferred language's words win.
+        // Real data: the English, German and Spanish meaning packs.
+        var meaning = RealData.LoadSemantic("en", "de", "es");
+        var plain = new Navigator(meaning);
+        var spanish = new Navigator(new[] { new SpaceOptions(meaning, Affinities: new[] { new WeightedAffinity(new Language(new[] { "es" }), 1f) }) });
+
+        int plainSpanish = 0, preferringSpanish = 0, preferringBetween = 0;
+        foreach (var (from, to) in new[] { ("king", "queen"), ("night", "day"), ("cat", "dog"), ("war", "peace") })
+        {
+            plainSpanish += plain.Travel(Route.Between(from, to)).Skip(1).SkipLast(1).Count(w => plain.LanguagesOf(w).Contains("es"));
+            var between = spanish.Travel(Route.Between(from, to)).Skip(1).SkipLast(1).ToList();
+            preferringBetween += between.Count;
+            preferringSpanish += between.Count(w => spanish.LanguagesOf(w).Contains("es"));
+        }
+
+        Assert.True(preferringBetween > 0);
+        Assert.True(preferringSpanish * 5 >= preferringBetween * 4, $"preferring Spanish: {preferringSpanish} of {preferringBetween} words between are Spanish");
+        Assert.True(preferringSpanish > plainSpanish, $"Spanish words between: {plainSpanish} without the preference, {preferringSpanish} with it");
+    }
+
+    [Fact]
+    public void Language_brings_words_of_its_languages_on_offer_in_a_walk()
+    {
+        // A walk chooses among the neighbors each space offers, and with four languages loaded few
+        // of them are Spanish (about two in three of the words a Spanish preference took); a space
+        // that knows languages now also offers its nearest words in the preferred one. Real data:
+        // the English, German, French and Spanish sound packs.
+        var sound = RealData.LoadPhonetic("en", "de", "fr", "es");
+        var spanish = new Navigator(new[] { new SpaceOptions(sound, Affinities: new[] { new WeightedAffinity(new Language(new[] { "es" }), 1f) }) });
+
+        int preferringSpanish = 0, preferringBetween = 0;
+        foreach (var (from, to) in new[] { ("night", "day"), ("cat", "dog"), ("rain", "snow"), ("hand", "foot"), ("sun", "moon"), ("bread", "wine") })
+        {
+            var between = spanish.Travel(Route.Between(from, to)).Skip(1).SkipLast(1).ToList();
+            preferringBetween += between.Count;
+            preferringSpanish += between.Count(w => spanish.LanguagesOf(w).Contains("es"));
+        }
+
+        Assert.True(preferringBetween > 0);
+        Assert.True(preferringSpanish * 5 >= preferringBetween * 4, $"preferring Spanish: {preferringSpanish} of {preferringBetween} words between are Spanish");
+    }
+
+    [Fact]
     public void Language_reads_the_languages_the_navigator_knows()
     {
         var language = new Language(new[] { "ES", "es", " fr " }); // trimmed, case-insensitive, once each

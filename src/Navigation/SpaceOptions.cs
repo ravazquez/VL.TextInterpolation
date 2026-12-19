@@ -44,9 +44,11 @@ namespace VL.TextInterpolation.Navigation;
 /// </param>
 /// <param name="Affinities">
 /// What this space prefers among the elements a journey could take — everyday words
-/// (<see cref="Affinities.Rarity"/>), a length, languages — each with its weight. They choose among
-/// the candidates for each step and never make a step itself dearer; in a mix they count as much
-/// as their space does.
+/// (<see cref="Affinities.Rarity"/>), a length, languages — each with its weight. They choose which
+/// elements a journey takes, never how many: along a line, an element they like can win its place
+/// from further off the line; on a walk, they choose among the candidates for each step, and a
+/// <see cref="Affinities.Language"/> preference brings words of its languages among them. In a mix
+/// they count as much as their space does.
 /// </param>
 public sealed record SpaceOptions(
     ISpace Space,

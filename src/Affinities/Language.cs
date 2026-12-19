@@ -5,7 +5,10 @@ namespace VL.TextInterpolation.Affinities;
 /// cousin languages" is this affinity, not a mode. <see cref="Languages"/> are the languages it
 /// prefers: a word with a reading in one of them costs nothing, any other word costs 1. A word's
 /// languages come from the language-aware spaces in the mix (Phonetic, Semantic); with none in
-/// the mix, every word costs the same and the affinity has no effect.
+/// the mix, every word costs the same and the affinity has no effect. So that there are words of
+/// those languages to choose, a walk's language-aware spaces also offer their nearest words in
+/// them (king → queen by meaning, all seven languages loaded, preferring Spanish: king → tito →
+/// reinado → príncipe → soberano → dama → queen).
 /// </summary>
 public sealed class Language : IAffinity
 {

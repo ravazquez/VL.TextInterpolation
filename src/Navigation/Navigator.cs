@@ -29,6 +29,7 @@ public sealed class Navigator
     private readonly int _gradientSteps;                 // the most steps along that line: its space's MaxSteps
     private readonly int _walkSteps;                     // the most steps a walk takes, arrival included: the MaxSteps of the most generous space
     private readonly IReadOnlyList<ILanguageAware> _languageAware; // every language-aware space in the mix
+    private readonly HashSet<string> _preferredLanguages;          // the languages a Language preference in the mix asks for
     private readonly Profanity? _avoid;                  // words a journey never passes on the way
 
     /// <summary>
@@ -68,6 +69,12 @@ public sealed class Navigator
                 throw new ArgumentException("All spaces in a navigator must share one granularity.", nameof(spaces));
 
         _languageAware = spaces.Select(s => s.Space).OfType<ILanguageAware>().ToArray();
+        _preferredLanguages = spaces
+            .Where(s => s.Weight > 0f)
+            .SelectMany(s => s.Affinities ?? Array.Empty<WeightedAffinity>())
+            .Where(a => a.Weight > 0f && a.Affinity is Language)
+            .SelectMany(a => ((Language)a.Affinity).Languages)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // The journey travels the way of the space counting most, with that way's settings: by the
         // line it draws when that space follows one and has coordinates (meaning, characters), else
@@ -419,7 +426,10 @@ public sealed class Navigator
         int bins = steps - 1;
         if (bins == 0) return new[] { from, to };
         const int PoolSize = 8; // candidates kept per place for Drift/blend re-ranking
-        var pools = new List<(string Word, float OffLine)>[bins];
+        // OffLine: how far off the line a word counts, its squared distance stretched by what the
+        // preferences hold against it (×(1 + penalty)²), so a word they like can win its place from
+        // further off, the further the stronger they are; Affinity: that penalty.
+        var pools = new List<(string Word, float OffLine, float Affinity)>[bins];
 
         var elements = coordinateSpace.Elements;
         for (int i = 0; i < elements.Count; i++)
@@ -447,6 +457,7 @@ public sealed class Navigator
             // its place, so the steps come out even (a → f → k → p → u → z at 5, not a → b → g …).
             perp2 += 1e-6f * Math.Abs(along - place);
             var pool = pools[bin];
+            // Its real distance is the least it can count as: nothing to do when even that is too far.
             if (pool is not null && pool.Count == PoolSize && perp2 >= pool[^1].OffLine) continue;
 
             // Words that cannot be waypoints never take a place in the pool: the start or the goal
@@ -454,15 +465,19 @@ public sealed class Navigator
             // fill every place), a word an earlier leg passed, or a word to avoid.
             if ((exclude is not null && exclude.Contains(word)) || TooClose(word, from) || TooClose(word, to) || Avoided(word)) continue;
 
-            pool ??= pools[bin] = new List<(string, float)>(PoolSize + 1);
+            float affinity = AffinityPenalty(word);
+            float offLine = perp2 * (1f + affinity) * (1f + affinity);
+            if (pool is not null && pool.Count == PoolSize && offLine >= pool[^1].OffLine) continue;
+
+            pool ??= pools[bin] = new List<(string, float, float)>(PoolSize + 1);
             int at = pool.Count;
-            while (at > 0 && perp2 < pool[at - 1].OffLine) at--;
-            pool.Insert(at, (word, perp2));
+            while (at > 0 && offLine < pool[at - 1].OffLine) at--;
+            pool.Insert(at, (word, offLine, affinity));
             if (pool.Count > PoolSize) pool.RemoveAt(PoolSize);
         }
 
         // Flatten the corridor: per place, the candidates within the Drift-widened band
-        // (Drift 0 = only the most on-line word; raising it admits near-the-line alternatives
+        // (Drift 0 = only the word that counts as nearest the line; raising it admits alternatives
         // for the smoothness optimization and the affinities to choose among). Affinity
         // penalties are made RELATIVE within each place (minus the place's best), so they
         // steer which candidate wins a place without taxing the decision to include one.
@@ -474,10 +489,9 @@ public sealed class Navigator
             float limit = pool[0].OffLine * (1f + drift) * (1f + drift);
             List<(string, float)>? stage = null;
             float minAffinity = float.PositiveInfinity;
-            foreach (var (word, offLine) in pool)
+            foreach (var (word, offLine, affinity) in pool)
             {
-                if (offLine > limit) break; // pool is sorted by off-line distance
-                float affinity = AffinityPenalty(word);
+                if (offLine > limit) break; // pool is sorted by how far off the line each counts
                 minAffinity = Math.Min(minAffinity, affinity);
                 (stage ??= new List<(string, float)>(pool.Count)).Add((word, affinity));
             }
@@ -623,9 +637,18 @@ public sealed class Navigator
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (target is not null) candidates.Add(target);
         for (int i = 0; i < _spaces.Count; i++)
-            if (_spaces[i].Weight > 0f)
-                foreach (var candidate in _spaces[i].Space.Propose(head, _offered[i]))
+        {
+            if (_spaces[i].Weight <= 0f) continue;
+            foreach (var candidate in _spaces[i].Space.Propose(head, _offered[i]))
+                candidates.Add(candidate);
+            // A Language preference can only choose words that are on offer: a space that knows
+            // languages also offers its nearest words in the preferred ones, from a wider look.
+            if (_preferredLanguages.Count > 0 && _spaces[i].Space is ILanguageAware knows)
+                foreach (var candidate in _spaces[i].Space.Propose(head, _offered[i] * 6)
+                             .Where(c => knows.LanguagesOf(c).Any(_preferredLanguages.Contains))
+                             .Take(_offered[i]))
                     candidates.Add(candidate);
+        }
         return candidates;
     }
 
