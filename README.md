@@ -1,10 +1,10 @@
 # VL.TextInterpolation
 
-A text-interpolation library for **vvvv gamma** — lerp between texts the way you lerp colors through color spaces.
+A text-interpolation library for **vvvv gamma**: lerp between texts the way you lerp colors through color spaces.
 
 ## The idea
 
-Interpolating two colors gives different in-betweens in RGB than in LAB, because each color space lays the same colors out differently. This library takes that literally for text: **elements** (characters or words) are laid out in **spaces** — by spelling, by sound, by meaning, by look, by their place in an order — and a **navigator** moves between two elements *through* a space, passing through **real intermediate elements** along the way.
+Interpolating two colors gives different in-betweens in RGB than in LAB, because each color space lays the same colors out differently. This library takes that literally for text: **elements** (characters or words) are laid out in **spaces** (by spelling, by sound, by meaning, by look, by their place in an order), and a **navigator** moves between two elements *through* a space, passing through **real intermediate elements** along the way.
 
 ```
 cat → dog   through spelling:   cat → cot → dot → dog
@@ -23,15 +23,15 @@ Six nouns (full design in [docs/DESIGN.md](https://github.com/ravazquez/VL.TextI
 | Concept       | What it is |
 | ------------- | ---------- |
 | **Element**   | The thing being laid out: a character or a word. |
-| **Space**     | How elements are laid out in relation to each other — gives distance + neighbors (`ISpace`). |
+| **Space**     | How elements are laid out in relation to each other; gives distance + neighbors (`ISpace`). |
 | **Navigator** | Finds the way between two elements through one or more weighted spaces, each with its own settings and affinities: plans the route. |
 | **Lerp**      | `TextLerp`: pairs the elements of two texts, has the navigator plan each pair's journey, and plays them all together over progress. |
 | **Affinity**  | Biases *which* elements the navigator chooses (length, rarity, language). Stackable. |
 | **Behavior**  | Shapes *how* the lerp plays each journey over progress (stagger, wave, typewriter, shuffle). Stackable. |
 
-An image that helps: the navigator is a creature walking from A to B, and each space you give it is like a *sense* — of sound, of spelling, of look, of meaning, of order; its weight is how much the creature trusts that sense. A text sends one such creature out for every pair of its elements; the lerp sets them all off along one progress, and its behaviors decide when each one moves.
+An image that helps: the navigator is a creature walking from A to B, and each space you give it is like a *sense*: of sound, of spelling, of look, of meaning, of order; its weight is how much the creature trusts that sense. A text sends one such creature out for every pair of its elements; the lerp sets them all off along one progress, and its behaviors decide when each one moves.
 
-**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence; any of them can wrap, a wheel that only turns forward like a split-flap drum) · `Orthographic` (spelling), `Visual` (look), `Phonetic` (sound), `Semantic` (meaning) — the last two multilingual; they and `Ordinal` (each character's position along its order) have coordinates. Spaces can be **deep-mixed**: a weighted mix votes together on each step.
+**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence; any of them can wrap, a wheel that only turns forward like a split-flap drum) · `Orthographic` (spelling), `Visual` (look), `Phonetic` (sound), `Semantic` (meaning). The last two are multilingual; they and `Ordinal` (each character's position along its order) have coordinates. Spaces can be **deep-mixed**: a weighted mix votes together on each step.
 
 **Travel modes** (each space has its own, set by its Mode): `Walk` steps through neighbors (beam search; works in every space); `Gradient` follows the straight line through a space's coordinates (the meaning-line between two words, the order between two characters) and picks the real elements along it. A mix travels the way of the space that counts most.
 
@@ -50,12 +50,12 @@ string data = @"…\packs";   // the packs are not in the repo or the package: b
 // Characters through the alphabet
 var letters = new TextLerp("cat", "dog", new Navigator(Ordinal.Alphabet("en")));
 
-// Meaning: one pack per language, loaded together — order never matters
+// Meaning: one pack per language, loaded together; order never matters
 var meaning = Semantic.Load(new[] {
     new Path(data + @"\semantic\en.sempack"),
     new Path(data + @"\semantic\es.sempack") });
 // Each space travels its own way: meaning follows the straight line through it (the gradient),
-// with its own pace (how many steps it takes) — nothing to tune; sound, spelling and look walk
+// with its own pace (how many steps it takes), nothing to tune; sound, spelling and look walk
 var royal = new TextLerp("king", "queen", new Navigator(meaning));
 var crossing = new TextLerp("night", "día", new Navigator(meaning));
 
@@ -114,7 +114,7 @@ blended   cat → miau → michi → tigger → ferret → vet → kennel → be
 clean     dream → trim → trip → trippy → charity → rarity → reality
 ```
 
-`new TextLerp(...)` plans (the expensive part — do it when inputs change); `Sample(progress)` reads the plan (cheap — call it every frame). `Sample` returns a `TextResult`: the `Text`, the overall `Progress`, and its `Elements` — each word or character on screen (or a whole line or block appearing or disappearing) with what it journeys from and to, whether it shows the source, the target or a tween on the way, its own progress, its positions in both texts, its languages when a language-aware space is in the mix, and where it sits in the text — ready-made per-element instance data for a renderer.
+`new TextLerp(...)` plans (the expensive part: do it when inputs change); `Sample(progress)` reads the plan (cheap: call it every frame). `Sample` returns a `TextResult`: the `Text`, the overall `Progress`, and its `Elements`. Each element is a word or character on screen (or a whole line or block appearing or disappearing), with what it journeys from and to, whether it shows the source, the target or a tween on the way, its own progress, its positions in both texts, its languages when a language-aware space is in the mix, and where it sits in the text: ready-made per-element instance data for a renderer.
 
 ## In vvvv gamma
 
@@ -142,19 +142,19 @@ Shaping the whole timeline (ease, bounce, ping-pong) is deliberately **not** in 
 
 ## Data
 
-The linguistic spaces are data-backed and the data is **not** in this repo (large, separately licensed). Seven languages are supported with identical features — en, es, de, fr, it, ru, pt:
+The linguistic spaces are data-backed and the data is **not** in this repo (large, separately licensed). Seven languages are supported with identical features (en, es, de, fr, it, ru, pt):
 
-- **Semantic** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one semantic pack (`.sempack`) per language by PackBuilder.
-- **Phonetic** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one phonetic pack per language with the same vocabulary curation.
-- **Rarity** (the affinity) — word rankings from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), built into one rarity pack per language.
-- **Profanity** (for `Avoid`) — each language's vulgar words and slurs, from [Wiktionary](https://kaikki.org)'s sense tags and our own lists of the words the tags miss, built into one profanity pack per language.
+- **Semantic**: [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one semantic pack (`.sempack`) per language by PackBuilder.
+- **Phonetic**: IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one phonetic pack per language with the same vocabulary curation.
+- **Rarity** (the affinity): word rankings from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), built into one rarity pack per language.
+- **Profanity** (for `Avoid`): each language's vulgar words and slurs, from [Wiktionary](https://kaikki.org)'s sense tags and our own lists of the words the tags miss, built into one profanity pack per language.
 
-Every pack's vocabulary is checked against Wiktionary, so only an ordinary dictionary entry makes a word. Each user downloads the sources and builds their own packs — nothing is distributed. The **`PackBuilder` node** (TextInterpolation › Packs) does it, once, for the languages you choose: give it their codes, press `Licenses` to read what they ask of you, `Download` (about 7 GB for one language plus English), then `Build` (a few minutes). Each pack gets a credits file beside it naming the datasets it was built from and their licenses. Then the **`PackFolders` node**, beside it, gives each `Load` its folder, such as `...\packs\semantic` under `Folder` (by default `%LOCALAPPDATA%\VL.TextInterpolation`), so a patch works on any machine where the packs are built. Until a kind of pack is built its output is empty and a `Load (Async)` simply waits, then loads by itself once the packs are there. [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md#getting-the-packs) lists every source, link and license, and how to build by hand. Without packs, `Ordinal` works as it is, and `Orthographic` and `Visual` work over a word list of your own.
+Every pack's vocabulary is checked against Wiktionary, so only an ordinary dictionary entry makes a word. Each user downloads the sources and builds their own packs; nothing is distributed. The **`PackBuilder` node** (TextInterpolation › Packs) does it, once, for the languages you choose: give it their codes, press `Licenses` to read what they ask of you, `Download` (about 7 GB for one language plus English), then `Build` (a few minutes). Each pack gets a credits file beside it naming the datasets it was built from and their licenses. Then the **`PackFolders` node**, beside it, gives each `Load` its folder, such as `...\packs\semantic` under `Folder` (by default `%LOCALAPPDATA%\VL.TextInterpolation`), so a patch works on any machine where the packs are built. Until a kind of pack is built its output is empty and a `Load (Async)` simply waits, then loads by itself once the packs are there. [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md#getting-the-packs) lists every source, link and license, and how to build by hand. Without packs, `Ordinal` works as it is, and `Orthographic` and `Visual` work over a word list of your own.
 
 ## Status
 
-Pre-release (`0.1.0-alpha`), for vvvv gamma 8 and newer. The test suite runs against the real data and **fails** if it is missing — a green run means the real semantic, phonetic, rarity and profanity packs were exercised. Journeys in the tests step only through real vocabularies; made-up coordinates appear only where a test needs exact geometry (two words at the same spot, an evenly spaced line). The tests check rules; how good the journeys are is measured on 844 word pairs in seven languages with the tools in [tools/Evaluation](https://github.com/ravazquez/VL.TextInterpolation/blob/main/tools/Evaluation/README.md) — a fingerprint of every journey, measures, and blind ratings. The design document [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md) is the source of truth for the model and what's still open.
+Pre-release (`0.1.0-alpha`), for vvvv gamma 8 and newer. The test suite runs against the real data and **fails** if it is missing, so a green run means the real semantic, phonetic, rarity and profanity packs were exercised. Journeys in the tests step only through real vocabularies; made-up coordinates appear only where a test needs exact geometry (two words at the same spot, an evenly spaced line). The tests check rules; how good the journeys are is measured on 844 word pairs in seven languages with the tools in [tools/Evaluation](https://github.com/ravazquez/VL.TextInterpolation/blob/main/tools/Evaluation/README.md): a fingerprint of every journey, measures, and blind ratings. The design document [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md) is the source of truth for the model and what's still open.
 
 ## License
 
-Code: MIT (see [LICENSE](https://github.com/ravazquez/VL.TextInterpolation/blob/main/LICENSE)). The packs are built from datasets with their own licenses — ConceptNet Numberbatch, Wiktionary and the frequency lists are CC BY-SA 4.0, so attribution and share-alike apply to every pack — and keep them; [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md#licenses) lists each one and what it asks of a pack.
+Code: MIT (see [LICENSE](https://github.com/ravazquez/VL.TextInterpolation/blob/main/LICENSE)). The packs are built from datasets with their own licenses (ConceptNet Numberbatch, Wiktionary and the frequency lists are CC BY-SA 4.0, so attribution and share-alike apply to every pack) and keep them; [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md#licenses) lists each one and what it asks of a pack.

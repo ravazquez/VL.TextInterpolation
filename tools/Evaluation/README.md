@@ -11,8 +11,8 @@ Everything runs on the built packs (docs/DATA.md). The scripts need only Python 
 
     dotnet run --project tools/Evaluation/Journeys -c Release -- before.jsonl
 
-Travels every pair the way the library travels it by default — meaning and sound with each
-language alone and all seven together, spelling with each language alone — one journey at a time,
+Travels every pair the way the library travels it by default (meaning and sound with each
+language alone and all seven together, spelling with each language alone), one journey at a time,
 skipping a pair whose words the space does not hold, and prints per space and setting:
 
     sound    all seven  834 journeys ·  5.1 words between ·   1 straight to the goal ·  13 end in a jump · rare  17% · switches 1.5 ·   126 ms each · paths 07812564B63C
@@ -35,9 +35,9 @@ Measures miss what a reader sees. A blind head-to-head on the pairs whose journe
     python tools/Evaluation/blind.py sample before.jsonl after.jsonl rating --space sound
 
 writes batches of 18 pairs, two journeys each in random order. Give each batch to an independent
-rater — a person or an AI model, one batch each — with the instructions in `prompts/sound.md`
+rater (a person or an AI model, one batch each) with the instructions in `prompts/sound.md`
 (`meaning.md`, `spelling.md`), filling in the batch and ratings file names: `rating/batch_1.txt` is
-rated into `rating/ratings_1.txt`, and so on — `score` reads only `ratings_<n>.txt`. Then
+rated into `rating/ratings_1.txt`, and so on; `score` reads only `ratings_<n>.txt`. Then
 
     python tools/Evaluation/blind.py score rating
 

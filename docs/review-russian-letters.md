@@ -1,6 +1,6 @@
 # Review: Russian letter data
 
-*For a Russian speaker checking the library's Russian letter data — no code needed. Please
+*For a Russian speaker checking the library's Russian letter data. No code needed. Please
 answer next to each question; anything marked wrong or missing will be fixed.*
 
 The library animates text through "spaces": ways of laying out letters or words so that it can
@@ -57,7 +57,7 @@ look-alikes: о/с 0.30, о/е 0.30, с/е 0.25, а/о 0.40, а/е 0.40.
 - These are **print** shapes. Should italic or handwritten shapes count too (italic т looks like
   m, д like g)?
 
-*Code: `src/Spaces/Visual/VisualDistance.cs` — the twins in `LatinTwin`,
+*Code: `src/Spaces/Visual/VisualDistance.cs`, the twins in `LatinTwin`,
 the pairs in the block "Cyrillic shapes without a Latin twin".*
 
 ---
