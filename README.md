@@ -103,12 +103,12 @@ var typed = new TextLerp("hello", "world",
 Console.WriteLine(royal.Sample(0.5f).Text);
 ```
 
-What those journeys pass through on the real data (English and Spanish packs, 2026-11-02):
+What those journeys pass through on the real data (English and Spanish packs, 2026-11-29):
 
 ```
 royal     king → tito → kingship → reinado → príncipe → royal → empress → queen
 crossing  night → nocturno → tonight → midnight → atardecer → noon → domingo → week → día
-animals   mouse → rat → rodent → hámster → kitten → felino → animal → res → cow → burro → steed → cabalgar → horse
+animals   mouse → rat → rodent → hamster → cat → rabbit → animal → res → cow → caballero → steed → horse
 brisk     day → dag → dig → night
 blended   cat → miau → michi → tigger → ferret → vet → kennel → beagle → dog
 clean     dream → trim → trip → trippy → charity → rarity → reality
@@ -118,9 +118,27 @@ clean     dream → trim → trip → trippy → charity → rarity → reality
 
 ## In vvvv gamma
 
-Use this repository as the package: it is laid out as the Gray Book shows (`VL.TextInterpolation.vl` at the root, the nuspec in `deployment/`, help patches in `help/`, the library built into `lib/` and the build program into `packbuilder/`), so starting vvvv with `--package-repositories` naming the folder that holds it makes it a package like any other, and the patches in `help/` open as they are. Build it first (`dotnet build tools/PackBuilder`), with vvvv closed: a running vvvv holds the library. The data-backed nodes need packs, which the package does not include: the `PackBuilder` node makes them — see [Data](#data). Then patch:
+For vvvv gamma 8 and newer.
 
-`Load` in TextInterpolation › Spaces › Semantic (a spread of Paths: semantic packs, or a folder of them) / `Load` in TextInterpolation › Spaces › Phonetic (the same, for phonetic packs) / `Alphabet` in TextInterpolation › Spaces › Ordinal → one `SpaceOptions` per space (its weight, and what it prefers; leave Mode, Min Gap and Max Steps empty for the space's own — or give Mode a `Walk` (Paths Explored, Drift, Surprise, Variation, Seed) or a `Gradient` (Drift)) → `Cons` them into one spread → `Navigator` (with `Avoid` for words a journey never passes — `Load` in TextInterpolation › Navigation › Profanity, with profanity packs or a folder of them) → `TextLerp` → `Sample` driven by any progress animation. Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame. Loading and planning take from a fraction of a second to a few seconds; so the patch never waits, use their background versions — `Load (Async)` (beside each space's `Load`) and `TextLerp (Async)` — which redo their work when an input changes, keep the last result until the new one is ready (TextLerp (Async) shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`. Whole-timeline shaping (ease, bounce, ping-pong) is deliberately **not** in the library — drive the progress pin with vvvv's own animation nodes. Built for vvvv gamma 8 (.NET 10, VL.Core 2026.8.0-0282 — a preview, published on vvvv's own package feed, which the repository's `nuget.config` adds).
+**Install.** Press Ctrl+F3 for vvvv's package manager, Packman, choose *Browse Packs*, find VL.TextInterpolation and click *Add*. The package is also attached to each [release](https://github.com/ravazquez/VL.TextInterpolation/releases): put the `.nupkg` in a folder and name that folder as a package source in a `nuget.config` beside your patch, as the Gray Book's [Project Setup](https://thegraybook.vvvv.org/reference/best-practice/project-setup.html) shows.
+
+**Start.** Press F1 with nothing selected for the Help Browser, and look for TextInterpolation. Start with *HowTo Download and build language packs*: the spaces of meaning and sound need packs, which the package does not include (see [Data](#data)). These work without any: *Example Departure board*, *Example Text picture morph*, *HowTo Lerp text through an order of characters* and *HowTo Lerp text by spelling with your own word list*. With a node selected, F1 opens the help patch that shows it.
+
+**Patch.** From the spaces to the text on screen:
+
+1. Load your spaces, under TextInterpolation › Spaces: `Load` in Semantic and in Phonetic (each takes packs or a folder of them), `Alphabet` in Ordinal, and others.
+2. Give each space a `SpaceOptions`: its weight and what it prefers. Leave Mode, Min Gap and Max Steps empty for the space's own, or give Mode a `Walk` (Paths Explored, Drift, Surprise, Variation, Seed) or a `Gradient` (Drift). `Cons` them into one spread.
+3. Connect the spread to a `Navigator`. Its `Avoid` takes the words a journey never passes: `Load` in TextInterpolation › Navigation › Profanity.
+4. Connect the navigator to a `TextLerp`, with the two texts.
+5. Connect the lerp to `Sample`, and any animation from 0 to 1 to its Progress.
+
+Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame.
+
+**Never wait.** Loading and planning take from a fraction of a second to a few seconds. `Load (Async)`, beside each space's `Load`, and `TextLerp (Async)` do it in the background: they redo their work when an input changes, keep the last result until the new one is ready (`TextLerp (Async)` shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`.
+
+Shaping the whole timeline (ease, bounce, ping-pong) is deliberately **not** in the library: drive Progress with vvvv's own animation nodes.
+
+**Working on the library.** The repository is laid out as the package. Build it (`dotnet build tools/PackBuilder`) with vvvv closed, because a running vvvv holds the library, and the patches in `help/` open as they are. To use it as a package in your own patches, start vvvv with `--package-repositories` naming the folder that holds the repository.
 
 ## Data
 
@@ -129,13 +147,13 @@ The linguistic spaces are data-backed and the data is **not** in this repo (larg
 - **Semantic** — [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one semantic pack (`.sempack`) per language by PackBuilder.
 - **Phonetic** — IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one phonetic pack per language with the same vocabulary curation.
 - **Rarity** (the affinity) — word rankings from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), built into one rarity pack per language.
-- **Profanity** (for `Avoid`) — each language's vulgar words and slurs, from [Wiktionary](https://kaikki.org)'s sense tags, built into one profanity pack per language.
+- **Profanity** (for `Avoid`) — each language's vulgar words and slurs, from [Wiktionary](https://kaikki.org)'s sense tags and our own lists of the words the tags miss, built into one profanity pack per language.
 
 Every pack's vocabulary is checked against Wiktionary, so only an ordinary dictionary entry makes a word. Each user downloads the sources and builds their own packs — nothing is distributed. The **`PackBuilder` node** (TextInterpolation › Packs) does it, once, for the languages you choose: give it their codes, press `Licenses` to read what they ask of you, `Download` (about 7 GB for one language plus English), then `Build` (a few minutes). Each pack gets a credits file beside it naming the datasets it was built from and their licenses. Then the **`PackFolders` node**, beside it, gives each `Load` its folder, such as `...\packs\semantic` under `Folder` (by default `%LOCALAPPDATA%\VL.TextInterpolation`), so a patch works on any machine where the packs are built. Until a kind of pack is built its output is empty and a `Load (Async)` simply waits, then loads by itself once the packs are there. [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md#getting-the-packs) lists every source, link and license, and how to build by hand. Without packs, `Ordinal` works as it is, and `Orthographic` and `Visual` work over a word list of your own.
 
 ## Status
 
-Pre-release (`0.1.0-alpha`, not yet on NuGet). The test suite runs against the real data and **fails** if it is missing — a green run means the real semantic, phonetic, rarity and profanity packs were exercised. Journeys in the tests step only through real vocabularies; made-up coordinates appear only where a test needs exact geometry (two words at the same spot, an evenly spaced line). The tests check rules; how good the journeys are is measured on 844 word pairs in seven languages with the tools in [tools/Evaluation](https://github.com/ravazquez/VL.TextInterpolation/blob/main/tools/Evaluation/README.md) — a fingerprint of every journey, measures, and blind ratings. The design document [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md) is the source of truth for the model and what's still open.
+Pre-release (`0.1.0-alpha`), for vvvv gamma 8 and newer. The test suite runs against the real data and **fails** if it is missing — a green run means the real semantic, phonetic, rarity and profanity packs were exercised. Journeys in the tests step only through real vocabularies; made-up coordinates appear only where a test needs exact geometry (two words at the same spot, an evenly spaced line). The tests check rules; how good the journeys are is measured on 844 word pairs in seven languages with the tools in [tools/Evaluation](https://github.com/ravazquez/VL.TextInterpolation/blob/main/tools/Evaluation/README.md) — a fingerprint of every journey, measures, and blind ratings. The design document [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md) is the source of truth for the model and what's still open.
 
 ## License
 
