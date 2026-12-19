@@ -122,7 +122,7 @@
       </p:NodeReference>
       <Patch Id="SVfTPuSc2PSQAaTLU0qCam">
         <Canvas Id="M32jfVJTg2ULmZqv5IrjKE" CanvasType="Group">
-          <Pad Id="IyoNzTUIh5YPOJVZ2zTgS4" Bounds="148,126,351,45" ShowValueBox="true" isIOBox="true" Value="You need to Download and Build your language packages in order to use them with VL.TextInterpolation">
+          <Pad Id="IyoNzTUIh5YPOJVZ2zTgS4" Bounds="148,456,351,45" ShowValueBox="true" isIOBox="true" Value="You need to Download and Build your language packages in order to use them with VL.TextInterpolation">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -131,7 +131,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="537,141,145,19" Id="HV81JyJ0r6aNaULCs9R7Ly">
+          <Node Bounds="537,471,145,19" Id="HV81JyJ0r6aNaULCs9R7Ly">
             <p:NodeReference LastCategoryFullName="TextInterpolation.Packs" LastDependency="VL.TextInterpolation.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="PackBuilder" />
@@ -151,7 +151,7 @@
             <Pin Id="SIX29WQ9Sq9ORVSKilC8E5" Name="On Completed" Kind="OutputPin" />
             <Pin Id="AUQGDBmLa6uPhgfn8ltQG6" Name="Folder" Kind="OutputPin" />
           </Node>
-          <Pad Id="HX6EPsZSWLKL6ICwBfn8Ac" Comment="Abort" Bounds="679,110,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="HX6EPsZSWLKL6ICwBfn8Ac" Comment="Abort" Bounds="679,440,35,35" ShowValueBox="true" isIOBox="true" Value="false">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -159,7 +159,7 @@
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Bang</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="JePgpLabTJrQN8iNUEnS3B" Comment="Licenses" Bounds="659,60,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="JePgpLabTJrQN8iNUEnS3B" Comment="Licenses" Bounds="659,390,35,35" ShowValueBox="true" isIOBox="true" Value="false">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -167,7 +167,7 @@
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Bang</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="NYcJ5SIeVkkL1NRVWo9Ls6" Comment="Build" Bounds="639,10,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="NYcJ5SIeVkkL1NRVWo9Ls6" Comment="Build" Bounds="639,340,35,35" ShowValueBox="true" isIOBox="true" Value="false">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -175,16 +175,16 @@
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Bang</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="JeU58CTXCSpOhksOCtM3Ag" Comment="Folder" Bounds="679,180,164,15" ShowValueBox="true" isIOBox="true" />
-          <Pad Id="CH9YyPrhW4aPhdxJrLXPAC" Comment="In Progress" Bounds="609,241,35,35" ShowValueBox="true" isIOBox="true" />
-          <Pad Id="HohUKM3ZucjL6MqqqHYFXJ" Comment="On Completed" Bounds="644,200,35,35" ShowValueBox="true" isIOBox="true" Value="False">
+          <Pad Id="JeU58CTXCSpOhksOCtM3Ag" Comment="Folder" Bounds="679,510,164,15" ShowValueBox="true" isIOBox="true" />
+          <Pad Id="CH9YyPrhW4aPhdxJrLXPAC" Comment="In Progress" Bounds="609,571,35,35" ShowValueBox="true" isIOBox="true" />
+          <Pad Id="HohUKM3ZucjL6MqqqHYFXJ" Comment="On Completed" Bounds="644,530,35,35" ShowValueBox="true" isIOBox="true" Value="False">
             <p:ValueBoxSettings>
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Bang</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="MdbUWaTsvB6M9BbJUV31En" Comment="Progress" Bounds="574,281,35,15" ShowValueBox="true" isIOBox="true" />
-          <Pad Id="C7RMLQ3YgmdPTsUjrfmpMh" Comment="Status" Bounds="539,310,464,63" ShowValueBox="true" isIOBox="true" />
-          <Pad Id="U5P99ow3DRROD3cgiuQDB8" Comment="Download" Bounds="619,-39,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="MdbUWaTsvB6M9BbJUV31En" Comment="Progress" Bounds="574,611,35,15" ShowValueBox="true" isIOBox="true" />
+          <Pad Id="C7RMLQ3YgmdPTsUjrfmpMh" Comment="Status" Bounds="539,640,464,63" ShowValueBox="true" isIOBox="true" />
+          <Pad Id="U5P99ow3DRROD3cgiuQDB8" Comment="Download" Bounds="619,291,35,35" ShowValueBox="true" isIOBox="true" Value="false">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -192,7 +192,7 @@
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Bang</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="NLtZW2L7zmpLc3TwRVlYbo" Comment="Check" Bounds="599,-89,35,35" ShowValueBox="true" isIOBox="true" Value="false">
+          <Pad Id="NLtZW2L7zmpLc3TwRVlYbo" Comment="Check" Bounds="599,241,35,35" ShowValueBox="true" isIOBox="true" Value="false">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -200,7 +200,7 @@
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Bang</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="NM585oXGLGjOooB0fIwjzo" Comment="Keep Sources" Bounds="580,-130,35,35" ShowValueBox="true" isIOBox="true" Value="True">
+          <Pad Id="NM585oXGLGjOooB0fIwjzo" Comment="Keep Sources" Bounds="580,200,35,35" ShowValueBox="true" isIOBox="true" Value="True">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="ImmutableTypeFlag" Name="Boolean" />
             </p:TypeAnnotation>
@@ -208,7 +208,7 @@
               <p:buttonmode p:Assembly="VL.UI.Forms" p:Type="VL.HDE.PatchEditor.Editors.ButtonModeEnum">Toggle</p:buttonmode>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="PPMf1Be69G0LptSN3fMIn9" Comment="Folder" Bounds="561,-170,158,15" ShowValueBox="true" isIOBox="true">
+          <Pad Id="PPMf1Be69G0LptSN3fMIn9" Comment="Folder" Bounds="561,160,158,15" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="IO" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Path" />
             </p:TypeAnnotation>
@@ -216,7 +216,7 @@
               <p:pathtype p:Assembly="VL.Core" p:Type="VL.Core.PathType">Directory</p:pathtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="PcFJP0c0nLkOBoaOP2vWhS" Comment="Languages" Bounds="539,-249,35,49" ShowValueBox="true" isIOBox="true">
+          <Pad Id="PcFJP0c0nLkOBoaOP2vWhS" Comment="Languages" Bounds="539,81,35,49" ShowValueBox="true" isIOBox="true">
             <p:TypeAnnotation LastCategoryFullName="Collections" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Spread" />
               <p:TypeArguments>
