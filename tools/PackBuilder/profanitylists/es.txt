@@ -1,0 +1,34 @@
+# Spanish profanity list — profane words Wiktionary's tags miss, added to the Spanish profanity
+# pack only (PackBuilder --profanitylists). The tags make a word profane when its main sense, or
+# every sense, is vulgar, offensive or a slur; these open with an innocent sense or carry no tag
+# at all, yet read as profane. The vocabulary keeps them: a navigator's Avoid keeps them off the
+# way, and a journey may still start or end on one.
+# One word per line; extend to taste.
+
+# slurs
+bollera
+marica
+mongólico
+negrata
+sudaca
+tortillera
+
+# vulgar words
+cabrón
+cabrona
+chingado
+chingar
+cojones
+cojón
+culero
+hijoputa
+hijueputa
+huevón
+mamada
+ojete
+pajero
+panocha
+pendeja
+pendejo
+polla
+verga

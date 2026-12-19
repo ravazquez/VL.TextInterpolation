@@ -134,6 +134,7 @@ internal static class SourceCatalog
             "--lemmas", "sources/lemmas",
             "--blocklists", Path.Combine(program, "blocklists"),
             "--allowlists", Path.Combine(program, "allowlists"),
+            "--profanitylists", Path.Combine(program, "profanitylists"),
             "--top", "50000",
             "--numberbatch", "sources/numberbatch/numberbatch-19.08.txt.gz",
             "--semantic-out", $"{output}/semantic/{{lang}}.sempack",

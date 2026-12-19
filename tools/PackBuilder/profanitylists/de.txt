@@ -1,0 +1,33 @@
+# German profanity list — profane words Wiktionary's tags miss, added to the German profanity
+# pack only (PackBuilder --profanitylists). The tags make a word profane when its main sense, or
+# every sense, is vulgar, offensive or a slur; these open with an innocent sense or carry no tag
+# at all, yet read as profane. The vocabulary keeps them: a navigator's Avoid keeps them off the
+# way, and a journey may still start or end on one.
+# One word per line; extend to taste.
+
+# slurs
+japse
+kanake
+kümmeltürke
+mongo
+polacke
+schlitzauge
+spast
+tunte
+
+# vulgar words
+bumsen
+drecksack
+fick
+fotze
+kacke
+muschi
+nutte
+pimmel
+pisse
+pisser
+schlampe
+titten
+verfickt
+wichse
+wichsen

@@ -85,7 +85,7 @@ static class Credits
                 yield return "(WikiPron asks to be cited: Lee et al., Massively multilingual pronunciation mining with WikiPron, LREC 2020)";
                 break;
             case Dataset.OurLists:
-                yield return "VL.TextInterpolation's blocklists and allowlists — MIT";
+                yield return "VL.TextInterpolation's blocklists, allowlists and profanity lists — MIT";
                 break;
         }
     }

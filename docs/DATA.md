@@ -16,6 +16,7 @@ about 6 minutes (2026-11-03), most of it reading the Wiktionary editions and Num
       --lemmas src/Data/sources/lemmas \
       --blocklists tools/PackBuilder/blocklists \
       --allowlists tools/PackBuilder/allowlists \
+      --profanitylists tools/PackBuilder/profanitylists \
       --top 50000 \
       --numberbatch src/Data/sources/numberbatch/numberbatch-19.08.txt.gz \
       --semantic-out src/Data/processed/semantic/{lang}.sempack \
@@ -250,8 +251,9 @@ PackBuilder expects, per language (each optional — a missing one is reported);
 - `src/Data/sources/wordlists/<lang>_50k.txt` — frequency-ranked `word count` lines. Source: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles-derived, CC BY-SA 4.0), e.g. `content/2018/en/en_50k.txt`. The same lists also become the rarity packs (below).
 - `src/Data/sources/lemmas/lemmatization-<lang>.txt` — `lemma<TAB>form` lines. Source: [michmech/lemmatization-lists](https://github.com/michmech/lemmatization-lists) (ODbL 1.0 — see [Licenses](#licenses)). A word that is a form of another lemma is dropped from the vocabulary **unless it is also a lemma itself** (German *Feuer* survives being a form of *feuern*) **or its main Wiktionary entry gives it a meaning of its own** as a thing, quality or manner — Italian *rosa* (a rose; also a form of *rodere*, to gnaw), *triste*, *tardi*; French *souris* (a mouse; also "I smile"); Spanish *mojado* (wet). Not when the word's main entry is the form (*ran*, past of *run*, though a rare noun too), nor for a meaning that is only the act of doing what it inflects or one only its plural has (*dogs*, a greyhound race). With the dictionary check, words Wiktionary knows **only** as forms or other spellings of another word leave too, where the lemma list misses them: *children*, Spanish *quererlo* (*querer* with a pronoun attached).
 
-- `tools/PackBuilder/blocklists/<lang>.txt` — ours, committed: one vetoed word per line (`#` comments) — slurs, subtitle fragments, junk that real journeys surfaced. A veto applies **to that language only**: vetoing English *sotto* leaves Italian *sotto* ("under") alone.
+- `tools/PackBuilder/blocklists/<lang>.txt` — ours, committed: one vetoed word per line (`#` comments) — subtitle fragments, names, junk that real journeys surfaced. A veto applies **to that language only**: vetoing English *sotto* leaves Italian *sotto* ("under") alone.
 - `tools/PackBuilder/allowlists/<lang>.txt` — ours, committed: the opposite, one word per line (`#` comments) kept **whatever the dictionary and capitalization checks say** — real words the checks get wrong (Russian *рождество*, Christmas, is written capitalized in news, so it reads as a name) — and never profane (Italian *casino* opens as "brothel"; see Profanity packs). For that language only; a word on both lists is an error.
+- `tools/PackBuilder/profanitylists/<lang>.txt` — ours, committed: one profane word per line (`#` comments) that Wiktionary's tags miss (*bitch*, *dyke*), for that language's profanity pack only — the word stays in every other pack (see Profanity packs). A word also on the allowlist is an error.
 
 A missing wordlist keeps all of that language's words (an error with `--rarity-out`); a missing
 lemma list keeps inflected forms.
@@ -287,10 +289,12 @@ or end on one. PackBuilder lists each language's vulgar words and slurs as a **p
 `processed/profanity/{lang}.txt` — one word per line, every line naming its language
 (`word<TAB>lang`). A vocabulary word is profane when the English Wiktionary edition tags its
 **main sense** (the main entry's first), or **every** sense, *vulgar*, *offensive* or *slur*:
-French *merde*, Italian *cazzo*, Spanish *follar*, German *scheiße* — but not English *cock* or
-*bitch*, whose main senses are a bird and a dog. *Derogatory* does not count: it also marks mere
-insults (*dummkopf*, *idiot*). Built with the same curation as every other pack, so the lists
-cover exactly the words the packs hold:
+French *merde*, Italian *cazzo*, Spanish *follar*, German *scheiße*. *Derogatory* does not count:
+it also marks mere insults (*dummkopf*, *idiot*). The tags miss words whose main sense is
+innocent — English *bitch* (a female dog), *dyke* (an embankment), *cock* (a bird) — and some
+they never tag at all (*nig*, *slutty*): those are on the language's **profanity list**, and every
+word on it is profane too. Built with the same curation as every other pack, so the lists cover
+the words the packs hold:
 
     dotnet run --project tools/PackBuilder -c Release -- \
       --langs en,es,de,fr,it,ru,pt \
@@ -298,6 +302,7 @@ cover exactly the words the packs hold:
       --lemmas src/Data/sources/lemmas \
       --blocklists tools/PackBuilder/blocklists \
       --allowlists tools/PackBuilder/allowlists \
+      --profanitylists tools/PackBuilder/profanitylists \
       --top 50000 \
       --wiktionary en=src/Data/sources/wiktionary/en/raw-wiktextract-data.jsonl.gz,es=…,de=…,fr=…,it=…,ru=…,pt=… \
       --capitalization en=…,es=…,fr=…,it=…,ru=…,pt=… \
@@ -305,8 +310,9 @@ cover exactly the words the packs hold:
 
 The tags are not perfect either way. A word the tags get wrong goes on that language's
 **allowlist**, which is never profane (Italian *casino* opens as "brothel", yet is an everyday
-word); one they miss (*slutty*, *drecksack*) goes on its **blocklist**, and is then in no pack at
-all. A word is profane in its own language only — French *con* is, Spanish *con* ("with") is
+word); one they miss goes on its **profanity list**. Either way the word stays a word: it is in the
+semantic, phonetic and rarity packs like any other, so a journey may start or end on it, and only
+Avoid keeps it off the way. A word is profane in its own language only — French *con* is, Spanish *con* ("with") is
 not: at runtime, `Profanity.Load` takes a spread of profanity packs, or a folder of them, one per language, and a
 navigator avoids a word profane in one of the languages it knows the word in (a word whose
 languages no space in the mix knows, as in spelling alone, is judged by every loaded pack).
@@ -331,8 +337,8 @@ source stated them on 2026-11-02.
 | MUSE (evaluation only) | none | CC BY-NC 4.0 | never in a pack. |
 
 So every kind of pack is **CC BY-SA 4.0** (Numberbatch, Wiktionary and the frequency lists are
-share-alike). The rarity packs use no lemma lists and no Numberbatch. The blocklists, allowlists
-and evaluation pairs are ours (MIT).
+share-alike). The rarity packs use no lemma lists and no Numberbatch. The blocklists, allowlists,
+profanity lists and evaluation pairs are ours (MIT).
 
 **Every pack has its credits beside it**: PackBuilder writes `{lang}.credits.txt` next to each pack
 (`semantic/de.credits.txt` beside `semantic/de.sempack`), naming the datasets that pack was built
@@ -457,8 +463,9 @@ Download into `src/Data/sources/` (gitignored; note the source, date and license
 | dictionary check | the English edition you already have, plus `wiktionary/<lang>/raw-wiktextract-data.jsonl.gz` if kaikki.org publishes the language's own edition | [kaikki.org](https://kaikki.org) |
 | capitalization check (not for languages that capitalize every noun) | `leipzig/<code>_news_<year>_1M.tar.gz` | [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download) |
 
-…and two committed files: `tools/PackBuilder/blocklists/<lang>.txt` and
-`tools/PackBuilder/allowlists/<lang>.txt` (both may start empty). Then
+…and three committed files: `tools/PackBuilder/blocklists/<lang>.txt`,
+`tools/PackBuilder/allowlists/<lang>.txt` and `tools/PackBuilder/profanitylists/<lang>.txt` (all
+may start empty). Then
 run PackBuilder with the language in `--langs` and its sources in every flag (`--ipa-dict` or
 `--wikipron`, `--wiktionary <lang>=…`, `--capitalization <lang>=…`), which builds its semantic,
 phonetic, rarity and profanity packs.
@@ -514,7 +521,9 @@ same way for every language:
    films, Spanish), or a name that is also a capitalized word (*Jesus*). Those go in the
    language's blocklist. The opposite happens too: a check removes a real word — Russian
    *рождество* (Christmas) is written capitalized in news, so it reads as a name. Those go in
-   the language's allowlist.
+   the language's allowlist. And skim the profanity pack: a vulgar word or slur the tags miss
+   (one whose main sense is innocent, or that Wiktionary never tags) goes in the language's
+   profanity list.
 
 ### Your own word lists
 

@@ -1,8 +1,6 @@
 # de blocklist — words vetoed from the de pack only (PackBuilder --blocklists).
-# One word per line; add entries as real journey runs surface them.
-
-# vulgar, though Wiktionary tags no sense of it so (docs/DATA.md, Profanity packs)
-drecksack
+# One word per line; add entries as real journey runs surface them. Profane words the tags miss
+# go on the profanity list instead (profanitylists/de.txt): they stay words.
 
 # names, other languages' words and misspellings that this language's own Wiktionary edition lists as
 # its own (2026-11-03: the edition is checked against the English edition alone, docs/DATA.md)

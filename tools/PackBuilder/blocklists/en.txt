@@ -1,10 +1,6 @@
 # English blocklist — words vetoed from the English pack only (PackBuilder --blocklists).
-# One word per line. Seeded with what real journey runs surfaced; extend to taste.
-
-# slurs / words unusable in a performance context; slutty is vulgar, though Wiktionary tags no
-# sense of it so (docs/DATA.md, Profanity packs)
-coon
-slutty
+# One word per line. Seeded with what real journey runs surfaced; extend to taste. Profane words
+# the tags miss go on the profanity list instead (profanitylists/en.txt): they stay words.
 
 # fragments & abbreviations (subtitle noise that survives the letter filter)
 jiu

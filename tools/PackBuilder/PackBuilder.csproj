@@ -16,7 +16,7 @@
   <Target Name="CopyToPackage" AfterTargets="Build">
     <ItemGroup>
       <ProgramFile Include="$(TargetDir)**\*" Exclude="$(TargetDir)**\*.pdb;$(TargetDir)**\*.xml" />
-      <ListFile Include="blocklists\*.txt;allowlists\*.txt" />
+      <ListFile Include="blocklists\*.txt;allowlists\*.txt;profanitylists\*.txt" />
     </ItemGroup>
     <Copy SourceFiles="@(ProgramFile)" DestinationFiles="@(ProgramFile->'$(MSBuildThisFileDirectory)..\..\packbuilder\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue" />
     <Copy SourceFiles="@(ListFile)" DestinationFiles="@(ListFile->'$(MSBuildThisFileDirectory)..\..\packbuilder\%(RelativeDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue" />
