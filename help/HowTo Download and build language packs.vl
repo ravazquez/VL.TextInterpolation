@@ -136,6 +136,7 @@
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="PackBuilder" />
             </p:NodeReference>
+            <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
             <Pin Id="QDXOHp3i2WjPRrenELT4pK" Name="Languages" Kind="InputPin" />
             <Pin Id="De60xFKgAIaQBXkjyh3BMX" Name="Folder" Kind="InputPin" />
             <Pin Id="MFo8Nmsmo4OOEDGVPTNYLV" Name="Keep Sources" Kind="InputPin" />
