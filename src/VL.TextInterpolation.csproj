@@ -29,10 +29,10 @@
     <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <!-- vvvv supplies VL.Core: the package does not depend on it (the nuspec lists no dependencies;
-         this preview build is only on vvvv's own feed), while the tests and tools that reference
-         this project get it from here. -->
-    <PackageReference Include="VL.Core" Version="2026.8.0-0282-gae355685da" />
+    <!-- vvvv supplies VL.Core: the package does not depend on it (the nuspec lists no dependencies),
+         while the tests and tools that reference this project get it from here. vvvv gamma 8.0's is
+         the oldest one the library runs on. -->
+    <PackageReference Include="VL.Core" Version="2026.8.0" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TextInterpolation.Tests" />

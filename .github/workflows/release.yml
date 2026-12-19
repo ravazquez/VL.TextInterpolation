@@ -47,8 +47,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # Builds the library and the PackBuilder program too. The repository's nuget.config adds
-      # vvvv's package feed, the only place VL.Core 8 is published so far.
+      # Builds the library and the PackBuilder program too.
       - name: Pack
         run: dotnet pack src/VL.TextInterpolation.csproj -c Release -o out
 
