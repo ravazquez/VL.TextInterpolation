@@ -5,14 +5,14 @@ using VLPath = VL.Lib.IO.Path;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Phonetic: closeness by sound — phonetic similarity via IPA (docs/DESIGN.md §2). The exact
+/// Phonetic: closeness by sound, phonetic similarity via IPA (docs/DESIGN.md §2). The exact
 /// mirror of <see cref="Semantic"/>: one <see cref="Load"/> over a spread of per-language
 /// phonetic packs (built by PackBuilder with the same curation as the semantic packs),
-/// combined symmetrically — a spelling shared by several languages keeps every reading, load
+/// combined symmetrically: a spelling shared by several languages keeps every reading, load
 /// order means nothing, and <see cref="LanguagesOf"/> reports each word's full set of
 /// languages. <see cref="Distance"/>, <see cref="Propose"/> and the coordinates read the same
 /// readings, so a proposed neighbor is always scored by the pronunciations that proposed it.
-/// A coordinate space (<see cref="ICoordinateSpace"/>): every reading has coordinates — its
+/// A coordinate space (<see cref="ICoordinateSpace"/>): every reading has coordinates, its
 /// sounds' features along the word, scaled to agree with the distance. Sound walks by default:
 /// halfway between two words' sounds lies no word, so a <see cref="Navigation.Gradient"/> through
 /// sound is a sound texture rather than a morph. Words the
@@ -27,8 +27,8 @@ public sealed class Phonetic : ICoordinateSpace, ILanguageAware
     private Phonetic(PhoneticGraph graph) => _graph = graph;
 
     /// <summary>
-    /// THE one Load: one or more phonetic packs (one per language — e.g.
-    /// <c>en.txt</c>, <c>es.txt</c>) combined into ONE space — you reference exactly the
+    /// THE one Load: one or more phonetic packs (one per language, e.g.
+    /// <c>en.txt</c>, <c>es.txt</c>) combined into ONE space. You reference exactly the
     /// languages you want, order never matters. A folder stands for every pack in it. The optional
     /// <paramref name="languages"/> selection narrows what was loaded; empty = all.
     /// </summary>

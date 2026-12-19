@@ -21,15 +21,15 @@ namespace VL.TextInterpolation.Navigation;
 /// <param name="Mode">
 /// How a journey travels when this space counts most in the mix, with that way's own settings: a
 /// <see cref="Gradient"/> follows the straight line through the space's coordinates and picks the
-/// elements along it — meaning's own way (war → battle → … → ceasefire → calm → peace) and
-/// characters' (a → f → k → p → u → z); a <see cref="Walk"/> steps from neighbor to neighbor —
+/// elements along it, meaning's own way (war → battle → … → ceasefire → calm → peace) and
+/// characters' (a → f → k → p → u → z); a <see cref="Walk"/> steps from neighbor to neighbor,
 /// sound's own way (jour → sourd → souris → fouillis → fuie → suie → nuit), spelling's and look's.
 /// A space without coordinates always walks. A line through sound is a sound texture rather than a
 /// morph: halfway between two words' sounds lies no word.
 /// </param>
 /// <param name="MinGap">
 /// How close two elements of a journey may be in this space (0 = any): no two of them, nor an
-/// element and the journey's start or goal, are closer — whatever their language: a word and its
+/// element and the journey's start or goal, are closer, whatever their language: a word and its
 /// translation (perro, dog, distance 0), a word and its inflection (cat, cats). The goal itself is
 /// always allowed.
 /// </param>
@@ -37,14 +37,14 @@ namespace VL.TextInterpolation.Navigation;
 /// The most steps a journey through this space takes, its pace: at 5, a journey moves at most 5
 /// times (a → f → k → p → u → z), passing at most 4 elements on the way; at 1 it goes straight
 /// from start to goal. Gradient (taken from the space that draws the line): the steps come out
-/// even — characters a → z take one letter a step at 25 (every letter), five at 5; meaning passes
+/// even. Characters a → z take one letter a step at 25 (every letter), five at 5; meaning passes
 /// more words the more steps. Walk (a mix allows as many as its most generous space): a spelling
 /// walk takes the smallest steps its words allow (light → flight → flighty → flirty → flirt →
 /// dirt → dirk → dark), and fewer allowed steps make them bigger (at 2: light → delight → dark).
 /// </param>
 /// <param name="Affinities">
-/// What this space prefers among the elements a journey could take — everyday words
-/// (<see cref="Affinities.Rarity"/>), a length, languages — each with its weight. They choose which
+/// What this space prefers among the elements a journey could take: everyday words
+/// (<see cref="Affinities.Rarity"/>), a length, languages, each with its weight. They choose which
 /// elements a journey takes, never how many: along a line, an element they like can win its place
 /// from further off the line; on a walk, they choose among the candidates for each step, and a
 /// <see cref="Affinities.Language"/> preference brings words of its languages among them. In a mix
@@ -64,7 +64,7 @@ public sealed record SpaceOptions(
     /// <summary>
     /// The size of step a walk through this space settles on, the space's own: a step costs the
     /// square of its size against this scale while it saves its length in distance still to go,
-    /// so a walk settles on steps of about the scale squared, halved — a letter or a sound in the
+    /// so a walk settles on steps of about the scale squared, halved: a letter or a sound in the
     /// word spaces (0.6: steps of about 0.18), one character along an order.
     /// </summary>
     internal float StepScale => Defaults.Scale;

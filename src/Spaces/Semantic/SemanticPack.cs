@@ -1,8 +1,8 @@
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Reads/writes a preprocessed semantic dataset — the word vectors plus a built <see cref="IvfIndex"/>
-/// — as a single binary file. The workflow (docs/DESIGN.md §13): preprocess ONCE (parse the
+/// Reads/writes a preprocessed semantic dataset (the word vectors plus a built <see cref="IvfIndex"/>)
+/// as a single binary file. The workflow (docs/DESIGN.md §13): preprocess ONCE (parse the
 /// Numberbatch text, build the index, <see cref="Save"/>), then at runtime <see cref="Load(string)"/> the
 /// pack, which is a fast binary read instead of re-parsing megabytes of text and re-clustering.
 /// </summary>
@@ -26,7 +26,7 @@ internal static class SemanticPack
     }
 
     /// <summary>
-    /// Reads several packs into ONE combined store — the modular form: one pack per language,
+    /// Reads several packs into ONE combined store, the modular form: one pack per language,
     /// you load exactly the languages you reference, and they combine symmetrically (order
     /// means nothing; a spelling present in several languages keeps every reading). The
     /// combined nearest-neighbor index is rebuilt over the union (seconds per 100k words).
@@ -63,7 +63,7 @@ internal static class SemanticPack
                 StringComparer.OrdinalIgnoreCase.Equals(readings[i - 1].Word, r.Word) &&
                 string.Equals(readings[i - 1].Language, r.Language, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(
-                    $"'{r.Word}' ({r.Language}) is in more than one of the loaded packs — load each language once.");
+                    $"'{r.Word}' ({r.Language}) is in more than one of the loaded packs; load each language once.");
             merged.Add(r.Word, r.Language, r.Vector, r.Point);
         }
         return new SemanticData(merged, new IvfIndex(merged));

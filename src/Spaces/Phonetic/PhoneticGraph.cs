@@ -6,7 +6,7 @@ using static VL.TextInterpolation.Spaces.Phonemes;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// The sound-space data: every READING — a (spelling, language, pronunciation) — of the
+/// The sound-space data: every READING, a (spelling, language, pronunciation), of the
 /// loaded files, each split into its phonemes and placed at its coordinates, with an index of
 /// which readings share which pair of sounds. A spelling shared by several languages (en
 /// <i>pain</i> /peɪn/, fr <i>pain</i> /pɛ̃/) keeps every reading; nothing resolves across
@@ -55,7 +55,7 @@ internal sealed class PhoneticGraph
                 StringComparer.OrdinalIgnoreCase.Equals(list[i - 1].Word, word) &&
                 string.Equals(list[i - 1].Language, language, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(
-                    $"'{word}' ({language}) has more than one pronunciation in the loaded files — load each language once.");
+                    $"'{word}' ({language}) has more than one pronunciation in the loaded files; load each language once.");
 
             _words[i] = word;
             _languages[i] = language;
@@ -98,7 +98,7 @@ internal sealed class PhoneticGraph
     /// <summary>One entry per reading (a shared spelling appears once per language), index-aligned with <see cref="CoordinateAt"/>.</summary>
     public IReadOnlyList<string> Words => _words;
 
-    /// <summary>The languages this spelling has readings in — the full set; empty if not loaded.</summary>
+    /// <summary>The languages this spelling has readings in: the full set; empty if not loaded.</summary>
     public IReadOnlyList<string> LanguagesOf(string word)
         => _readingsOf.TryGetValue(word ?? string.Empty, out var rows)
             ? rows.Select(r => _languages[r]).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
@@ -106,7 +106,7 @@ internal sealed class PhoneticGraph
 
     /// <summary>
     /// The pronunciations a word is scored with: every reading the data has; for a word the
-    /// data lacks, the fallback transcription — so distance, proposals and coordinates are
+    /// data lacks, the fallback transcription, so distance, proposals and coordinates are
     /// total, and all three use the same pronunciations.
     /// </summary>
     private IReadOnlyList<Phoneme[]> PronunciationsOf(string word)
@@ -116,7 +116,7 @@ internal sealed class PhoneticGraph
 
     /// <summary>
     /// Phonetic distance (0 = same sound, 1 = far). A spelling with several readings is as
-    /// close as its closest reading — the journey engages whichever pronunciation fits.
+    /// close as its closest reading: the journey engages whichever pronunciation fits.
     /// </summary>
     public float Distance(string a, string b)
     {
@@ -233,7 +233,7 @@ internal sealed class PhoneticGraph
     /// <summary>The readings nearest to this coordinate (straight-line distance).</summary>
     private List<int> NearestInCoordinates(float[] coordinate, int count, IReadOnlySet<int> likely)
     {
-        // The farthest kept comes out first; equally far, the later reading — so the readings kept
+        // The farthest kept comes out first; equally far, the later reading, so the readings kept
         // are the nearest, the earlier of equally near ones, whatever order they are met in.
         var nearest = new PriorityQueue<int, (float Distance, int Row)>(count + 1, Farthest);
         var bound = (Distance: float.PositiveInfinity, Row: int.MaxValue); // once full: the farthest kept

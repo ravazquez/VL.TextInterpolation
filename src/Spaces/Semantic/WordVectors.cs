@@ -4,11 +4,11 @@ using System.Runtime.InteropServices;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// A store of word embeddings with cosine distance and nearest-neighbor lookup — the data behind
+/// A store of word embeddings with cosine distance and nearest-neighbor lookup: the data behind
 /// <see cref="Semantic"/> (docs/DESIGN.md §11, §13). Vectors
 /// are normalized on insert (so cosine = dot product). Nearest search is exact but **SIMD-vectorized
 /// and parallelized**, which keeps it fast over the full (millions-of-words) vocabulary without
-/// trimming — lerp planning is one-time, so a few-ms-to-second scan is fine. (A graph ANN index is
+/// trimming: lerp planning is one-time, so a few-ms-to-second scan is fine. (A graph ANN index is
 /// a future option only if per-frame or tens-of-millions-scale queries are needed.)
 /// </summary>
 internal sealed class WordVectors
@@ -26,7 +26,7 @@ internal sealed class WordVectors
     /// <summary>All stored words.</summary>
     public IReadOnlyList<string> Words => _words;
 
-    /// <summary>Vector dimensionality (-1 if empty). Internal — used by the index.</summary>
+    /// <summary>Vector dimensionality (-1 if empty). Internal: used by the index.</summary>
     internal int Dim => _dim;
 
     /// <summary>Normalized vector at a row index (parallel to <see cref="Words"/>).</summary>
@@ -39,7 +39,7 @@ internal sealed class WordVectors
     internal string WordAt(int row) => _words[row];
 
     /// <summary>
-    /// The languages this spelling has readings in — always the full set, never collapsed
+    /// The languages this spelling has readings in: always the full set, never collapsed
     /// or substituted (a spelling shared by Spanish and English reports both). Empty when
     /// the word is not stored. Language is a property of a READING; a spelling simply has
     /// as many languages as it has readings.
@@ -55,8 +55,8 @@ internal sealed class WordVectors
     internal string LanguageAt(int row) => _langs[row];
 
     /// <summary>
-    /// The point a reading shares with its translations — named by the English word they all
-    /// translate (Spanish perro and French chien carry "dog"; English dog carries itself) — or
+    /// The point a reading shares with its translations, named by the English word they all
+    /// translate (Spanish perro and French chien carry "dog"; English dog carries itself), or
     /// empty when the data knows no translation for it.
     /// </summary>
     internal string PointAt(int row) => _points[row];
@@ -64,7 +64,7 @@ internal sealed class WordVectors
     /// <summary>
     /// Adds a word, its language, and its vector (stored normalized). A word is a
     /// (spelling, language) pair: the same spelling in several languages keeps EVERY
-    /// reading — languages combine symmetrically, load order means nothing. Re-adding the
+    /// reading; languages combine symmetrically, load order means nothing. Re-adding the
     /// same (spelling, language) replaces that reading's vector. Every reading has a language;
     /// no-op for an empty word, a zero vector or a dimension mismatch. The optional
     /// <paramref name="point"/> is the point the reading shares with its translations (see <see cref="PointAt"/>).
@@ -72,7 +72,7 @@ internal sealed class WordVectors
     public void Add(string word, string language, float[] vector, string? point = null)
     {
         if (string.IsNullOrWhiteSpace(language))
-            throw new ArgumentException($"'{word}' has no language — every reading names its language.", nameof(language));
+            throw new ArgumentException($"'{word}' has no language; every reading names its language.", nameof(language));
         if (string.IsNullOrEmpty(word) || vector is null || vector.Length == 0) return;
         var unit = Normalize(vector);
         if (unit is null) return;
@@ -109,16 +109,16 @@ internal sealed class WordVectors
     public bool Contains(string word) => _index.ContainsKey(word);
 
     /// <summary>
-    /// Cosine distance: 0 = identical direction, 0.5 ≈ unrelated, 1 = opposite — and 0 for
+    /// Cosine distance: 0 = identical direction, 0.5 ≈ unrelated, 1 = opposite, and 0 for
     /// translations of one another (perro, chien and dog share one point). Returns 1 if either
-    /// word has no vector (a space is unavailable for words it lacks data on — docs/DESIGN.md §11).
+    /// word has no vector (a space is unavailable for words it lacks data on; docs/DESIGN.md §11).
     /// </summary>
     public float Distance(string a, string b)
     {
         if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return 0f;
         if (!_index.TryGetValue(a, out var rowsA) || !_index.TryGetValue(b, out var rowsB)) return 1f;
 
-        // Homographs: the closest pair of readings decides — the journey engages whichever
+        // Homographs: the closest pair of readings decides; the journey engages whichever
         // reading fits, by pure proximity.
         float best = float.NegativeInfinity;
         foreach (int ia in rowsA)

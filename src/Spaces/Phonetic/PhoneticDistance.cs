@@ -5,7 +5,7 @@ namespace VL.TextInterpolation.Spaces;
 /// <summary>
 /// The phonetic distance between two IPA transcriptions: an edit distance over their phonemes
 /// (<see cref="Phonemes"/>) in which replacing one sound with another costs what their
-/// articulatory difference says — a consonant by place, manner and voicing, a vowel by height,
+/// articulatory difference says: a consonant by place, manner and voicing, a vowel by height,
 /// backness, rounding, nasality and length. 0 = identical, 1 = nothing in common. This is the
 /// sound space's authority on distance; walks, proposals and the gradient's advancing chain use
 /// it, and the coordinates are scaled to agree with it (<see cref="PhoneticCoordinate"/>).
@@ -58,7 +58,7 @@ internal static class PhoneticDistance
     private static float ConsonantCost(Phoneme a, Phoneme b)
     {
         // The same sound with a different secondary articulation or length (s vs sʲ, t vs tː): a
-        // real but small difference — palatalization is how Russian minimal pairs work.
+        // real but small difference. Palatalization is how Russian minimal pairs work.
         if (a.Base == b.Base && a.Consonant!.Manner == b.Consonant!.Manner) return 0.1f;
 
         var f1 = a.Consonant!;

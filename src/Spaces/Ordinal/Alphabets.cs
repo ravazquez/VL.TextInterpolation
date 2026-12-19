@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Spaces;
 /// The alphabets behind <see cref="Ordinal.Alphabet"/>, one per supported language: the
 /// language's own letters in alphabetical order. Latin-script languages have the 26 Latin
 /// letters plus every letter the language writes with a mark, each placed right after the
-/// letter it marks (ñ after n, ä after a, é after e) — so a marked letter is one step from its
+/// letter it marks (ñ after n, ä after a, é after e), so a marked letter is one step from its
 /// base. Russian has its 33 letters. Every supported language has one; none is a default.
 /// </summary>
 internal static class Alphabets

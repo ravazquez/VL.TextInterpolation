@@ -8,6 +8,6 @@ namespace VL.TextInterpolation.Spaces;
 /// </summary>
 public interface ILanguageAware
 {
-    /// <summary>ISO codes of every language the element has a reading in — the full set; empty when the element is not in the loaded data.</summary>
+    /// <summary>ISO codes of every language the element has a reading in: the full set; empty when the element is not in the loaded data.</summary>
     IReadOnlyList<string> LanguagesOf(string element);
 }

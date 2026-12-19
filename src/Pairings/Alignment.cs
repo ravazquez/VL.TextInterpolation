@@ -3,7 +3,7 @@ namespace VL.TextInterpolation.Pairings;
 /// <summary>
 /// The ordered alignment every built-in pairing runs on (a Needleman–Wunsch alignment): units
 /// keep their order; each source unit either pairs with a target unit or is left unpaired (it
-/// disappears), each target unit likewise (it appears) — whichever costs least in total.
+/// disappears), each target unit likewise (it appears), whichever costs least in total.
 /// </summary>
 internal static class Alignment
 {

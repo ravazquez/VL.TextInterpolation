@@ -1,7 +1,7 @@
 namespace VL.TextInterpolation.Affinities;
 
 /// <summary>
-/// Language: prefers words of certain languages (docs/DESIGN.md §4) — the "scenic tour through
+/// Language: prefers words of certain languages (docs/DESIGN.md §4). The "scenic tour through
 /// cousin languages" is this affinity, not a mode. <see cref="Languages"/> are the languages it
 /// prefers: a word with a reading in one of them costs nothing, any other word costs 1. A word's
 /// languages come from the language-aware spaces in the mix (Phonetic, Semantic); with none in

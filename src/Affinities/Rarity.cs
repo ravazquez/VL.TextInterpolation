@@ -4,12 +4,12 @@ using VLPath = VL.Lib.IO.Path;
 namespace VL.TextInterpolation.Affinities;
 
 /// <summary>
-/// Rarity: prefers words of a certain rarity — the register dial (docs/DESIGN.md §4).
+/// Rarity: prefers words of a certain rarity, the register dial (docs/DESIGN.md §4).
 /// <see cref="Value"/> is the rarity it likes best: 0 = everyday words, 1 = the rarest. A word's
 /// rarity comes from its language's rarity pack (most common word first), log-scaled by rank so
 /// it spreads usefully across a Zipf distribution: 0 = the most common word, 1 = the rarest; a
 /// word in no loaded pack counts as rarest. The penalty is how far a word's rarity is from the
-/// Value. Packs — one per language — combine symmetrically: a spelling ranked in several
+/// Value. Packs (one per language) combine symmetrically: a spelling ranked in several
 /// languages is judged by whichever of its rarities fits best, so load order never matters.
 /// </summary>
 public sealed class Rarity : IAffinity
@@ -35,7 +35,7 @@ public sealed class Rarity : IAffinity
     }
 
     /// <summary>
-    /// THE one Load: one or more rarity packs (one per language — e.g. <c>en.txt</c>,
+    /// THE one Load: one or more rarity packs (one per language, e.g. <c>en.txt</c>,
     /// <c>es.txt</c>, built by PackBuilder; see docs/DATA.md) combined symmetrically into one
     /// affinity. A folder stands for every pack in it. The optional <paramref name="languages"/>
     /// selection narrows what was loaded; empty = all. A language loaded twice is refused.
@@ -62,7 +62,7 @@ public sealed class Rarity : IAffinity
             {
                 if (allowed is not null && !allowed.Contains(language)) continue;
                 if (packOf.TryGetValue(language, out var first) && first != pack)
-                    throw new InvalidDataException($"'{language}' is ranked in more than one of the loaded rarity packs — load each language once.");
+                    throw new InvalidDataException($"'{language}' is ranked in more than one of the loaded rarity packs; load each language once.");
                 packOf[language] = pack;
                 if (!wordsByLanguage.TryGetValue(language, out var words))
                     wordsByLanguage[language] = words = new List<string>();

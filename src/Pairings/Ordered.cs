@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Pairings;
 
 /// <summary>
 /// Ordered pairing, the default (docs/DESIGN.md §7): units pair in order, each with the unit in
-/// its place — "cold dark night" → "warm bright day" pairs cold→warm, dark→bright, night→day —
+/// its place ("cold dark night" → "warm bright day" pairs cold→warm, dark→bright, night→day),
 /// except where lining up units both texts share keeps them still: "the cat sat" → "cat sat
 /// down" keeps cat and sat, "the" disappears and "down" appears (one shared unit alone does not
 /// shift its neighbors). When the counts differ, the extra units appear or disappear where the

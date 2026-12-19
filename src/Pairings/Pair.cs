@@ -2,7 +2,7 @@ namespace VL.TextInterpolation.Pairings;
 
 /// <summary>
 /// One pair of a pairing (docs/DESIGN.md §7): a source unit and the target unit it journeys to,
-/// either of which may be absent — so traveling, appearing and disappearing are one shape, not
+/// either of which may be absent, so traveling, appearing and disappearing are one shape, not
 /// three special cases. A pair with both travels; an appearing unit has no source; a
 /// disappearing unit has no target. Positions are the unit's index in its own sequence (-1 when
 /// absent). The units are just strings: elements (words or characters), and the lines and blocks

@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// An inverted-file (IVF) approximate nearest-neighbor index over a <see cref="WordVectors"/>
-/// store (docs/DESIGN.md §13). Built once — the "preprocess the vocabulary" step — by clustering
+/// store (docs/DESIGN.md §13). Built once (the "preprocess the vocabulary" step) by clustering
 /// the vectors; a query then scans only the few nearest clusters, so a nearest lookup is
 /// milliseconds even over millions of words, keeping interactive (per-text-change) lerp planning
 /// near real-time while preserving the full vocabulary. Approximate (recall tuned by cluster count
@@ -20,7 +20,7 @@ internal sealed class IvfIndex
     /// <summary>Builds the index (clusters the store's vectors).</summary>
     /// <param name="store">The vector store to index.</param>
     /// <param name="clusters">Number of clusters (default ≈ √N).</param>
-    /// <param name="probes">Clusters scanned per query — higher = better recall, slower (default 16).</param>
+    /// <param name="probes">Clusters scanned per query: higher = better recall, slower (default 16).</param>
     /// <param name="iterations">Clustering refinement passes (default 2).</param>
     /// <param name="seed">RNG seed for centroid initialization (deterministic).</param>
     public IvfIndex(WordVectors store, int? clusters = null, int probes = 16, int iterations = 2, int seed = 1)
@@ -71,7 +71,7 @@ internal sealed class IvfIndex
         if (queryRows is null || _centroids.Length == 0) return Array.Empty<Neighbor>();
 
         // A homograph queries with ALL its readings; each candidate SPELLING keeps its best
-        // score over all its readings — so a homograph is never proposed twice.
+        // score over all its readings, so a homograph is never proposed twice.
         var best = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
         int k = _centroids.Length;
         foreach (int queryRow in queryRows)

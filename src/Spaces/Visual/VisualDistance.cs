@@ -4,7 +4,7 @@ using System.Text;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// How alike two characters LOOK — the letter-level rule behind <see cref="Visual"/>, for every
+/// How alike two characters LOOK: the letter-level rule behind <see cref="Visual"/>, for every
 /// supported language. Three layers, case-insensitive and symmetric (0 = look identical … 1 =
 /// unrelated shapes):
 /// <list type="bullet">
@@ -47,7 +47,7 @@ internal static class VisualDistance
     }
 
     // é → e, ñ → n, ё → е, й → и: the letter without its marks (letters that are not a base plus
-    // marks — ß, æ, œ — stay themselves).
+    // marks, such as ß, æ and œ, stay themselves).
     private static char BaseLetter(char c)
     {
         var decomposed = c.ToString().Normalize(NormalizationForm.FormD);

@@ -4,34 +4,34 @@ using System.IO.Compression;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Reads the downloaded semantic source — ConceptNet Numberbatch embeddings (CC BY-SA 4.0) —
+/// Reads the downloaded semantic source, ConceptNet Numberbatch embeddings (CC BY-SA 4.0),
 /// into <see cref="WordVectors"/>; build time only: PackBuilder curates it into
 /// <see cref="SemanticPack"/>s, the only semantic files the runtime reads.
 /// It reads the multilingual file, whose keys carry their language (<c>/c/en/cat</c>); a key without
-/// a language (the per-language releases' bare terms) is refused — every reading names its language. Words keep their language code, and languages combine SYMMETRICALLY: a
+/// a language (the per-language releases' bare terms) is refused: every reading names its language. Words keep their language code, and languages combine SYMMETRICALLY: a
 /// spelling that exists in several languages (en <i>gift</i> vs de <i>Gift</i>) keeps every
-/// reading — no priority, no owner, load order means nothing. The journey engages whichever
+/// reading: no priority, no owner, load order means nothing. The journey engages whichever
 /// reading fits, by proximity.
 /// Prefer building a pack once with the PackBuilder tool over loading raw text at runtime
 /// (docs/DESIGN.md §11, §13).
 /// </summary>
 internal static class SemanticSources
 {
-    /// <summary>Loads embeddings from a Numberbatch text file — plain, or gzip-compressed as published (.gz).</summary>
+    /// <summary>Loads embeddings from a Numberbatch text file, plain or gzip-compressed as published (.gz).</summary>
     /// <param name="path">Path to the Numberbatch .txt or .txt.gz file.</param>
     /// <param name="languages">Languages to keep (an unordered selection). Null = all languages.</param>
     /// <param name="maxWords">If given, stop after loading this many words (a simple top-of-file subset).</param>
     /// <param name="wordsByLanguage">
     /// Optional per-language vocabularies: a word is kept only if its language's set contains it.
     /// A language with no entry keeps everything. This is
-    /// where vocabulary curation lives — the frequency cut and lemma filtering are applied by
+    /// where vocabulary curation lives: the frequency cut and lemma filtering are applied by
     /// building these sets (see the PackBuilder tool), keeping word quality a DATA decision rather
     /// than engine code.
     /// </param>
-    /// <param name="singleWordsOnly">Drop ConceptNet's multi-word concept nodes and named entities (e.g. <c>pet_animal</c>) — keep only single all-letter words. Default true.</param>
+    /// <param name="singleWordsOnly">Drop ConceptNet's multi-word concept nodes and named entities (e.g. <c>pet_animal</c>); keep only single all-letter words. Default true.</param>
     /// <param name="excludeByLanguage">
     /// Optional per-language blocklists (the curation veto: junk tokens, slurs): a word is dropped
-    /// only from the language whose list names it — vetoing English "sotto" leaves Italian
+    /// only from the language whose list names it; vetoing English "sotto" leaves Italian
     /// "sotto" alone. The mirror of <paramref name="wordsByLanguage"/>.
     /// </param>
     public static WordVectors ReadNumberbatch(
@@ -70,7 +70,7 @@ internal static class SemanticSources
         {
             if (line.Length == 0) continue;
 
-            // Decide on the KEY alone before splitting the ~300 numbers that follow it — the
+            // Decide on the KEY alone before splitting the ~300 numbers that follow it: the
             // full multilingual archive is ~9M lines, most of them unwanted languages.
             int space = line.IndexOf(' ');
             if (space <= 0) continue;
@@ -126,7 +126,7 @@ internal static class SemanticSources
         return vectors;
     }
 
-    // A usable lerp step: a single all-letter word — no underscores (compounds), digits, or
+    // A usable lerp step: a single all-letter word, no underscores (compounds), digits, or
     // punctuation. char.IsLetter keeps accented/non-Latin letters, so it stays multilingual.
     private static bool IsSingleWord(string word)
     {
@@ -139,7 +139,7 @@ internal static class SemanticSources
     private static void ParseKey(string key, out string lang, out string word)
     {
         // "/c/<lang>/<term>" (multilingual), optionally "/c/<lang>/<term>/<pos>" (POS-tagged
-        // ConceptNet exports — the trailing sense segment is dropped, keeping the term). Anything
+        // ConceptNet exports; the trailing sense segment is dropped, keeping the term). Anything
         // else has no language and is refused.
         if (key.StartsWith("/c/", StringComparison.Ordinal))
         {
@@ -156,6 +156,6 @@ internal static class SemanticSources
         }
 
         throw new InvalidDataException(
-            $"'{key}' carries no language — read the multilingual Numberbatch file, whose keys are /c/<language>/<term> (docs/DATA.md).");
+            $"'{key}' carries no language; read the multilingual Numberbatch file, whose keys are /c/<language>/<term> (docs/DATA.md).");
     }
 }

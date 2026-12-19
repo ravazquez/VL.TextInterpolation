@@ -5,7 +5,7 @@ using VL.TextInterpolation.Spaces;
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
-/// Travels between real elements — words or characters — through one or more spaces
+/// Travels between real elements (words or characters) through one or more spaces
 /// (docs/DESIGN.md §3). The navigator owns the step-vs-progress balance; spaces only supply
 /// distances/proposals (and, when they have them, coordinates), affinities only choose among
 /// candidates. Two <see cref="TravelMode"/>s, each
@@ -41,7 +41,7 @@ public sealed class Navigator
     /// <param name="spaces">The spaces, each with its settings.</param>
     /// <param name="avoid">
     /// Words a journey never passes on the way, in any space or mix, line or walk: the profane
-    /// ones, for instance (<see cref="Profanity"/>) — merci → mercredi may pass mer, never merde. A
+    /// ones, for instance (<see cref="Profanity"/>); merci → mercredi may pass mer, never merde. A
     /// journey may still start or end on one. Empty: nothing is avoided.
     /// </param>
     public Navigator(IReadOnlyList<SpaceOptions> spaces, Profanity? avoid = null)
@@ -138,7 +138,7 @@ public sealed class Navigator
     /// <summary>
     /// Travels a whole route, concatenating each leg's path (anchors are not duplicated
     /// at the joins). Elements already on the journey are excluded from later legs'
-    /// in-between picks — a route never revisits itself (its own anchors excepted).
+    /// in-between picks: a route never revisits itself (its own anchors excepted).
     /// Returns the ordered list of elements the journey passes through.
     /// </summary>
     public IReadOnlyList<string> Travel(Route route)
@@ -182,7 +182,7 @@ public sealed class Navigator
             {
                 // A spelling shared by several languages has one coordinate per reading. No
                 // reading is privileged: the line runs between the pair of readings that fit
-                // each other best (closest) — the same rule as the mixed Distance.
+                // each other best (closest), the same rule as the mixed Distance.
                 var (vFrom, vTo) = ClosestReadings(fromReadings, toReadings);
                 return GradientLeg(from, destination, vFrom, vTo, exclude);
             }
@@ -232,7 +232,7 @@ public sealed class Navigator
                         continue;
 
                     // No two elements of a journey closer than a space's MinGap: not one it has
-                    // passed, nor where it is going — whatever their language (pacifist …
+                    // passed, nor where it is going, whatever their language (pacifist …
                     // pacifista; caballo → horse).
                     if (!arrives && (nearTheGoal || PassedTooClose(node, candidate)))
                         continue;
@@ -248,7 +248,7 @@ public sealed class Navigator
                     var (d, scaled, tooClose) = Measure(node.Head, candidate);
 
                     // A step smaller than some space's MinGap (a near-duplicate in meaning: cat →
-                    // cats) is no step, so each waypoint is distinct — unless the candidate is the
+                    // cats) is no step, so each waypoint is distinct, unless the candidate is the
                     // goal itself. A step that does not move at all (homophones: rain → reign) is never one.
                     if ((tooClose || d <= 0f) && !arrives)
                         continue;
@@ -256,8 +256,8 @@ public sealed class Navigator
                     steps.Add((candidate, arrives, remaining, scaled, penalty, arrives ? 0f : WalkPreference(node.Head, candidate)));
                 }
 
-                // Affinities choose among the steps on offer — each pays only what it costs beyond the
-                // best of them — so a preference never makes taking a step itself dearer (it would cut
+                // Affinities choose among the steps on offer: each pays only what it costs beyond the
+                // best of them, so a preference never makes taking a step itself dearer (it would cut
                 // the journey short: a walk preferring everyday words leapt instead of stepping).
                 // The walk's own preferences (Surprise, Variation) make a step dearer in proportion
                 // to its size, beyond the best step on offer: a fixed amount would weigh on every
@@ -275,7 +275,7 @@ public sealed class Navigator
                     float g = node.G + scaled * scaled * (1f + dearer) + (penalty - bestPenalty);
 
                     // Reaching the goal's point is arriving: at the goal's own word, not at a
-                    // translation of it (lleno for cheio is at distance 0 — the journey ends on cheio).
+                    // translation of it (lleno for cheio is at distance 0; the journey ends on cheio).
                     var next = new Node(node, arrives && goal.Target is { } goalWordItself ? goalWordItself : candidate, g, remaining);
 
                     if (arrives)
@@ -290,7 +290,7 @@ public sealed class Navigator
                         continue;
                     }
 
-                    // Can't beat the best arrival we already have — prune (cost only grows).
+                    // Can't beat the best arrival we already have: prune (cost only grows).
                     if (bestArrival is not null && g >= bestArrival.G)
                         continue;
 
@@ -358,7 +358,7 @@ public sealed class Navigator
     private bool Avoided(string word)
         => _avoid is not null && _avoid.Holds(word) && _avoid.IsProfane(word, LanguagesOf(word));
 
-    // Whether two elements are closer than some space's MinGap — a word and its translation
+    // Whether two elements are closer than some space's MinGap, like a word and its translation
     // (perro, dog), whatever their languages. Only spaces with a MinGap can say so.
     private bool TooClose(string a, string b)
     {
@@ -506,13 +506,13 @@ public sealed class Navigator
 
     /// <summary>
     /// The advancing chain through the corridor: dynamic programming over the per-place
-    /// candidate stages, at most one word per stage. The journey LEAVES its start freely — the
+    /// candidate stages, at most one word per stage. The journey LEAVES its start freely: the
     /// start anchors the line, it is not a waypoint (requiring the first waypoint to be closer
     /// to the goal than the start would collapse every close pair, e.g. king → queen, into one
     /// jump). From then on every step must ADVANCE: each waypoint sits strictly closer to the
     /// goal (mixed distance) than the one before, which is what kills the in-and-out wobble and
     /// the step-away-and-come-back. Among advancing chains, the most waypoints win (a journey
-    /// covers its span — it is deliberately not a shortest path), and length (+ relative
+    /// covers its span; it is deliberately not a shortest path), and length (+ relative
     /// affinities) breaks ties.
     /// </summary>
     private IReadOnlyList<string> SmoothestChain(string from, string to, IReadOnlyList<List<(string Word, float Affinity)>> stages)
@@ -522,7 +522,7 @@ public sealed class Navigator
 
         const float Tolerance = 1e-4f;
 
-        // Distance-to-goal per candidate (the advance gate) — computed once.
+        // Distance-to-goal per candidate (the advance gate), computed once.
         var remaining = new float[stages.Count][];
         for (int s = 0; s < stages.Count; s++)
         {
@@ -549,7 +549,7 @@ public sealed class Navigator
             {
                 var (word, affinity) = stage[c];
 
-                // Enter directly from the start — leaving the start is free...
+                // Enter directly from the start: leaving the start is free...
                 var (dFrom, _, startTooClose) = Measure(from, word);
                 bool canStart = !startTooClose;
                 float best = canStart ? dFrom + affinity : float.PositiveInfinity;
@@ -564,7 +564,7 @@ public sealed class Navigator
                         if (float.IsPositiveInfinity(pCost[pc])) continue;
                         if (remaining[s][c] >= remaining[ps][pc]) continue; // no ground given back
                         var (d, _, tooClose) = Measure(stages[ps][pc].Word, word);
-                        if (tooClose) continue; // closer than the MinGap — not a distinct waypoint
+                        if (tooClose) continue; // closer than the MinGap: not a distinct waypoint
                         float total = pCost[pc] + d + affinity;
                         int totalCount = count[ps][pc] + 1;
                         if (totalCount > bestCount ||
@@ -652,7 +652,7 @@ public sealed class Navigator
         return candidates;
     }
 
-    // A partial path being explored: where it is, the chain it came by (parent links —
+    // A partial path being explored: where it is, the chain it came by (parent links;
     // prefixes are shared, never copied), the step cost so far (G), and how far it still is
     // from the goal (Remaining = the search heuristic).
     private sealed record Node(
@@ -663,7 +663,7 @@ public sealed class Navigator
 
     /// <summary>
     /// An element's languages: the union over every language-aware space in the mix (Phonetic,
-    /// Semantic), in ordinal order — which space is listed first never matters. Empty when no
+    /// Semantic), in ordinal order: which space is listed first never matters. Empty when no
     /// space in the mix knows the element, or none is language-aware.
     /// </summary>
     public IReadOnlyList<string> LanguagesOf(string element)

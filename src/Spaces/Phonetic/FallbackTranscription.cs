@@ -2,9 +2,9 @@ namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// Last-resort transcription for words the loaded pronunciation data doesn't cover: a small
-/// table of verified transcriptions for high-frequency words, then letter-to-sound rules —
-/// Latin letters with Spanish-style values (a transparent orthography: c/z → θ, j → x, …) and
-/// Cyrillic letters with Russian values (е/ё/ю/я iotated or palatalizing, ь → ʲ). Approximate
+/// table of verified transcriptions for high-frequency words, then letter-to-sound rules. These give
+/// Latin letters Spanish-style values (a transparent orthography: c/z → θ, j → x, …) and
+/// Cyrillic letters Russian values (е/ё/ю/я iotated or palatalizing, ь → ʲ). Approximate
 /// for every language; real quality comes from DATA (docs/DATA.md). This only keeps distance
 /// and coordinates total for words outside the loaded files.
 /// </summary>
@@ -20,8 +20,8 @@ internal static class FallbackTranscription
         return s_verified.TryGetValue(word, out var ipa) ? ipa : LetterToSound(word);
     }
 
-    // Grapheme-to-phoneme approximation: each letter ≈ one sound — exact for no language,
-    // serviceable for all — the honest floor under the data.
+    // Grapheme-to-phoneme approximation: each letter ≈ one sound, exact for no language,
+    // serviceable for all, the honest floor under the data.
     private static string LetterToSound(string word)
     {
         var result = new System.Text.StringBuilder();
@@ -174,7 +174,7 @@ internal static class FallbackTranscription
     }
 
     // Verified transcriptions for high-frequency words where the letter-to-sound rules are
-    // furthest off. Consulted only when the loaded data has no entry — data always wins.
+    // furthest off. Consulted only when the loaded data has no entry: data always wins.
     private static readonly Dictionary<string, string> s_verified = new(StringComparer.OrdinalIgnoreCase)
     {
         // Nature

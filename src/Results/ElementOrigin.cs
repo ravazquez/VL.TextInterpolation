@@ -8,7 +8,7 @@ public enum ElementOrigin
     /// <summary>The target element: it has arrived, or it is appearing.</summary>
     Target,
     /// <summary>
-    /// An element the journey passes through on the way — cot and cog between cat and dog — like
+    /// An element the journey passes through on the way (cot and cog between cat and dog), like
     /// the in-between drawings ("tweens") between two key frames of an animation.
     /// </summary>
     Tween,

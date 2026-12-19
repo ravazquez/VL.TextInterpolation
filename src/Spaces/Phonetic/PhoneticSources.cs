@@ -1,7 +1,7 @@
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Reads the downloaded pronunciation sources (docs/DATA.md) — build time only: PackBuilder
+/// Reads the downloaded pronunciation sources (docs/DATA.md), at build time only: PackBuilder
 /// curates them into <see cref="PhoneticPack"/>s, the only phonetic files the runtime reads.
 /// Each reader is named after the format it reads (ipa-dict, WikiPron), and every source is
 /// cleaned the same way, so the same sound is written the same way in every language.
@@ -9,7 +9,7 @@ namespace VL.TextInterpolation.Spaces;
 internal static class PhoneticSources
 {
     /// <summary>
-    /// Raw open-dict-data/ipa-dict format: <c>word&lt;TAB&gt;/ipa/, /ipa2/</c> — every
+    /// Raw open-dict-data/ipa-dict format: <c>word&lt;TAB&gt;/ipa/, /ipa2/</c>, every
     /// pronunciation of each line, in the order listed, cleaned like every source (PackBuilder only).
     /// </summary>
     public static IEnumerable<(string Word, string Ipa)> ReadIpaDict(string path)
@@ -30,7 +30,7 @@ internal static class PhoneticSources
     }
 
     /// <summary>
-    /// Raw WikiPron scrape format: <c>word&lt;TAB&gt;p h o n e s</c>, one line per pronunciation —
+    /// Raw WikiPron scrape format: <c>word&lt;TAB&gt;p h o n e s</c>, one line per pronunciation;
     /// phones joined, cleaned like every source (PackBuilder only).
     /// </summary>
     public static IEnumerable<(string Word, string Ipa)> ReadWikiPron(string path)
@@ -47,7 +47,7 @@ internal static class PhoneticSources
     }
 
     // One cleaning for every source, so the same sound is written the same way in every
-    // language: tie bars dropped (ipa-dict writes German /t͡s/, WikiPron Russian /ts/ — the
+    // language: tie bars dropped (ipa-dict writes German /t͡s/, WikiPron Russian /ts/; the
     // tokenizer reads both as the affricate ts), optionality parentheses dropped.
     private static string Clean(string ipa)
         => ipa.Replace("͡", "").Replace("͜", "")   // tie bars

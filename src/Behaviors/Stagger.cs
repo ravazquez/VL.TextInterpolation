@@ -1,7 +1,7 @@
 namespace VL.TextInterpolation.Behaviors;
 
 /// <summary>
-/// Elements start in sequence and overlap — a cascading reveal. <paramref name="Amount"/> 0 = all
+/// Elements start in sequence and overlap: a cascading reveal. <paramref name="Amount"/> 0 = all
 /// move together, → 1 = fully sequential. Each element still gets the full journey, compressed
 /// into its own window.
 /// </summary>

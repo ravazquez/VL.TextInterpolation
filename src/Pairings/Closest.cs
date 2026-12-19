@@ -4,7 +4,7 @@ namespace VL.TextInterpolation.Pairings;
 
 /// <summary>
 /// Closest pairing (docs/DESIGN.md §7): units pair in order, each with the closest unit by the
-/// navigator's distance — and a unit appears or disappears when that lines the others up
+/// navigator's distance, and a unit appears or disappears when that lines the others up
 /// closer. By spelling, "cold dark night" → "warm bright day" pairs dark→warm and night→bright,
 /// so "cold" disappears and "day" appears. Siblings: <see cref="Ordered"/>, <see cref="Positional"/>.
 /// </summary>

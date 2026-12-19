@@ -1,7 +1,7 @@
 namespace VL.TextInterpolation.Behaviors;
 
 /// <summary>
-/// Elements resolve strictly one after another, left to right — like typing. Element i completes
+/// Elements resolve strictly one after another, left to right, like typing. Element i completes
 /// its whole journey inside the i-th slice of the global progress.
 /// </summary>
 public sealed record Typewriter : IBehavior

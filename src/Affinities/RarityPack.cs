@@ -1,7 +1,7 @@
 namespace VL.TextInterpolation.Affinities;
 
 /// <summary>
-/// Reads and writes rarity packs — the built, per-language word rankings the
+/// Reads and writes rarity packs, the built, per-language word rankings the
 /// <see cref="Rarity"/> affinity loads (docs/DATA.md): text, one word per line, most common
 /// first, <c>word&lt;TAB&gt;language</c>. Every line carries its language, so a pack declares what it
 /// contains. PackBuilder writes them from the downloaded frequency lists; the sibling of the
@@ -21,7 +21,7 @@ internal static class RarityPack
             var parts = line.Split('\t');
             if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0)
                 throw new InvalidDataException(
-                    $"{path}:{lineNumber}: not a rarity pack (expected word<TAB>language, most common first) — " +
+                    $"{path}:{lineNumber}: not a rarity pack (expected word<TAB>language, most common first); " +
                     "build it with PackBuilder (docs/DATA.md).");
 
             yield return (parts[0], parts[1]);

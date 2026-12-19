@@ -1,7 +1,7 @@
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Reads and writes phonetic packs — the built, per-language pronunciation data the
+/// Reads and writes phonetic packs, the built, per-language pronunciation data the
 /// <see cref="Phonetic"/> space loads (docs/DATA.md): text, one reading per line,
 /// <c>word&lt;TAB&gt;/ipa/&lt;TAB&gt;language</c>. Every line carries its language, so a pack declares
 /// what it contains (nothing is inferred from file names). PackBuilder writes them from the
@@ -21,7 +21,7 @@ internal static class PhoneticPack
             var parts = line.Split('\t');
             if (parts.Length != 3 || parts[0].Length == 0 || parts[2].Length == 0)
                 throw new InvalidDataException(
-                    $"{path}:{lineNumber}: not a phonetic pack (expected word<TAB>/ipa/<TAB>language) — " +
+                    $"{path}:{lineNumber}: not a phonetic pack (expected word<TAB>/ipa/<TAB>language); " +
                     "build it with PackBuilder (docs/DATA.md).");
 
             var ipa = parts[1].Trim().Trim('/');

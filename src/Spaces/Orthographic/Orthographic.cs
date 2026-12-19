@@ -1,9 +1,9 @@
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Orthographic: closeness by spelling — the orthographic (edit) distance, where replacing any
+/// Orthographic: closeness by spelling, the orthographic (edit) distance, where replacing any
 /// letter with any other costs the same (docs/DESIGN.md §2). Steps through words a few letters
-/// apart (cat → cot → cog → dog). Backed by a vocabulary — typically a semantic pack's words.
+/// apart (cat → cot → cog → dog). Backed by a vocabulary, typically a semantic pack's words.
 /// Siblings: <see cref="Visual"/> (look), <see cref="Phonetic"/> (sound), <see cref="Semantic"/> (meaning).
 /// </summary>
 public sealed class Orthographic : ISpace

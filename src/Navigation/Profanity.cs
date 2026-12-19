@@ -6,12 +6,12 @@ namespace VL.TextInterpolation.Navigation;
 /// <summary>
 /// Profanity: each language's vulgar words and slurs (docs/DATA.md), for a navigator to avoid
 /// (<see cref="Navigator"/>'s Avoid): a journey never passes one on the way, though it may start
-/// or end on one. PackBuilder takes them from Wiktionary — a word whose main sense, or every
+/// or end on one. PackBuilder takes them from Wiktionary: a word whose main sense, or every
 /// sense, is tagged vulgar, offensive or a slur (merde, cazzo, follar; not cock or bitch, whose
 /// main senses are a bird and a dog). A word is profane in its own language only, as the mix
 /// knows its languages: French con is, Spanish con ("with") is not. With no language-aware space
-/// in the mix (spelling, look), a word profane in any loaded language is avoided. Packs — one per
-/// language — combine symmetrically.
+/// in the mix (spelling, look), a word profane in any loaded language is avoided. Packs (one per
+/// language) combine symmetrically.
 /// </summary>
 public sealed class Profanity
 {
@@ -20,7 +20,7 @@ public sealed class Profanity
     private Profanity(Dictionary<string, HashSet<string>> languagesOf) => _languagesOf = languagesOf;
 
     /// <summary>
-    /// THE one Load: one or more profanity packs (one per language — e.g. <c>fr.txt</c>,
+    /// THE one Load: one or more profanity packs (one per language, e.g. <c>fr.txt</c>,
     /// <c>es.txt</c>, built by PackBuilder; see docs/DATA.md) combined into one list. A folder stands
     /// for every pack in it. The optional <paramref name="languages"/> selection narrows what was
     /// loaded; empty = all. A language loaded twice is refused.
@@ -46,7 +46,7 @@ public sealed class Profanity
             {
                 if (allowed is not null && !allowed.Contains(language)) continue;
                 if (packOf.TryGetValue(language, out var first) && first != pack)
-                    throw new InvalidDataException($"'{language}' is in more than one of the loaded profanity packs — load each language once.");
+                    throw new InvalidDataException($"'{language}' is in more than one of the loaded profanity packs; load each language once.");
                 packOf[language] = pack;
                 if (!languagesOf.TryGetValue(word, out var profaneIn))
                     languagesOf[word] = profaneIn = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -56,7 +56,7 @@ public sealed class Profanity
         return new Profanity(languagesOf);
     }
 
-    /// <summary>Whether a word is profane in some language — cheap; <see cref="IsProfane"/> says whether in its own.</summary>
+    /// <summary>Whether a word is profane in some language. Cheap; <see cref="IsProfane"/> says whether in its own.</summary>
     internal bool Holds(string word) => _languagesOf.ContainsKey(word ?? string.Empty);
 
     /// <summary>
@@ -74,7 +74,7 @@ public sealed class Profanity
 }
 
 /// <summary>
-/// Reads and writes profanity packs — the built, per-language lists of profane words
+/// Reads and writes profanity packs, the built, per-language lists of profane words
 /// <see cref="Profanity"/> loads (docs/DATA.md): text, one word per line, <c>word&lt;TAB&gt;language</c>.
 /// Every line carries its language, so a pack declares what it contains. PackBuilder writes them
 /// from Wiktionary; the sibling of the rarity packs.
@@ -93,7 +93,7 @@ internal static class ProfanityPack
             var parts = line.Split('\t');
             if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0)
                 throw new InvalidDataException(
-                    $"{path}:{lineNumber}: not a profanity pack (expected word<TAB>language) — build it with PackBuilder (docs/DATA.md).");
+                    $"{path}:{lineNumber}: not a profanity pack (expected word<TAB>language); build it with PackBuilder (docs/DATA.md).");
 
             yield return (parts[0], parts[1]);
         }

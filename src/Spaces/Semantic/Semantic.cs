@@ -5,12 +5,12 @@ using VLPath = VL.Lib.IO.Path;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Semantic: closeness by meaning — semantic similarity via cross-lingual word embeddings
+/// Semantic: closeness by meaning, semantic similarity via cross-lingual word embeddings
 /// (docs/DESIGN.md §2, §6). <see cref="Distance"/> is cosine distance between word vectors and
 /// <see cref="Propose"/> returns the nearest words by meaning. Every language's words are points
 /// in one shared space, so a journey crosses languages freely. A word and its translations are at
 /// distance 0 (perro, chien and dog, from the dictionary's translation tables), and so is the same
-/// word in another form or language (triste and tristeza, silence and silent, plantar and planta) —
+/// word in another form or language (triste and tristeza, silence and silent, plantar and planta),
 /// closer than any MinGap, so a journey never holds two of them. Loaded from
 /// semantic packs (<see cref="Load"/>; ConceptNet Numberbatch, one pack per language). Siblings:
 /// <see cref="Orthographic"/> (spelling), <see cref="Visual"/> (look), <see cref="Phonetic"/> (sound);
@@ -23,7 +23,7 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
     private const int IndexThreshold = 10_000;
 
     // The same word in another form or language: close in meaning while sharing most of its
-    // beginning, accents and case aside — at least 3 first letters and 55% of the longer word,
+    // beginning, accents and case aside, with at least 3 first letters and 55% of the longer word,
     // within 0.35 (triste ~ tristeza 0.13, silence ~ silent, plantar ~ planta 0.19). Measured on
     // journeys people judged: this catches half the repeats they marked, and rarely a word they
     // judged a good step of its own (prisoner after prison).
@@ -53,7 +53,7 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
     }
 
     /// <summary>
-    /// THE one Load: one or more pack files into ONE combined space — one pack per language,
+    /// THE one Load: one or more pack files into ONE combined space, one pack per language,
     /// you reference exactly the languages you want, they combine symmetrically (order means
     /// nothing, shared spellings keep every language's reading). A folder stands for every pack
     /// in it. The optional <paramref name="languages"/> selection narrows the loaded set further;
@@ -73,9 +73,9 @@ public sealed class Semantic : ICoordinateSpace, ILanguageAware
 
     /// <summary>
     /// The same meaning-space restricted to the given languages: a new space whose store
-    /// contains only those languages' words (same vectors, same quality — a selection, not a
+    /// contains only those languages' words (same vectors, same quality: a selection, not a
     /// different vocabulary). Selecting which languages a journey engages with is fundamental:
-    /// an ["en"] selection gives monolingual journeys, ["es","en"] a two-language crossing —
+    /// an ["en"] selection gives monolingual journeys, ["es","en"] a two-language crossing,
     /// from one multilingual pack. Journeys cannot leak into unselected languages, because
     /// their words are simply not in the space. Reached through <see cref="Load"/>'s languages.
     /// </summary>

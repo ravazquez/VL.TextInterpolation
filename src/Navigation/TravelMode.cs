@@ -3,7 +3,7 @@ using VL.TextInterpolation.Spaces;
 namespace VL.TextInterpolation.Navigation;
 
 /// <summary>
-/// How a journey travels when its space counts most in the mix (docs/DESIGN.md §3) — a
+/// How a journey travels when its space counts most in the mix (docs/DESIGN.md §3): a
 /// <see cref="Walk"/> or a <see cref="Gradient"/>, each with the settings only it uses. A space
 /// takes one as its <see cref="SpaceOptions.Mode"/>; left empty, the space travels its own way:
 /// meaning and characters follow the line, sound, spelling and look walk.
@@ -15,7 +15,7 @@ public abstract record TravelMode
 
 /// <summary>
 /// Step from neighbor to neighbor, each step judged by the mixed distance, several paths explored
-/// side by side — sound's own way (jour → sourd → souris → fouillis → fuie → suie → nuit),
+/// side by side. This is sound's own way (jour → sourd → souris → fouillis → fuie → suie → nuit),
 /// spelling's and look's. Works in every space: it needs only distances and neighbors. A journey
 /// whose line cannot be drawn (an endpoint without coordinates) walks too, with these settings
 /// when its leading space walks and a walk's own otherwise.
@@ -35,7 +35,7 @@ public abstract record TravelMode
 /// <param name="Surprise">
 /// How much the walk prefers an element written differently from the one it steps from (letters
 /// changed): a step to one spelled just like it costs up to 1 + Surprise times as much (0 = not
-/// at all). In sound it finds words that sound alike and are written otherwise — shoe → shoot →
+/// at all). In sound it finds words that sound alike and are written otherwise: shoe → shoot →
 /// hoot → hat becomes shoe → sue → shoo → chute → hoot → hat at 1. Close neighbors in sound are
 /// mostly spelled alike, though, so the stronger it is, the more journeys end in a jump where no
 /// other lies on the way (book → brook → paprika at 1); beyond 2, many do.
@@ -43,7 +43,7 @@ public abstract record TravelMode
 /// <param name="Variation">
 /// How far the walk may depart from its best journey for another nearly as good one (0 = always
 /// the best): <paramref name="Seed"/> makes each step on offer up to 1 + Variation times as dear,
-/// so every seed gives its own journey, the same one every time — wet → wed → read → rad → rat →
+/// so every seed gives its own journey, the same one every time: wet → wed → read → rad → rat →
 /// wrap → trap → drab → dry becomes wet → yep → rep → wrap → trap → drab → dry at 0.5, seed 2.
 /// At 0.5 nearly every journey has several; at 0.1, about two in three.
 /// </param>
@@ -53,7 +53,7 @@ public sealed record Walk(int PathsExplored = 8, float Drift = 0.1f, float Surpr
 /// <summary>
 /// Follow the straight line from A to B through the coordinates of an
 /// <see cref="ICoordinateSpace"/> (meaning, characters along their order) and pick the elements
-/// lying along it — meaning's own way (war → battle → … → ceasefire → calm → peace) and
+/// lying along it. This is meaning's own way (war → battle → … → ceasefire → calm → peace) and
 /// characters' (a → f → k → p → u → z). A space without coordinates walks instead.
 /// </summary>
 /// <param name="Drift">

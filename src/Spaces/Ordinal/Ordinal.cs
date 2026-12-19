@@ -4,7 +4,7 @@ using System.Text;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Ordinal: closeness by position in an order of characters (docs/DESIGN.md §2) — how far apart
+/// Ordinal: closeness by position in an order of characters (docs/DESIGN.md §2), how far apart
 /// two characters sit in a language's alphabet, the ASCII table, the Unicode table, or any
 /// sequence you give. Every character's position along its order is its coordinate, so a journey
 /// runs along the order (c → d → e …) and MaxSteps says how many steps it takes, evenly spaced:
@@ -63,7 +63,7 @@ public sealed class Ordinal : ICoordinateSpace
     public static Ordinal Alphabet(string language, bool wraps = false)
         => new($"Ordinal (alphabet: {language})", TextElements(Alphabets.Of(language)), caseless: true, wraps);
 
-    /// <summary>The printable ASCII table, space to tilde — the classic character-cycling effect.</summary>
+    /// <summary>The printable ASCII table, space to tilde: the classic character-cycling effect.</summary>
     /// <param name="wraps">Whether the table is a wheel: journeys only go forward, from ~ round to space.</param>
     public static Ordinal Ascii(bool wraps = false) => new("Ordinal (ASCII)", Range(' ', '~'), caseless: false, wraps);
 

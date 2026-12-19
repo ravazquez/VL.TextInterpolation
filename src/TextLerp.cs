@@ -8,7 +8,7 @@ namespace VL.TextInterpolation;
 
 /// <summary>
 /// A planned interpolation (lerp) between two texts through a navigator (docs/DESIGN.md §13). The
-/// expensive work — parse structure, tokenize, pair, and find every pair's route — happens once
+/// expensive work (parse structure, tokenize, pair, and find every pair's route) happens once
 /// in the constructor (the routes in parallel, one per core); <see cref="Sample"/> only reads
 /// that plan, so animating progress is cheap and real-time. Rebuild a TextLerp when the text or
 /// the navigator changes, not per frame.
@@ -34,7 +34,7 @@ public sealed class TextLerp
     public string Target { get; }
 
     /// <summary>
-    /// Plans the lerp. Expensive (graph search) — do this when inputs change, then call
+    /// Plans the lerp. Expensive (graph search): do this when inputs change, then call
     /// <see cref="Sample"/> each frame.
     /// </summary>
     /// <param name="source">Source text.</param>
@@ -47,11 +47,11 @@ public sealed class TextLerp
     /// </param>
     /// <param name="behaviors">
     /// Optional stack of behaviors shaping each element's local progress (stagger, wave, shuffle,
-    /// typewriter — docs/DESIGN.md §5). Applied in order; null = all elements move together.
+    /// typewriter; docs/DESIGN.md §5). Applied in order; null = all elements move together.
     /// </param>
     /// <param name="waypoints">
     /// Optional anchor elements every traveling pair must pass through, in order (docs/DESIGN.md
-    /// §8 — extra anchors on the route): "cat → dog via night" journeys cat…night…dog. Each
+    /// §8, extra anchors on the route): "cat → dog via night" journeys cat…night…dog. Each
     /// waypoint is one element at the navigator's granularity (a word, or a character). Pairs
     /// that don't travel (identical source and target) stay put, and so do units appearing or
     /// disappearing. Null/empty = direct A→B.
@@ -63,7 +63,7 @@ public sealed class TextLerp
     }
 
     /// <summary>
-    /// The same plan, stopped as soon as <paramref name="cancellation"/> is set — for
+    /// The same plan, stopped as soon as <paramref name="cancellation"/> is set, for
     /// <see cref="TextLerpAsync"/>, which drops a plan whose inputs changed before it was ready.
     /// </summary>
     internal TextLerp(string source, string target, Navigator navigator, IPairing? pairing,
@@ -138,7 +138,7 @@ public sealed class TextLerp
 
     // Tokenize a paired line at the navigator's granularity, pair the elements, and plan each
     // pair; a traveling pair's route is collected in <paramref name="traveling"/>, its path
-    // found afterwards. Punctuation is decoration on the word (docs/DESIGN.md §7) — the journey
+    // found afterwards. Punctuation is decoration on the word (docs/DESIGN.md §7): the journey
     // runs on the element, and the decoration switches from source's to target's mid-element.
     private static List<PairPlan> PlanLine(string sourceLine, string targetLine, Navigator navigator,
         IPairing pairing, string[]? via, List<PairPlan> traveling, ref int elementCount, ref int sourceAt, ref int targetAt)
@@ -211,13 +211,13 @@ public sealed class TextLerp
         return plan;
     }
 
-    /// <summary>Renders the lerp at <paramref name="progress"/>. Cheap — only reads the plan.</summary>
+    /// <summary>Renders the lerp at <paramref name="progress"/>. Cheap: only reads the plan.</summary>
     public TextResult Sample(float progress)
     {
         progress = Math.Clamp(progress, 0f, 1f);
 
         // Words are joined by spaces; characters concatenate directly. Lines are joined by
-        // newlines, blocks by blank lines — the separators belong to the structure, so a
+        // newlines, blocks by blank lines; the separators belong to the structure, so a
         // hidden line brings no newline with it.
         string elementSeparator = _granularity == Granularity.Character ? "" : " ";
 
@@ -290,7 +290,7 @@ public sealed class TextLerp
     }
 
     /// <summary>
-    /// When each path word "arrives", as cumulative fractions of the journey's total distance —
+    /// When each path word "arrives", as cumulative fractions of the journey's total distance,
     /// so sampling spends progress proportionally to how far each step actually travels, instead
     /// of giving every word an equal slice. Null = uniform (short or degenerate paths).
     /// </summary>
@@ -317,7 +317,7 @@ public sealed class TextLerp
     private static IReadOnlyList<Pair> PairStructure(IReadOnlyList<string> source, IReadOnlyList<string> target)
         => Alignment.Pair(source, target, (a, b) => TextStructure.NormalizedEditDistance(a, b), unpairedCost: 1.0);
 
-    // Waypoints detour only pairs that actually travel — "the"→"the" must not take a
+    // Waypoints detour only pairs that actually travel: "the"→"the" must not take a
     // round trip through the waypoints while the words around it journey.
     private static Route RouteFor(Pair pair, IReadOnlyList<string>? via)
         => via is { Count: > 0 } &&
@@ -332,7 +332,7 @@ public sealed class TextLerp
                 .Select(TextStructure.SplitDecoration)
                 .ToList();
 
-        // Character elements are text elements (grapheme clusters), not chars — so surrogate
+        // Character elements are text elements (grapheme clusters), not chars, so surrogate
         // pairs (emoji) and base-plus-combining-mark sequences stay whole instead of being
         // split into broken halves. Characters carry no decoration (punctuation chars are
         // elements in their own right).
@@ -376,7 +376,7 @@ public sealed class TextLerp
         }
     }
 
-    /// <summary>A pair plus its precomputed route — the per-pair part of the plan.</summary>
+    /// <summary>A pair plus its precomputed route, the per-pair part of the plan.</summary>
     private sealed class PairPlan
     {
         private readonly Pair _pair;
@@ -440,7 +440,7 @@ public sealed class TextLerp
             {
                 origin = ElementOrigin.Target;
                 element = _pair.Target!;
-                // A partially revealed multi-line unit must not end in a bare newline —
+                // A partially revealed multi-line unit must not end in a bare newline:
                 // it would collide with the structural separator outside (\n\n\n).
                 return Reveal(_pair.Target!, Math.Clamp((progress - 0.5f) * 2f, 0f, 1f)).TrimEnd('\n');
             }

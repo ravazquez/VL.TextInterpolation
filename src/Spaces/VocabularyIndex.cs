@@ -8,8 +8,8 @@ namespace VL.TextInterpolation.Spaces;
 /// within two character edits of a word. Two is all a walk ever uses: it prefers one-letter
 /// steps, which cost less, and changes two only where no one-letter step leads on (light →
 /// flight → flirt → dirt → dark, not light → aright → dark); three or more found the same walks
-/// at every pace. Built once per space — words bucketed by length, plus an index of which words
-/// hold which pair of neighboring letters — and answers are cached per word, nearest first by
+/// at every pace. Built once per space (words bucketed by length, plus an index of which words
+/// hold which pair of neighboring letters), and answers are cached per word, nearest first by
 /// the space's own distance (equally near ones shortest first, then in vocabulary order, so they
 /// are deterministic run to run).
 /// </summary>

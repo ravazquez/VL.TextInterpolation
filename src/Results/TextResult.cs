@@ -2,7 +2,7 @@ namespace VL.TextInterpolation.Results;
 
 /// <summary>
 /// The lerp at one moment (docs/DESIGN.md §10): the text as shown, the overall progress, and the
-/// elements on screen — one list, whatever the elements are (words or characters). Immutable.
+/// elements on screen, in one list, whatever the elements are (words or characters). Immutable.
 /// </summary>
 public sealed class TextResult
 {
@@ -14,7 +14,7 @@ public sealed class TextResult
         Elements = elements ?? Array.Empty<Element>();
     }
 
-    /// <summary>The text as shown at this moment — the dead-simple output most uses need.</summary>
+    /// <summary>The text as shown at this moment: the dead-simple output most uses need.</summary>
     public string Text { get; }
 
     /// <summary>The overall progress, 0..1 (<see cref="TextLerp.Sample"/> clamps its input).</summary>

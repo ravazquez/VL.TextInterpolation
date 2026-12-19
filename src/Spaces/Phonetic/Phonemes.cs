@@ -2,8 +2,8 @@ namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
 /// The sound inventory: the one place that knows what each IPA symbol is (docs/DESIGN.md §2). It
-/// splits a transcription into its phonemes — an affricate's two letters and a phoneme's
-/// diacritics stay with it — and describes each by its articulatory features: a consonant by
+/// splits a transcription into its phonemes (an affricate's two letters and a phoneme's
+/// diacritics stay with it) and describes each by its articulatory features: a consonant by
 /// where and how it is made and whether it is voiced, a vowel by how high, how far back and how
 /// rounded it is, and both by their secondary marks (palatalized, labialized, nasal, long,
 /// r-colored). The distance (<see cref="PhoneticDistance"/>) and the coordinates

@@ -6,14 +6,14 @@ namespace VL.TextInterpolation.Spaces;
 /// The sound coordinates (docs/DESIGN.md §2): where a pronunciation sits in sound, so
 /// <see cref="Navigation.Gradient"/> can draw a straight line from one word to another
 /// and find the words along it. A word is heard as a <b>feature track</b>: its phonemes laid out
-/// along the word, read at <see cref="Slots"/> evenly spaced points — each point blends the
-/// phonemes around it — and every point described by the articulatory features of
+/// along the word, read at <see cref="Slots"/> evenly spaced points (each point blends the
+/// phonemes around it), and every point described by the articulatory features of
 /// <see cref="Phonemes"/>. Then the word's <b>shape</b>: its length, its share of vowels, its
 /// syllables. Order is kept (/naɪt/ and /taɪn/ sit apart), and the point halfway between two
-/// words has sounds halfway between theirs, point by point — though no word may sit there.
+/// words has sounds halfway between theirs, point by point, though no word may sit there.
 /// <para>
 /// The features are scaled so that the straight line between two sounds is as long as replacing
-/// one with the other costs in <see cref="PhoneticDistance"/> — fitted once, by least squares, over
+/// one with the other costs in <see cref="PhoneticDistance"/>, fitted once, by least squares, over
 /// every pair of sounds in <see cref="Phonemes.Inventory"/>. So the coordinates and the distance
 /// agree on what is near, and the coordinates also find the candidates the distance ranks
 /// (<see cref="PhoneticGraph.FindNeighbors"/>).

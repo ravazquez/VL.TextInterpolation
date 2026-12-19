@@ -3,7 +3,7 @@ using VL.TextInterpolation.Navigation;
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// A space whose elements also have coordinates — an actual position for every element, not just
+/// A space whose elements also have coordinates: an actual position for every element, not just
 /// pairwise distances (docs/DESIGN.md §2). Semantic places words by their embedding vectors;
 /// Phonetic by its weight-scaled feature vectors. Coordinates are what enable
 /// <see cref="Navigation.Gradient"/>: the navigator can draw the straight line from A to B
@@ -15,13 +15,13 @@ public interface ICoordinateSpace : ISpace
     int Dimensions { get; }
 
     /// <summary>
-    /// Every element with coordinates — one entry per reading, so a spelling shared by several
+    /// Every element with coordinates: one entry per reading, so a spelling shared by several
     /// languages appears once per language (index-aligned with <see cref="CoordinateAt"/>).
     /// </summary>
     IReadOnlyList<string> Elements { get; }
 
     /// <summary>
-    /// The element's coordinates — one per reading (a spelling shared by several languages has
+    /// The element's coordinates: one per reading (a spelling shared by several languages has
     /// one coordinate per language); empty if this space has no data for it. No reading is
     /// privileged: a journey engages whichever reading fits (see Navigator).
     /// </summary>

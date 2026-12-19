@@ -1,9 +1,9 @@
 namespace VL.TextInterpolation.Spaces;
 
 /// <summary>
-/// Visual: closeness by look — the edit distance where replacing a letter with a look-alike is
+/// Visual: closeness by look, the edit distance where replacing a letter with a look-alike is
 /// cheap (o↔0, l↔1, b↔d; see <see cref="VisualDistance"/>), so journeys step through words that
-/// look alike (docs/DESIGN.md §2). Backed by a vocabulary — typically a semantic pack's words.
+/// look alike (docs/DESIGN.md §2). Backed by a vocabulary, typically a semantic pack's words.
 /// Siblings: <see cref="Orthographic"/> (spelling), <see cref="Phonetic"/> (sound), <see cref="Semantic"/> (meaning).
 /// </summary>
 public sealed class Visual : ISpace

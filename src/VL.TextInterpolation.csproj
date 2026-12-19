@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <!-- Assembly name must match the package id / namespace (VL.*), or vvvv can load this
          project under two identities (TextInterpolation.Core vs VL.TextInterpolation) and see
-         two distinct ISpace types — which breaks cross-package interface connections. -->
+         two distinct ISpace types, which breaks cross-package interface connections. -->
     <AssemblyName>VL.TextInterpolation</AssemblyName>
     <!-- Root namespace following VL conventions -->
     <RootNamespace>VL.TextInterpolation</RootNamespace>

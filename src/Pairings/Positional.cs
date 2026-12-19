@@ -3,8 +3,8 @@ using VL.TextInterpolation.Navigation;
 namespace VL.TextInterpolation.Pairings;
 
 /// <summary>
-/// Positional pairing (docs/DESIGN.md §7): each unit pairs with the unit in its place, always —
-/// texts with the same number of units never make one appear or disappear ("the cat sat" →
+/// Positional pairing (docs/DESIGN.md §7): each unit pairs with the unit in its place, always.
+/// Texts with the same number of units never make one appear or disappear ("the cat sat" →
 /// "cat sat down" pairs the→cat, cat→sat, sat→down). When the counts differ, only the extra
 /// units appear or disappear, where units both texts share line up best ("the cat" → "the big
 /// cat": "big" appears). Siblings: <see cref="Ordered"/>, <see cref="Closest"/>.

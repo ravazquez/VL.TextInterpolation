@@ -3,7 +3,7 @@ using System.Globalization;
 namespace VL.TextInterpolation.Pairings;
 
 /// <summary>
-/// The structural side of pairing (docs/DESIGN.md §7): text is a unit hierarchy —
+/// The structural side of pairing (docs/DESIGN.md §7): text is a unit hierarchy,
 /// blocks (paragraphs separated by blank lines) → lines → elements. Structure is
 /// pairing's job, not the spaces': no space lays out paragraphs, so granularity stays
 /// at the element level and the levels above are parsed, paired, and reassembled here.
@@ -37,7 +37,7 @@ internal static class TextStructure
 
     /// <summary>
     /// Similarity cost for pairing structural units (blocks, lines): normalized edit
-    /// distance over the first <paramref name="cap"/> characters — cheap, and plenty to
+    /// distance over the first <paramref name="cap"/> characters, cheap, and plenty to
     /// decide which lines correspond. 0 = identical, 1 = unrelated.
     /// </summary>
     public static float NormalizedEditDistance(string a, string b, int cap = 256)
@@ -65,7 +65,7 @@ internal static class TextStructure
 
     /// <summary>
     /// Splits a token into its element and the decoration around it (leading, trailing)
-    /// (docs/DESIGN.md §7): punctuation is not an element — no space can lay it out — it is
+    /// (docs/DESIGN.md §7): punctuation is not an element (no space can lay it out); it is
     /// typography riding on a unit. The element is what journeys; word-internal marks
     /// (apostrophes, hyphens, combining marks) stay inside the element. A token that is all
     /// decoration (an em-dash, an emoji) is its own element.

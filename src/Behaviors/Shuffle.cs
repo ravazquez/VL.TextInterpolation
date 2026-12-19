@@ -1,12 +1,12 @@
 namespace VL.TextInterpolation.Behaviors;
 
 /// <summary>
-/// Like <see cref="Typewriter"/>, but the elements resolve in a seeded random order —
+/// Like <see cref="Typewriter"/>, but the elements resolve in a seeded random order:
 /// reproducible chaos. Same <paramref name="Seed"/> = same order every run.
 /// </summary>
 public sealed record Shuffle(int Seed = 1) : IBehavior
 {
-    // Permutations cached by (seed, count) — outside the record, so instances stay
+    // Permutations cached by (seed, count), outside the record, so instances stay
     // immutable (value equality holds) and Sample stays a pure, thread-safe read.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Seed, int Count), int[]>
         s_orders = new();
