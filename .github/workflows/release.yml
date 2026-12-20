@@ -78,6 +78,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = "${{ steps.check.outputs.version }}"
-          $flags = if ($v -match '-') { @('--prerelease') } else { @() }
+          $flags = @(if ($v -match '-') { '--prerelease' }) # the @() around it keeps one flag a list
           gh release create "v$v" "out/VL.TextInterpolation.$v.nupkg" `
             --target "${{ github.sha }}" --title "VL.TextInterpolation $v" --notes-file release-notes.md @flags
