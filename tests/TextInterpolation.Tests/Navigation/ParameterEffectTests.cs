@@ -198,8 +198,7 @@ public class ParameterEffectTests
 
     // The English pairs of the evaluation (tools/Evaluation/pairs.tsv): on a dozen pairs, a walk
     // cutting some journeys short and padding others still comes out even.
-    private static readonly (string From, string To)[] SoundPairs = File.ReadLines(Path.GetFullPath(Path.Combine(
-            RealData.Processed, "..", "..", "..", "tools", "Evaluation", "pairs.tsv")))
+    private static readonly (string From, string To)[] SoundPairs = File.ReadLines(Path.Combine(RealData.Repository, "tools", "Evaluation", "pairs.tsv"))
         .Select(line => line.Split('\t')).Where(p => p[1] == "en" && p[2] == "en").Select(p => (p[3], p[4])).ToArray();
 
     private static List<IReadOnlyList<string>> SoundJourneys(Walk walk)

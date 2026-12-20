@@ -2,12 +2,16 @@ using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
 using VL.TextInterpolation;
 
-Console.WriteLine("VL.TextInterpolation — navigation model demo");
+Console.WriteLine("VL.TextInterpolation: navigation model demo");
 Console.WriteLine();
 
-// Data locations are always explicit (run from the repo root; see docs/DATA.md).
-var enPack = Path.Combine("src", "Data", "processed", "semantic", "en.sempack");
-var enIpa = Path.Combine("src", "Data", "processed", "phonetic", "en.txt");
+// The packs: the repository's own when run from its root folder, or the ones the PackBuilder node
+// built in its default folder (docs/DATA.md).
+var packs = Path.Combine("src", "Data", "processed");
+if (!Directory.Exists(packs))
+    packs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VL.TextInterpolation", "packs");
+var enPack = Path.Combine(packs, "semantic", "en.sempack");
+var enIpa = Path.Combine(packs, "phonetic", "en.txt");
 
 // Character space: walk each letter through the alphabet.
 Show("Alphabet (character space)  cat → dog",
@@ -22,7 +26,7 @@ string[] vocab =
 Show("Orthographic (word space)  the cat → the dog",
     new TextLerp("the cat", "the dog", new Navigator(new Orthographic(vocab))));
 
-// Deep mix: spelling and sound voting together on each step (needs the English IPA file).
+// Deep mix: spelling and sound voting together on each step (needs the English phonetic pack).
 if (File.Exists(enIpa))
 {
     var sound = Phonetic.Load(new[] { new VL.Lib.IO.Path(enIpa) });
@@ -32,21 +36,21 @@ if (File.Exists(enIpa))
 }
 else
 {
-    Console.WriteLine($"Deep mix (spelling + sound) — needs {enIpa} (see docs/DATA.md)");
+    Console.WriteLine($"Deep mix (spelling + sound): needs {enIpa} (see docs/DATA.md)");
     Console.WriteLine();
 }
 
-// Semantic (meaning) — only when the English pack is present (see docs/DATA.md).
+// Semantic (meaning): only when the English pack is present (see docs/DATA.md).
 if (File.Exists(enPack))
 {
     var semantic = Semantic.Load(new[] { new VL.Lib.IO.Path(enPack) });
-    Console.WriteLine($"Semantic (word space) — nearest by meaning   [{semantic.Elements.Count} words]");
+    Console.WriteLine($"Semantic (word space): nearest by meaning   [{semantic.Elements.Count} words]");
     foreach (var word in new[] { "love", "cat", "water", "night" })
         Console.WriteLine($"  {word,-6} → {string.Join(", ", semantic.Propose(word, 6))}");
 }
 else
 {
-    Console.WriteLine("Semantic (word space) — drop ConceptNet Numberbatch data in src/Data/processed/semantic/ (see docs/DATA.md)");
+    Console.WriteLine($"Semantic (word space): needs {enPack} (see docs/DATA.md)");
 }
 Console.WriteLine();
 

@@ -78,8 +78,7 @@ public class DictionaryCheckTests
     {
         // News writes Рождество (Christmas) and China capitalized, so the capitalization check
         // takes them for names; the language's allowlist keeps them. Every word on it is ranked.
-        var allowlist = Path.GetFullPath(Path.Combine(RealData.Processed, "..", "..", "..",
-            "tools", "PackBuilder", "allowlists", $"{lang}.txt"));
+        var allowlist = Path.Combine(RealData.Repository, "tools", "PackBuilder", "allowlists", $"{lang}.txt");
         Assert.True(File.Exists(allowlist), $"no allowlist at {allowlist}");
         RealData.Require(File.Exists(RealData.RarityPackPath(lang)), $"{lang} rarity pack not built");
         var rarity = Rarity.Load(RealData.RarityPackPath(lang).P1(), value: 0f);

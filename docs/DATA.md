@@ -2,7 +2,7 @@
 
 The data-backed spaces depend on external data. **Each user downloads the sources and builds their own packs**: the NuGet package holds no data, no built pack is distributed, and **the `PackBuilder` node does both for you** (see [Getting the packs](#getting-the-packs)). Two datasets: **pronunciations** (Phonetic) and **embeddings** (Semantic), plus what curates the vocabulary of both: the **frequency and lemma lists**, **Wiktionary** (what is a word) and **running text** (what is a name). The sources stay exactly as published, each folder named after its dataset; the **packs** built from them, one per language per space (or affinity), in a folder named after what reads it (`phonetic/`, `semantic/`, `rarity/`, `profanity/`), are the only data files the library reads. You say where they are: a `Load` takes pack files or a folder of them, and nothing is auto-detected.
 
-The rest of this document says what each source is for, and how to build by hand. There, and in this repository's tests, sources sit in the gitignored `src/Data/sources/` (note in each folder's `SOURCES.txt` the links, dates and licenses) and packs in `src/Data/processed/`.
+The rest of this document says what each source is for, and how to build by hand. There, and in this repository's tests, sources sit in the gitignored `src/Data/sources/` (note in each folder's `SOURCES.txt` the links, dates and licenses) and packs in `src/Data/processed/`. Where there is no `src/Data/processed/`, the tests and demos use what the `PackBuilder` node built in its default folder.
 
 ## Building every pack at once
 

@@ -6,14 +6,16 @@ using Xunit;
 namespace VL.TextInterpolation.Tests;
 
 /// <summary>
-/// Tests run on the project's real data. Missing data is a FAILURE, never a skip — a green run
+/// Tests run on the project's real data. Missing data is a FAILURE, never a skip: a green run
 /// must mean the real semantic, phonetic, rarity and profanity packs were actually exercised (docs/DATA.md).
+/// The data is the repository's own (src/Data) or, without one, what the PackBuilder node built
+/// in its default folder.
 /// </summary>
 internal static class RealData
 {
     /// <summary>
-    /// The supported languages. Every one has the same features — packs for every space, an
-    /// alphabet, look-alikes, letter-to-sound — and the parity tests check each one; adding a
+    /// The supported languages. Every one has the same features (packs for every space, an
+    /// alphabet, look-alikes, letter-to-sound) and the parity tests check each one; adding a
     /// language starts here (docs/DATA.md).
     /// </summary>
     public static readonly string[] Languages = { "en", "es", "de", "fr", "it", "ru", "pt" };
@@ -21,15 +23,24 @@ internal static class RealData
     public static void Require(bool present, string message)
     {
         if (!present)
-            Assert.Fail($"{message} — tests run on real data and never skip; build it per docs/DATA.md.");
+            Assert.Fail($"{message} in {Processed}. Tests run on real data and never skip: build the packs of all seven languages with the PackBuilder node, or by hand (docs/DATA.md).");
     }
 
-    /// <summary>src/Data/processed — what PackBuilder builds and the runtime loads.</summary>
-    public static readonly string Processed = Path.GetFullPath(Path.Combine(
-        AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Data", "processed"));
+    /// <summary>The repository's root folder.</summary>
+    public static readonly string Repository = Path.GetFullPath(Path.Combine(
+        AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 
-    /// <summary>src/Data/sources — the untouched downloads.</summary>
-    public static readonly string Sources = Path.GetFullPath(Path.Combine(Processed, "..", "sources"));
+    private static readonly bool InRepository = Directory.Exists(Path.Combine(Repository, "src", "Data", "processed"));
+
+    /// <summary>The packs: src/Data/processed, or the packs the PackBuilder node built.</summary>
+    public static readonly string Processed = InRepository
+        ? Path.Combine(Repository, "src", "Data", "processed")
+        : Path.Combine(VL.TextInterpolation.Packs.PackBuilder.DefaultFolder, "packs");
+
+    /// <summary>The untouched downloads: src/Data/sources, or the PackBuilder node's.</summary>
+    public static readonly string Sources = InRepository
+        ? Path.Combine(Repository, "src", "Data", "sources")
+        : Path.Combine(VL.TextInterpolation.Packs.PackBuilder.DefaultFolder, "sources");
 
     public static string SemanticPackPath(string lang) => Path.Combine(Processed, "semantic", $"{lang}.sempack");
 
@@ -66,7 +77,7 @@ internal static class RealData
     }
 
     /// <summary>
-    /// A language's real pronunciations, each word split into its phonemes — read once for the
+    /// A language's real pronunciations, each word split into its phonemes, read once for the
     /// whole run; the ground truth the sound tests measure the coordinates and proposals against.
     /// </summary>
     public static (string Word, Phonemes.Phoneme[] Sounds)[] Pronunciations(string lang)
@@ -89,7 +100,7 @@ internal static class RealData
     }
 
     /// <summary>
-    /// A language's real vocabulary: the words of its semantic pack — what a patch hands
+    /// A language's real vocabulary: the words of its semantic pack, which is what a patch hands
     /// <see cref="Spaces.Orthographic"/> and <see cref="Spaces.Visual"/> (README).
     /// </summary>
     public static IReadOnlyList<string> Vocabulary(string lang) => LoadSemantic(lang).Elements;
@@ -102,7 +113,7 @@ internal static class RealData
     public static Visual Visual(string lang)
         => LookCache.GetOrAdd(lang, _ => new Visual(Vocabulary(lang)));
 
-    /// <summary>How many letters change between two words — an Orthographic distance in letters.</summary>
+    /// <summary>How many letters change between two words: an Orthographic distance in letters.</summary>
     public static int LetterEdits(string a, string b)
         => (int)Math.Round(Orthographic("en").Distance(a, b) * Math.Max(a.Length, b.Length));
 

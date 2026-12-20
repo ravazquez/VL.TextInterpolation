@@ -11,7 +11,7 @@ using VL.TextInterpolation;
 var packPath = FindPack();
 if (packPath is null)
 {
-    Console.WriteLine("No en.sempack found — running the alphabet smoke test instead.");
+    Console.WriteLine("No en.sempack found, running the alphabet smoke test instead.");
     var lerp = new TextLerp("hello", "world", new Navigator(Ordinal.Alphabet("en")));
     for (int i = 0; i <= 8; i++)
         Console.WriteLine($"{i / 8f:F2}: {lerp.Sample(i / 8f).Text}");
@@ -58,7 +58,7 @@ foreach (var probe in new[] { "night", "music", "king", "ocean" })
 }
 
 // ── The register dial: Rarity's Value slides journeys between everyday and rare words ──
-var wordlist = FindFile(Path.Combine("src", "Data", "processed", "rarity", "en.txt"));
+var wordlist = FindFile(Path.Combine("rarity", "en.txt"));
 if (wordlist is not null)
 {
     Console.WriteLine();
@@ -117,13 +117,13 @@ Console.WriteLine("a small poem, two blocks → one block (semantic gradient):")
 }
 
 // ── Sound gradients: Phonetic has coordinates, so Gradient travels through SOUND ──
-// English only: the processed en.txt (curated by PackBuilder like the packs).
+// English only: the en.txt phonetic pack.
 // Drift lets the TRUE phonetic distance re-rank the on-line pool.
 Console.WriteLine();
 var enIpa = FindEnIpa();
 if (enIpa is null)
 {
-    Console.WriteLine("phonetic: no processed en.txt found — skipping sound gradients");
+    Console.WriteLine("phonetic: no en.txt phonetic pack found, skipping sound gradients");
 }
 else
 {
@@ -131,9 +131,9 @@ else
     var phonetic = Phonetic.Load(new[] { new VL.Lib.IO.Path(enIpa) });
     Console.WriteLine($"phonetic (en): {phonetic.Elements.Count:N0} words ({sw.Elapsed.TotalSeconds:F1}s to load)");
 
-    // Sound walks by default — the sound MORPH: the alignment-based phonetic distance makes each step
+    // Sound walks by default, the sound MORPH: the alignment-based phonetic distance makes each step
     // a near-single-sound edit (night → nice → knife → … → love). A gradient through the coordinates
-    // is a different aesthetic — sound-texture DRIFT along the line.
+    // is a different aesthetic: sound-texture DRIFT along the line.
     var soundMorph = new Walk(PathsExplored: 16, Drift: 0.15f);
     var soundDrift = new Gradient(Drift: 0.5f);
 
@@ -154,10 +154,14 @@ else
     }
 }
 
-static string? FindEnIpa() => FindFile(Path.Combine("src", "Data", "processed", "phonetic", "en.txt"));
+static string? FindPack() => FindFile(Path.Combine("semantic", "en.sempack"));
 
-static string? FindFile(string relative)
+static string? FindEnIpa() => FindFile(Path.Combine("phonetic", "en.txt"));
+
+// A pack by its place in the pack folder: the repository's own, or the PackBuilder node's.
+static string? FindFile(string pack)
 {
+    var relative = Path.Combine("src", "Data", "processed", pack);
     var dir = AppContext.BaseDirectory;
     for (int i = 0; i < 10 && dir is not null; i++)
     {
@@ -165,7 +169,8 @@ static string? FindFile(string relative)
         if (File.Exists(candidate)) return candidate;
         dir = Path.GetDirectoryName(dir);
     }
-    return null;
+    var built = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VL.TextInterpolation", "packs", pack);
+    return File.Exists(built) ? built : null;
 }
 
 static string Journey(SpaceOptions space, string from, string to)
@@ -175,16 +180,4 @@ static string Journey(SpaceOptions space, string from, string to)
         return "(word has no coordinates)";
     var navigator = new Navigator(new[] { space });
     return string.Join(" → ", navigator.Travel(Route.Between(from, to)));
-}
-
-static string? FindPack()
-{
-    var dir = AppContext.BaseDirectory;
-    for (int i = 0; i < 10 && dir is not null; i++)
-    {
-        var candidate = Path.Combine(dir, "src", "Data", "processed", "semantic", "en.sempack");
-        if (File.Exists(candidate)) return candidate;
-        dir = Path.GetDirectoryName(dir);
-    }
-    return null;
 }
