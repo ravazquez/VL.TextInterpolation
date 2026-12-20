@@ -1,160 +1,296 @@
 # VL.TextInterpolation
 
-A text-interpolation library for **vvvv gamma**: lerp between texts the way you lerp colors through color spaces.
+**Lerp text the way you lerp colors.** A library for [vvvv gamma](https://visualprogramming.net) that takes one text to another through real words, in real time.
 
-## The idea
+![One color and one word traveling at the same time: orange to blue through RGB, Lab and hue, and fire to water through spelling, sound and meaning](https://raw.githubusercontent.com/ravazquez/VL.TextInterpolation/main/docs/images/hero.gif)
 
-Interpolating two colors gives different in-betweens in RGB than in LAB, because each color space lays the same colors out differently. This library takes that literally for text: **elements** (characters or words) are laid out in **spaces** (by spelling, by sound, by meaning, by look, by their place in an order), and a **navigator** moves between two elements *through* a space, passing through **real intermediate elements** along the way.
+Halfway from orange to blue you find one color in RGB, another in Lab and another along the hue, because each color space lays out the same colors in its own way. Words can be laid out too. By spelling, *late* lies between *fire* and *water*. By sound, *lawyer* does. By meaning, *hydrant*.
 
-```
-cat → dog   through spelling:   cat → cot → dot → dog
-cat → dog   through meaning:    cat → siamese → rodent → gerbil → critter → animal → dalmatian → kennel → beagle → dachshund → dog
-cat → dog   mixed 50/30/20:     cat → siamese → whiskers → hamster → critter → animal → mangy → dalmatian → kennel → beagle → dog
-```
+So pick a space, or mix several, and give the library two texts. It plans a journey for every word or character between them, and a progress from 0 to 1 plays them all. Nothing on the way is made up: every step is a real word of your languages, or a real character of your alphabet.
 
-(English packs; give meaning fewer Max Steps for a shorter line.)
+**In this page:** [What you can make](#what-you-can-make) · [Get started](#get-started) · [How it works](#how-it-works) · [Patch it](#patch-it) · [Use it from C#](#use-it-from-c) · [Work on the library](#work-on-the-library) · [Language packs](#language-packs)
 
-The journeys are planned once; a progress value from 0 to 1 plays them in real time.
+## What you can make
 
-## The model
+| ![A split-flap departure board turning from Berlin, Paris, Oslo and Lisbon to Tokyo, Lima, Cairo and Sydney](https://raw.githubusercontent.com/ravazquez/VL.TextInterpolation/main/docs/images/board.gif) | ![The Earth drawn in characters turning into Saturn](https://raw.githubusercontent.com/ravazquez/VL.TextInterpolation/main/docs/images/picture.gif) |
+| :--- | :--- |
+| **A departure board.** Every character turns through a drum of letters, flap by flap, in 3D. *Example Departure board* | **Pictures made of text.** The characters travel along an order of brightness, so the Earth becomes Saturn. *Example Text picture morph* |
+| ![Blake's Tyger turning into Dickinson's Hope, word by word](https://raw.githubusercontent.com/ravazquez/VL.TextInterpolation/main/docs/images/poem.gif) | ![The cold night becoming a warm morning, each word with its own progress](https://raw.githubusercontent.com/ravazquez/VL.TextInterpolation/main/docs/images/elements.gif) |
+| **A poem that rewrites itself.** Blake's tiger becomes Dickinson's hope, word by word, by meaning. *Example A poem that rewrites itself* | **Every word on its own.** Each one tells you where it is in the text, what it comes from, what it becomes and how far it has come. *HowTo Draw each element on its own* |
+| ![Three journeys from one language to another: night to día, winter to été, tierra to étoile](https://raw.githubusercontent.com/ravazquez/VL.TextInterpolation/main/docs/images/languages.gif) | ![Spring rain becoming autumn wind in five different timings](https://raw.githubusercontent.com/ravazquez/VL.TextInterpolation/main/docs/images/behaviors.gif) |
+| **From one language to another.** Meaning has no borders, so a journey can set off in English and arrive in Spanish. *HowTo Lerp text across languages* | **Your own timing.** Behaviors decide when each word or character sets off, and they stack. *HowTo Shape how the elements play* |
 
-Six nouns (full design in [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md)):
+The names in italics are help patches that come with the package. The departure board was filmed in vvvv; the other pictures are drawn from the library's own results, frame by frame.
 
-| Concept       | What it is |
-| ------------- | ---------- |
-| **Element**   | The thing being laid out: a character or a word. |
-| **Space**     | How elements are laid out in relation to each other; gives distance + neighbors (`ISpace`). |
-| **Navigator** | Finds the way between two elements through one or more weighted spaces, each with its own settings and affinities: plans the route. |
-| **Lerp**      | `TextLerp`: pairs the elements of two texts, has the navigator plan each pair's journey, and plays them all together over progress. |
-| **Affinity**  | Biases *which* elements the navigator chooses (length, rarity, language). Stackable. |
-| **Behavior**  | Shapes *how* the lerp plays each journey over progress (stagger, wave, typewriter, shuffle). Stackable. |
+## Get started
 
-An image that helps: the navigator is a creature walking from A to B, and each space you give it is like a *sense*: of sound, of spelling, of look, of meaning, of order; its weight is how much the creature trusts that sense. A text sends one such creature out for every pair of its elements; the lerp sets them all off along one progress, and its behaviors decide when each one moves.
+You need vvvv gamma 8 or newer.
 
-**Spaces built in:** `Ordinal` (characters along an order: a language's alphabet, ASCII, Unicode, or any sequence; any of them can wrap, a wheel that only turns forward like a split-flap drum) · `Orthographic` (spelling), `Visual` (look), `Phonetic` (sound), `Semantic` (meaning). The last two are multilingual; they and `Ordinal` (each character's position along its order) have coordinates. Spaces can be **deep-mixed**: a weighted mix votes together on each step.
+1. **Install it.** Press Ctrl+F3 for Packman, vvvv's package manager, choose *Browse Packs*, find VL.TextInterpolation and click *Add*.
+2. **Play with it.** Press F1 with nothing selected and look for TextInterpolation in the Help Browser. These patches work right away:
+   - *Example Departure board*
+   - *Example Text picture morph*
+   - *HowTo Lerp text through an order of characters*
+   - *HowTo Lerp text by spelling with your own word list*
+3. **Give it words.** Meaning and sound need language packs, which your machine builds once from open datasets. *HowTo Download and build language packs* does it with three buttons (see [Language packs](#language-packs)).
 
-**Travel modes** (each space has its own, set by its Mode): `Walk` steps through neighbors (beam search; works in every space); `Gradient` follows the straight line through a space's coordinates (the meaning-line between two words, the order between two characters) and picks the real elements along it. A mix travels the way of the space that counts most.
+With one of the library's nodes selected, F1 opens the help patch that shows it.
 
-## Quick start (C#)
+The package is also attached to each [release](https://github.com/ravazquez/VL.TextInterpolation/releases). To install it from there, put the `.nupkg` in a folder and name that folder as a package source, as in [Make your own package](#make-your-own-package).
+
+## How it works
+
+Think of the navigator as a creature walking from one word to another. Every space you give it is a *sense*: of spelling, of sound, of look, of meaning, of order. The weight of a space is how much the creature trusts that sense. A text sends out one creature for every pair of its words, or of its characters.
+
+| Part | What it is |
+| --- | --- |
+| **Element** | What travels: a word or a character. |
+| **Space** | How elements are laid out: which ones are close together, and how far apart two of them are. |
+| **Navigator** | Finds the way between two elements, through one space or several. |
+| **Lerp** | Pairs up the elements of two texts, has the navigator plan each pair's journey, and plays them all along one progress. |
+| **Affinity** | What the navigator prefers on the way: everyday words, short words, some languages over others. |
+| **Behavior** | When each element moves: one after another, in a wave, like a typewriter, in a random order. |
+
+### The spaces
+
+The same two words take a different way through each space:
+
+| Space | Lays out | From *fire* to *water* |
+| --- | --- | --- |
+| `Orthographic` | words by spelling | fire → fare → fate → late → later → water |
+| `Visual` | words by the look of their letters | fire → fine → time → timer → tamer → tater → water |
+| `Phonetic` | words by sound | fire → liar → lawyer → water |
+| `Semantic` | words by meaning | fire → flame → extinguisher → hydrant → sewer → waterworks → water |
+| `Phonetic` and `Orthographic`, half and half | words by sound and spelling at once | fire → wire → water |
+| `Ordinal` | characters by their place in an order: an alphabet, ASCII, a range of Unicode, or a string you type | f → g → h → … → w, for the first letter |
+
+These are the English packs, with everyday words preferred (`Rarity`, weight 0.3), vulgar words avoided, and at most 6 steps by meaning. In a mix the spaces vote together on every step, so *wire* wins by being close to both words in both ways.
+
+### The way there
+
+- **Walk** goes from neighbor to neighbor. It works in every space, and it can wander: give it some Surprise or Variation and a Seed.
+- **Gradient** follows the straight line between two elements, as a color gradient does, and picks the real elements lying along it. It needs a space with coordinates: meaning, sound or an order.
+
+Each space has the mode that suits it best, and a mix travels the way of the space that counts most. A long step takes longer than a short one; that is why the stops in the picture at the top are not evenly spaced.
+
+Easing, bouncing and looping are not in the library on purpose: shape the progress with vvvv's own animation nodes.
+
+The whole design, with its reasons, is in [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md).
+
+## Patch it
+
+This is a whole patch, running in vvvv:
+
+![A small vvvv patch: two texts, an alphabet, a navigator and a stagger go into a TextLerp, and Sample plays it with an LFO](https://raw.githubusercontent.com/ravazquez/VL.TextInterpolation/main/docs/images/patch.gif)
+
+1. **A space.** `Alphabet` here. For words, `Load` in Semantic or Phonetic takes your packs.
+2. **A `Navigator`** that travels through it. For several spaces, give each one a `SpaceOptions` (its weight, how many steps it may take, what it prefers) and `Cons` them together. `Avoid` takes the words a journey must never pass.
+3. **A `TextLerp`** with the two texts, the navigator and, if you like, some behaviors.
+4. **`Sample`** with a progress from 0 to 1: an LFO, a slider, a sensor, a sound.
+5. **The result:** its `Text`, or its `Elements` to draw each one on its own.
+
+Planning happens when an input changes and sampling happens every frame, so keep everything but `Sample` in a Cache region.
+
+**It never has to wait.** Big spaces take a moment to load. `Load (Async)` and `TextLerp (Async)` work in the background: they keep their last result until the new one is ready, and tell you with `In Progress` and `On Completed`.
+
+## Use it from C#
 
 ```csharp
 using VL.TextInterpolation;
-using VL.TextInterpolation.Behaviors;
 using VL.TextInterpolation.Affinities;
+using VL.TextInterpolation.Behaviors;
 using VL.TextInterpolation.Navigation;
 using VL.TextInterpolation.Spaces;
 using Path = VL.Lib.IO.Path;
 
-string data = @"…\packs";   // the packs are not in the repo or the package: build your own (see Data); paths are always explicit
-
-// Characters through the alphabet
+// Characters through the alphabet. No packs needed.
 var letters = new TextLerp("cat", "dog", new Navigator(Ordinal.Alphabet("en")));
+Console.WriteLine(letters.Sample(0.5f).Text);
+// chm
 
-// Meaning: one pack per language, loaded together; order never matters
-var meaning = Semantic.Load(new[] {
-    new Path(data + @"\semantic\en.sempack"),
-    new Path(data + @"\semantic\es.sempack") });
-// Each space travels its own way: meaning follows the straight line through it (the gradient),
-// with its own pace (how many steps it takes), nothing to tune; sound, spelling and look walk
-var royal = new TextLerp("king", "queen", new Navigator(meaning));
-var crossing = new TextLerp("night", "día", new Navigator(meaning));
+// Words need packs: the files of each kind, or a whole folder of them.
+string packs = @"…\packs";
+Path[] Pack(string file) => [new Path($@"{packs}\{file}")];
 
-// Prefer everyday words: the rarity packs rank each language's words, most common first, so a
-// journey favors the words people actually use over rare ones
-var everyday = Rarity.Load(new[] {
-    new Path(data + @"\rarity\en.txt"),
-    new Path(data + @"\rarity\es.txt") });
-var plain = new Navigator(new[] {
-    new SpaceOptions(meaning, Affinities: new[] { new WeightedAffinity(everyday, 0.3f) }) });
-var animals = new TextLerp("mouse", "horse", plain);
+var meaning = Semantic.Load(Pack(@"semantic\en.sempack"));
+var everyday = Rarity.Load(Pack(@"rarity\en.txt"));
+var avoid = Profanity.Load(Pack(@"profanity\en.txt"));
 
-// Sound: one phonetic pack per language, the same symmetric loading; spelling over the vocabulary
-var sound = Phonetic.Load(new[] {
-    new Path(data + @"\phonetic\en.txt"),
-    new Path(data + @"\phonetic\es.txt") });
-var spelling = new Orthographic(meaning.Elements);
+// The navigator plans through one space or several, each with its own settings.
+var navigator = new Navigator(
+    [new SpaceOptions(meaning, MaxSteps: 6, Affinities: [new WeightedAffinity(everyday, 0.3f)])], avoid);
+Console.WriteLine(string.Join(" → ", navigator.Travel(Route.Between("fire", "water"))));
+// fire → flame → extinguisher → hydrant → sewer → waterworks → water
 
-// Each space has its own settings; set one and the rest stay the space's own. MaxSteps is the
-// pace: the most steps a journey takes (fewer make them bigger)
-var brisk = new TextLerp("day", "night", new Navigator(new[] { new SpaceOptions(spelling, MaxSteps: 3) }));
+// The lerp plans once, when you create it. Sampling is cheap: do it every frame.
+var lerp = new TextLerp("the cold night", "a warm morning", navigator, behaviors: [new Stagger(0.5f)]);
+var now = lerp.Sample(0.5f);
+Console.WriteLine(now.Text);
+// a sweltering night
 
-// Deep mix: the spaces vote together on every step, each with its weight; the journey travels the
-// way of the space that counts most (here meaning's line), and every space keeps its own Min Gap
-// and affinities
-var mix = new Navigator(new[] {
-    new SpaceOptions(meaning, Weight: 0.5f),
-    new SpaceOptions(spelling, Weight: 0.3f),
-    new SpaceOptions(sound, Weight: 0.2f) });
-var blended = new TextLerp("cat", "dog", mix);
-
-// Keep profane words off the way: the profanity packs list each language's vulgar words and
-// slurs, and a journey never passes one (it may still start or end on one)
-var profanity = Profanity.Load(new[] {
-    new Path(data + @"\profanity\en.txt"),
-    new Path(data + @"\profanity\es.txt") });
-var clean = new TextLerp("dream", "reality", new Navigator(sound, avoid: profanity));
-
-// Behaviors, given to the lerp, shape how each journey plays over progress
-var typed = new TextLerp("hello", "world",
-    new Navigator(Ordinal.Alphabet("en")),
-    behaviors: new IBehavior[] { new Stagger(0.5f), new Wave() });
-
-// Plan once (above), then sample every frame
-Console.WriteLine(royal.Sample(0.5f).Text);
+foreach (var e in now.Elements)
+    Console.WriteLine($"{e.Text}: {e.From} → {e.To}, {e.Origin}, {e.Progress:0.00}");
+// a: the → a, Target, 1.00
+// sweltering: cold → warm, Tween, 0.50
+// night: night → morning, Source, 0.00
 ```
 
-What those journeys pass through on the real data (English and Spanish packs, 2026-11-29):
+## Work on the library
+
+For when you want to change it, add to it, or try what isn't in a release yet. You don't need the NuGet package for any of it, unless you want to write your nodes in a project of your own or export an application.
+
+### Build it
+
+You need Git and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```
-royal     king → tito → kingship → reinado → príncipe → royal → empress → queen
-crossing  night → nocturno → tonight → midnight → atardecer → noon → domingo → week → día
-animals   mouse → rat → rodent → hamster → cat → rabbit → animal → res → cow → caballero → steed → horse
-brisk     day → dag → dig → night
-blended   cat → miau → michi → tigger → ferret → vet → kennel → beagle → dog
-clean     dream → trim → trip → trippy → charity → rarity → reality
+git clone https://github.com/ravazquez/VL.TextInterpolation vl-libs/VL.TextInterpolation
+cd vl-libs/VL.TextInterpolation
+dotnet build tools/PackBuilder
+dotnet run --project demo/TextInterpolation.Demo
 ```
 
-`new TextLerp(...)` plans (the expensive part: do it when inputs change); `Sample(progress)` reads the plan (cheap: call it every frame). `Sample` returns a `TextResult`: the `Text`, the overall `Progress`, and its `Elements`. Each element is a word or character on screen (or a whole line or block appearing or disappearing), with what it journeys from and to, whether it shows the source, the target or a tween on the way, its own progress, its positions in both texts, its languages when a language-aware space is in the mix, and where it sits in the text: ready-made per-element instance data for a renderer.
+The build puts the library in `lib/net10.0` and the pack builder in `packbuilder`, which gives the folder the same layout as the package. The demo prints a few journeys in the console, the first ones without any packs.
 
-## In vvvv gamma
+Close vvvv before you build: while it runs, it holds on to the library's files.
 
-For vvvv gamma 8 and newer.
+### Use it in vvvv
 
-**Install.** Press Ctrl+F3 for vvvv's package manager, Packman, choose *Browse Packs*, find VL.TextInterpolation and click *Add*. The package is also attached to each [release](https://github.com/ravazquez/VL.TextInterpolation/releases): put the `.nupkg` in a folder and name that folder as a package source in a `nuget.config` beside your patch, as the Gray Book's [Project Setup](https://thegraybook.vvvv.org/reference/best-practice/project-setup.html) shows.
+Start vvvv with the folder that *contains* your clone:
 
-**Start.** Press F1 with nothing selected for the Help Browser, and look for TextInterpolation. Start with *HowTo Download and build language packs*: the spaces of meaning and sound need packs, which the package does not include (see [Data](#data)). These work without any: *Example Departure board*, *Example Text picture morph*, *HowTo Lerp text through an order of characters* and *HowTo Lerp text by spelling with your own word list*. With a node selected, F1 opens the help patch that shows it.
+```
+vvvv.exe --package-repositories C:\path\to\vl-libs
+```
 
-**Patch.** From the spaces to the text on screen:
+VL.TextInterpolation is now a package like any other, and your clone wins over an installed one of the same name. Reference it in your own patches, or open the ones in the clone's `help` folder. The Gray Book tells more in [Contributing](https://thegraybook.vvvv.org/reference/extending/contributing.html).
 
-1. Load your spaces, under TextInterpolation › Spaces: `Load` in Semantic and in Phonetic (each takes packs or a folder of them), `Alphabet` in Ordinal, and others.
-2. Give each space a `SpaceOptions`: its weight and what it prefers. Leave Mode, Min Gap and Max Steps empty for the space's own, or give Mode a `Walk` (Paths Explored, Drift, Surprise, Variation, Seed) or a `Gradient` (Drift). `Cons` them into one spread.
-3. Connect the spread to a `Navigator`. Its `Avoid` takes the words a journey never passes: `Load` in TextInterpolation › Navigation › Profanity.
-4. Connect the navigator to a `TextLerp`, with the two texts.
-5. Connect the lerp to `Sample`, and any animation from 0 to 1 to its Progress.
+### Change it while a patch runs
 
-Keep everything but `Sample` in a Cache region: planning runs when inputs change, sampling every frame.
+Add `src/VL.TextInterpolation.csproj` to a test patch as an existing file (Ctrl+Shift+E in vvvv 8.1), in place of the package. From then on, every time you save a `.cs` file, vvvv compiles it and swaps it in without stopping the patch. This is the quickest way to tune a behavior or an affinity by eye, and you don't have to close vvvv.
 
-**Never wait.** Loading and planning take from a fraction of a second to a few seconds. `Load (Async)`, beside each space's `Load`, and `TextLerp (Async)` do it in the background: they redo their work when an input changes, keep the last result until the new one is ready (`TextLerp (Async)` shows the source text standing still until its first plan is), and tell you with `In Progress` and `On Completed`.
+### Extend it
 
-Shaping the whole timeline (ease, bounce, ping-pong) is deliberately **not** in the library: drive Progress with vvvv's own animation nodes.
+Every public class is a node by itself, and every part of the model is a small interface:
 
-**Working on the library.** The repository is laid out as the package. Build it (`dotnet build tools/PackBuilder`) with vvvv closed, because a running vvvv holds the library, and the patches in `help/` open as they are. To use it as a package in your own patches, start vvvv with `--package-repositories` naming the folder that holds the repository.
+| To add | Implement | It answers |
+| --- | --- | --- |
+| a behavior | `IBehavior` | how far along is this element, at this progress? |
+| an affinity | `IAffinity` | how unwelcome is this word, from 0 to 1? |
+| a space | `ISpace` | how far apart are two elements, and which ones are near this one? |
+| a space with coordinates | `ICoordinateSpace` | where does each element lie? (This is what a gradient follows.) |
+| a pairing | `IPairing` | which element of the source becomes which one of the target? |
 
-## Data
+This is all it takes to write a behavior that starts with the last element, and an affinity for words without a certain letter:
 
-The linguistic spaces are data-backed and the data is **not** in this repo (large, separately licensed). Seven languages are supported with identical features (en, es, de, fr, it, ru, pt):
+```csharp
+using VL.TextInterpolation.Affinities;
+using VL.TextInterpolation.Behaviors;
 
-- **Semantic**: [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) embeddings (CC BY-SA 4.0), built into one semantic pack (`.sempack`) per language by PackBuilder.
-- **Phonetic**: IPA pronunciations from [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict) and, for Italian, Russian and Portuguese, [WikiPron](https://github.com/CUNY-CL/wikipron), built into one phonetic pack per language with the same vocabulary curation.
-- **Rarity** (the affinity): word rankings from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), built into one rarity pack per language.
-- **Profanity** (for `Avoid`): each language's vulgar words and slurs, from [Wiktionary](https://kaikki.org)'s sense tags and our own lists of the words the tags miss, built into one profanity pack per language.
+namespace MyNodes;
 
-Every pack's vocabulary is checked against Wiktionary, so only an ordinary dictionary entry makes a word. Each user downloads the sources and builds their own packs; nothing is distributed. The **`PackBuilder` node** (TextInterpolation › Packs) does it, once, for the languages you choose: give it their codes, press `Licenses` to read what they ask of you, `Download` (about 7 GB for one language plus English), then `Build` (a few minutes). Each pack gets a credits file beside it naming the datasets it was built from and their licenses. Then the **`PackFolders` node**, beside it, gives each `Load` its folder, such as `...\packs\semantic` under `Folder` (by default `%LOCALAPPDATA%\VL.TextInterpolation`), so a patch works on any machine where the packs are built. Until a kind of pack is built its output is empty and a `Load (Async)` simply waits, then loads by itself once the packs are there. [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md#getting-the-packs) lists every source, link and license, and how to build by hand. Without packs, `Ordinal` works as it is, and `Orthographic` and `Visual` work over a word list of your own.
+/// <summary>Like Stagger, but the last element sets off first.</summary>
+public sealed record Reverse(float Amount = 0.5f) : IBehavior
+{
+    public float LocalProgress(int index, int count, float progress, int steps = 0, int longest = 0)
+        => new Stagger(Amount).LocalProgress(count - 1 - index, count, progress, steps, longest);
+}
+
+/// <summary>Prefers words without a certain letter.</summary>
+public sealed class Without(char letter = 'e') : IAffinity
+{
+    public string Name => $"Without {letter}";
+
+    public float Penalty(string candidate, IReadOnlyList<string> languages)
+        => candidate.Contains(letter) ? 1f : 0f;
+}
+```
+
+With `Without('e')` at weight 1, a journey by meaning from *bread* to *wine* leaves its e's behind:
+
+```
+before   bread → dough → pizza → cheese → fruit → juice → drink → grape → wine
+after    bread → sandwich → pizza → pasta → marinara → marsala → cognac → chablis → wine
+```
+
+Your classes can live in two places:
+
+- **In your own project.** In vvvv, choose *New > C# File* in the quad menu: it makes a C# project beside your patch and references it. Add `<PackageReference Include="VL.TextInterpolation" Version="0.1.0-alpha" />` to that `.csproj`, and the two classes above are nodes under MyNodes. This one needs the package: a released one, or [your own](#make-your-own-package).
+- **In the library.** Put the file in the folder of its kind, such as `src/Behaviors`, with that folder's namespace. Build, start vvvv, and the node is there beside the built-in ones.
+
+### Test it
+
+```
+dotnet test tests/TextInterpolation.Tests
+```
+
+The tests run on the real words of all seven languages, so they need the packs. Without them most tests fail, and say which pack is missing. Build them with the `PackBuilder` node (choose all seven languages; about 9.5 GB to download) and the tests find them by themselves, or build them by hand into `src/Data/processed` as [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md) explains.
+
+The tests check the rules. How *good* the journeys are is measured with [tools/Evaluation](https://github.com/ravazquez/VL.TextInterpolation/blob/main/tools/Evaluation/README.md), on 844 pairs of words: run it before and after a change to see every journey that moved.
+
+### Make your own package
+
+Exporting an application from vvvv needs a real package, not a source folder. To make one from your clone, first give it a version of its own in `deployment/VL.TextInterpolation.nuspec`, such as `0.1.0-mine`, so that it is never mistaken for a released one. Then:
+
+```
+dotnet pack src/VL.TextInterpolation.csproj -c Release -o out
+```
+
+The package is now in `out`. Tell vvvv about that folder with a `nuget.config` beside your patch (more in the Gray Book's [Project Setup](https://thegraybook.vvvv.org/reference/best-practice/project-setup.html)):
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <add key="my packages" value="C:\path\to\out" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+</configuration>
+```
+
+### Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `src` | The library: one folder each for spaces, navigation, behaviors, affinities, pairings, goals, results and packs. |
+| `help` | The help patches. |
+| `tests` | The tests. |
+| `demo` | Two console programs to try things in. |
+| `tools/PackBuilder` | The program that turns datasets into packs. |
+| `tools/Evaluation` | Measures how good the journeys are. |
+| `deployment` | What the package says about itself: its version, description and files. |
+| `docs` | [DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md) is the model and its reasons. [DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md) is every dataset, every step of a build, and how to add a language or data of your own. |
+
+Found a journey that makes no sense, or a word that isn't one? [Open an issue](https://github.com/ravazquez/VL.TextInterpolation/issues) with the two words, the languages and your settings.
+
+## Language packs
+
+The library speaks English, Spanish, German, French, Italian, Russian and Portuguese, and does the same in all of them. Its words come from open datasets with their own licenses, so the package doesn't include them: your machine downloads them from their publishers and builds its own packs, once.
+
+| Pack | For | Built from |
+| --- | --- | --- |
+| Semantic | `Semantic` | [ConceptNet Numberbatch](https://github.com/commonsense/conceptnet-numberbatch) |
+| Phonetic | `Phonetic` | [ipa-dict](https://github.com/open-dict-data/ipa-dict), and [WikiPron](https://github.com/CUNY-CL/wikipron) for Italian, Russian and Portuguese |
+| Rarity | `Rarity`, to prefer everyday words or rare ones | [FrequencyWords](https://github.com/hermitdave/FrequencyWords) |
+| Profanity | `Avoid`, to keep vulgar words and slurs off the way | [Wiktionary](https://kaikki.org), and our own lists |
+
+Every word is checked against Wiktionary, to keep names, abbreviations and typos out.
+
+**Build them** with the `PackBuilder` node. Give it your languages, press `Licenses` to read what the datasets ask of you, then `Download` (about 7 GB for one language plus English, 9.5 GB for all seven), then `Build` (a few minutes). The packs themselves take about 150 MB.
+
+**Use them** with the `PackFolders` node, which gives every `Load` its folder, so your patch works on any machine that has the packs. Until a pack is there, a `Load (Async)` simply waits for it.
+
+**Without packs**, `Ordinal` works as it is, and `Orthographic` and `Visual` work with a word list of your own.
+
+[docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md#getting-the-packs) has every source, link and license, and how to build by hand.
 
 ## Status
 
-Pre-release (`0.1.0-alpha`), for vvvv gamma 8 and newer. The test suite runs against the real data and **fails** if it is missing, so a green run means the real semantic, phonetic, rarity and profanity packs were exercised. Journeys in the tests step only through real vocabularies; made-up coordinates appear only where a test needs exact geometry (two words at the same spot, an evenly spaced line). The tests check rules; how good the journeys are is measured on 844 word pairs in seven languages with the tools in [tools/Evaluation](https://github.com/ravazquez/VL.TextInterpolation/blob/main/tools/Evaluation/README.md): a fingerprint of every journey, measures, and blind ratings. The design document [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md) is the source of truth for the model and what's still open.
+This is a first pre-release, `0.1.0-alpha`, for vvvv gamma 8 and newer. [CHANGELOG.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/CHANGELOG.md) says what is in it, and [docs/DESIGN.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DESIGN.md) says what is still open.
 
 ## License
 
-Code: MIT (see [LICENSE](https://github.com/ravazquez/VL.TextInterpolation/blob/main/LICENSE)). The packs are built from datasets with their own licenses (ConceptNet Numberbatch, Wiktionary and the frequency lists are CC BY-SA 4.0, so attribution and share-alike apply to every pack) and keep them; [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md#licenses) lists each one and what it asks of a pack.
+The code is under the [MIT license](https://github.com/ravazquez/VL.TextInterpolation/blob/main/LICENSE).
+
+The packs you build keep the licenses of their datasets. Numberbatch, Wiktionary and the frequency lists are CC BY-SA 4.0, so every pack asks for attribution and share-alike; each one comes with a credits file that names its sources. [docs/DATA.md](https://github.com/ravazquez/VL.TextInterpolation/blob/main/docs/DATA.md#licenses) lists them all.
+
+The Earth picture is drawn from [Natural Earth](https://www.naturalearthdata.com) coastlines and Saturn from a photograph by NASA's Cassini spacecraft (2009), both in the public domain.
