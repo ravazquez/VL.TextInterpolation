@@ -9,6 +9,7 @@
     <license type="expression">MIT</license>
     <projectUrl>https://github.com/ravazquez/VL.TextInterpolation</projectUrl>
     <repository type="git" url="https://github.com/ravazquez/VL.TextInterpolation" />
+    <icon>icon.png</icon>
     <readme>README.md</readme>
     <description>Lerp text the way you lerp colors: from one text to another through meaning, sound, spelling, look or characters, passing through real words on the way, element by element, in real time. For vvvv gamma 8 and newer. The meaning and sound spaces read data packs for seven languages, which are not in this package: the PackBuilder node downloads their sources from their publishers and builds them on your machine (see the README).</description>
     <tags>VL vvvv text interpolation lerp morph tween animation typography generative</tags>
@@ -24,6 +25,7 @@
     <file src="..\help\**\*.vl" target="help\" />
     <file src="..\help\Help.xml" target="help\" />
     <file src="..\packbuilder\**" target="packbuilder\" />
+    <file src="icon.png" target="icon.png" />
     <file src="..\README.md" target="README.md" />
     <file src="..\LICENSE" target="LICENSE" />
   </files>
